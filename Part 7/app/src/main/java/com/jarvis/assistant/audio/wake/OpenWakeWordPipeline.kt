@@ -33,15 +33,16 @@ class OpenWakeWordPipeline(assets: AssetManager) : AutoCloseable {
     init {
         check(android.os.Looper.myLooper() != android.os.Looper.getMainLooper()) { "Load wake models off-main." }
         try {
-            fun load(name: String, sha: String): WakeInterpreter {
+            fun load(name: String, sha: String, useXnnpack: Boolean = true): WakeInterpreter {
                 val bytes = assets.open("openwakeword/$name").use { it.readBytes() }
                 val digest = MessageDigest.getInstance("SHA-256").digest(bytes)
                     .joinToString("") { "%02x".format(it) }
                 check(digest == sha) { "Wake model integrity failed: $name" }
                 val data = ByteBuffer.allocateDirect(bytes.size).order(ByteOrder.nativeOrder()).apply { put(bytes); rewind() }
-                return WakeInterpreter(data).also(interpreters::add)
+                return WakeInterpreter(data, useXnnpack).also(interpreters::add)
             }
-            mel = load("melspectrogram.tflite", "96fa0adccb6e8cf95cb14465409a1a2898ee4a96a85bb9ed3c7eb0e68bf163e8")
+            // The mel graph starts with a dynamic input. XNNPACK can fail before resizeInput.
+            mel = load("melspectrogram.tflite", "96fa0adccb6e8cf95cb14465409a1a2898ee4a96a85bb9ed3c7eb0e68bf163e8", useXnnpack = false)
             mel.resizeInput(0, intArrayOf(1,1760)); mel.allocateTensors()
             embedding = load("embedding_model.tflite", "c0aea21eb84a4ce90a08c870da41b7a7173b45269e6a3207c71d67c40f3a59d8")
             classifier = load("hey_jarvis_v0.1.tflite", "14bff778604985e1b5c19f0f7bbe477a69cf281d8db34b232b3b972411f710e2")

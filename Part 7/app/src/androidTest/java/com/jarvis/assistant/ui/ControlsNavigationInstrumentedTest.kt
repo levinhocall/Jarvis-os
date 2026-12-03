@@ -46,7 +46,7 @@ class ControlsNavigationInstrumentedTest {
                 assertFalse(web.settings.allowContentAccess)
                 assertFalse(web.settings.domStorageEnabled)
                 assertEquals(android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW, web.settings.mixedContentMode)
-                assertEquals("https://appassets.androidplatform.net/assets/orb.html?embedded=1", web.url)
+                assertEquals("https://appassets.androidplatform.net/assets/orb.html?embedded=1&mode=neural_wave", web.url)
                 activity.selectTab(MainActivity.TAB_CODING)
                 assertTrue(activity.findViewById<View>(R.id.tabControls).isSelected ||
                     activity.supportFragmentManager.findFragmentByTag("TAB_2")?.isHidden == false)

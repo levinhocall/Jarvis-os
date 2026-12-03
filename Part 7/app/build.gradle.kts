@@ -198,6 +198,9 @@ dependencies {
     androidTestImplementation("androidx.test:runner:1.6.2")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     androidTestImplementation("androidx.sqlite:sqlite-framework:2.7.0")
+    // The instrumentation APK shares serialization classes with the debug app.
+    // Room 2.8.4 migration bundles use the 1.8.1 GeneratedSerializer ABI.
+    debugImplementation(platform("org.jetbrains.kotlinx:kotlinx-serialization-bom:1.8.1"))
     androidTestImplementation("androidx.room:room-testing:2.8.4")
 }
 

@@ -11,7 +11,13 @@ public final class WakeInterpreter implements AutoCloseable {
     private final Interpreter interpreter;
 
     public WakeInterpreter(ByteBuffer model) {
-        interpreter = new Interpreter(model, new Interpreter.Options().setNumThreads(1));
+        this(model, true);
+    }
+
+    public WakeInterpreter(ByteBuffer model, boolean useXnnpack) {
+        Interpreter.Options options = new Interpreter.Options().setNumThreads(1);
+        options.setUseXNNPACK(useXnnpack);
+        interpreter = new Interpreter(model, options);
     }
 
     public void resizeInput(int index, int[] dimensions) {
