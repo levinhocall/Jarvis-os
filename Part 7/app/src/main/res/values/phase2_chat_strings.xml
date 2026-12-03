@@ -20,4 +20,6 @@
     <string name="phase2_chat_clear_title">Clear all conversation history?</string>
     <string name="phase2_chat_clear_explainer">This permanently deletes the saved conversation history on this device.</string>
     <string name="phase2_chat_clear_error">Could not clear conversation history. Please try again.</string>
+    <string name="phase2_chat_history_search">Search recent messages</string>
+    <string name="phase2_chat_history_no_matches">No recent messages match your search.</string>
 </resources>

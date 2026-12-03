@@ -29,3 +29,5 @@ Baseline: `62b97d5`, `Part 7/app/src/main`. “Routed” means a launcher, butto
 | Emergency contact | `EmergencyContactActivity` from Aura or monitor notification. | Preserve opt-in and cancellation. Don't trigger a call during UI verification. |
 | Updates | `UpdatesFragment` source; no primary navigation caller found. | Inventory as dormant boundary, not a shipped notification center. |
 | Independent Dots, detailed Projects/GitHub/editor/terminal/artifact dashboards, usage center | No complete user-facing suite found at this baseline. Existing workbench/mission/log facilities are separate and must not be misrepresented. | Document interface foundations where useful. Avoid empty placeholder navigation or fake data. |
+
+The Phase 2 draft connects the visible Chat history control to the existing Room-backed sheet. Its local search filters the most recent 100 stored message records grouped into visible turns, not the entire archive, contacts, attachments or external sources. It leaves saved conversations and the existing confirmed delete action unchanged.

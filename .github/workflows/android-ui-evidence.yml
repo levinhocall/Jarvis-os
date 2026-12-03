@@ -69,7 +69,7 @@ jobs:
           mkdir -p "$root"
           git rev-parse HEAD > "$root/SOURCE_COMMIT"
           evidence="/sdcard/Download/JarvisPhase2Evidence"
-          for screen in home chat voice settings coding controls memory permissions hands-free privacy-shield tools tools-no-results personalization ai-providers home-light chat-light home-amoled chat-amoled home-wide chat-wide tools-wide; do
+          for screen in home chat chat-history voice settings coding controls memory permissions hands-free privacy-shield tools tools-no-results personalization ai-providers home-light chat-light home-amoled chat-amoled home-wide chat-wide tools-wide; do
             timeout 30 "$adb" pull "$evidence/$screen.png" "$root/$screen.png"
           done
           if "$adb" shell test -s "$evidence/setup.png"; then

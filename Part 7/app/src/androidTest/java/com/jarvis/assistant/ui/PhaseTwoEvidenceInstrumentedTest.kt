@@ -22,6 +22,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.jarvis.assistant.JarvisApp
 import com.jarvis.assistant.R
 import com.jarvis.assistant.background.JarvisConversationService
+import com.jarvis.assistant.ui.chat.ChatHistoryBottomSheet
 import com.jarvis.assistant.ui.directives.VoiceModeActivity
 import com.jarvis.assistant.ui.home.FeatureHubActivity
 import com.jarvis.assistant.ui.home.MainActivity
@@ -188,7 +189,22 @@ class PhaseTwoEvidenceInstrumentedTest {
                     }
                     frame("chat$suffix")
                     if (default) {
-                        app.onActivity { it.selectTab(MainActivity.TAB_CODING) }
+                        app.onActivity { activity ->
+                            val manager = activity.supportFragmentManager
+                            assertTrue("Chat history button did not open its sheet",
+                                activity.findViewById<View>(R.id.btnChatMenu).performClick())
+                            manager.executePendingTransactions()
+                            assertTrue("Search field missing from Chat history",
+                                manager.findFragmentByTag(ChatHistoryBottomSheet.TAG)
+                                    ?.view?.findViewById<EditText>(R.id.chatHistorySearch) != null)
+                        }
+                        frame("chat-history")
+                        app.onActivity { activity ->
+                            val manager = activity.supportFragmentManager
+                            (manager.findFragmentByTag(ChatHistoryBottomSheet.TAG) as? ChatHistoryBottomSheet)?.dismiss()
+                            manager.executePendingTransactions()
+                            activity.selectTab(MainActivity.TAB_CODING)
+                        }
                         frame("coding")
                         app.onActivity { it.selectTab(MainActivity.TAB_CONTROLS) }
                         frame("controls")

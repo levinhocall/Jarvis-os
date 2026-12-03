@@ -19,7 +19,7 @@ try {
     const files = ['home.png', 'chat.png', 'voice.png', 'settings.png', 'SOURCE_COMMIT']
       .map(name => path.join(root, name));
     const extended = [
-      'coding.png', 'setup.png', 'controls.png', 'memory.png', 'permissions.png',
+      'coding.png', 'setup.png', 'chat-history.png', 'controls.png', 'memory.png', 'permissions.png',
       'hands-free.png', 'privacy-shield.png', 'tools.png', 'tools-no-results.png', 'personalization.png', 'ai-providers.png',
       'home-light.png', 'chat-light.png', 'home-amoled.png', 'chat-amoled.png',
       'home-wide.png', 'chat-wide.png', 'tools-wide.png',
