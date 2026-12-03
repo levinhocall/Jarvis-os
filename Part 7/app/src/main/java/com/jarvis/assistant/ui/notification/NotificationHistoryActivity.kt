@@ -56,7 +56,7 @@ class NotificationHistoryActivity : AppCompatActivity() {
     private val query = MutableStateFlow("")
     private val unreadOnly = MutableStateFlow(false)
     private var historyJob: Job? = null
-    private var accessAllowed = false
+    private val accessAllowed = MutableStateFlow(false)
     private var updatingSwitch = false
     private var clearingAfterDisable = false
     private val pendingCredentialCleanup = mutableSetOf<String>()
@@ -69,8 +69,8 @@ class NotificationHistoryActivity : AppCompatActivity() {
         val binding = ActivityNotificationHistoryBinding.inflate(layoutInflater)
         setContentView(binding.root)
         val list = binding.notificationHistoryList
-        header = HeaderNotificationHistoryBinding.inflate(layoutInflater, list, false)
         list.layoutManager = LinearLayoutManager(this)
+        header = HeaderNotificationHistoryBinding.inflate(layoutInflater, list, false)
         list.adapter = ConcatAdapter(HeaderAdapter(), notificationAdapter)
 
         ViewCompat.setAccessibilityHeading(binding.notificationHistoryTitle, true)
@@ -115,10 +115,10 @@ class NotificationHistoryActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        if (refreshAccess()) observeHistory()
+        refreshAccess()
     }
 
-    private fun refreshAccess(): Boolean {
+    private fun refreshAccess() {
         val component = ComponentName(this, JarvisNotificationListenerService::class.java)
         val allowed = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
             getSystemService(NotificationManager::class.java)?.isNotificationListenerAccessGranted(component) == true
@@ -126,13 +126,11 @@ class NotificationHistoryActivity : AppCompatActivity() {
             Settings.Secure.getString(contentResolver, "enabled_notification_listeners")
                 .orEmpty().split(':').any { ComponentName.unflattenFromString(it) == component }
         }
-        val changed = allowed != accessAllowed
-        accessAllowed = allowed
+        accessAllowed.value = allowed
         header.notificationHistoryAccessStatus.setText(
             if (allowed) R.string.notification_history_access_on else R.string.notification_history_access_off
         )
         header.notificationHistoryAccessExplanation.isVisible = !allowed
-        return changed
     }
 
     private fun updateSaveSwitch(checked: Boolean) {
@@ -197,8 +195,8 @@ class NotificationHistoryActivity : AppCompatActivity() {
                 MemoryDatabase.getReadyInstance(applicationContext).notificationHistoryDao()
             }
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                combine(dao.observeRecent(), dao.observeUnread(), query, unreadOnly) { recent, unread, search, onlyUnread ->
-                    HistoryFrame(recent, unread, search, onlyUnread)
+                combine(dao.observeRecent(), dao.observeUnread(), query, unreadOnly, accessAllowed) { recent, unread, search, onlyUnread, allowed ->
+                    HistoryFrame(recent, unread, search, onlyUnread, allowed)
                 }.collectLatest { frame -> render(frame) }
             }
         }
@@ -208,7 +206,8 @@ class NotificationHistoryActivity : AppCompatActivity() {
         val recent: List<NotificationHistoryEntity>,
         val unread: List<NotificationHistoryEntity>,
         val search: String,
-        val unreadOnly: Boolean
+        val unreadOnly: Boolean,
+        val accessAllowed: Boolean
     )
 
     private suspend fun render(frame: HistoryFrame) {
@@ -238,7 +237,7 @@ class NotificationHistoryActivity : AppCompatActivity() {
                 if (frame.unreadOnly) R.plurals.notification_history_unread_count else R.plurals.notification_history_saved_count,
                 visible.size, visible.size
             )
-            !hasStored && !accessAllowed -> getString(R.string.notification_history_none_access)
+            !hasStored && !frame.accessAllowed -> getString(R.string.notification_history_none_access)
             !hasStored -> getString(R.string.notification_history_none)
             frame.search.isNotBlank() -> getString(R.string.notification_history_no_match)
             else -> getString(R.string.notification_history_no_unread)
