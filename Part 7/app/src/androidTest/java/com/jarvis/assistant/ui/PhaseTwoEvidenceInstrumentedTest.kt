@@ -16,12 +16,15 @@ import android.view.Window
 import android.widget.EditText
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.recyclerview.widget.RecyclerView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.jarvis.assistant.JarvisApp
 import com.jarvis.assistant.R
 import com.jarvis.assistant.background.JarvisConversationService
+import com.jarvis.assistant.data.model.ChatTurn
+import com.jarvis.assistant.ui.chat.ChatAdapter
 import com.jarvis.assistant.ui.chat.ChatHistoryBottomSheet
 import com.jarvis.assistant.ui.directives.VoiceModeActivity
 import com.jarvis.assistant.ui.home.FeatureHubActivity
@@ -37,6 +40,8 @@ import com.jarvis.assistant.ui.settings.SetupGuideBottomSheet
 import com.jarvis.assistant.util.ThemeManager
 import android.provider.MediaStore
 import java.io.OutputStream
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import java.util.Locale
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -199,6 +204,64 @@ class PhaseTwoEvidenceInstrumentedTest {
                                     ?.view?.findViewById<EditText>(R.id.chatHistorySearch) != null)
                         }
                         frame("chat-history")
+                        val repository = JarvisApp.instance.conversationRepository
+                        val previousSessionId = repository.currentSessionId.value
+                        val sampleSession = runBlocking {
+                            withTimeout(5_000) { repository.createNewSession("Disposable UI test") }
+                        }
+                        try {
+                            runBlocking {
+                                withTimeout(5_000) {
+                                    repository.mergeHistoricalTurns(sampleSession.id, listOf(
+                                        ChatTurn(userTranscript = "Plan a weekend",
+                                            jarvisResponse = "Try a museum visit.", timestamp = 1_700_000_000_000),
+                                        ChatTurn(userTranscript = "What should I pack?",
+                                            jarvisResponse = "Bring a water bottle.", timestamp = 1_700_000_001_000),
+                                    ))
+                                }
+                            }
+                            fun checkSearch(query: String, snippets: Set<String>, empty: Boolean = false) {
+                                fun historyView(activity: MainActivity) = checkNotNull(
+                                    activity.supportFragmentManager
+                                        .findFragmentByTag(ChatHistoryBottomSheet.TAG)?.view
+                                )
+                                app.onActivity { activity ->
+                                    historyView(activity).findViewById<EditText>(R.id.chatHistorySearch).setText(query)
+                                }
+                                val deadline = SystemClock.elapsedRealtime() + 5_000
+                                var matched = false
+                                do {
+                                    app.onActivity { activity ->
+                                        val root = historyView(activity)
+                                        val list = root.findViewById<RecyclerView>(R.id.rvChatHistory)
+                                        val texts = (list.adapter as ChatAdapter).currentList
+                                            .map { it.jarvisResponse }.toSet()
+                                        val message = root.findViewById<TextView>(R.id.tvEmptyHistory)
+                                        matched = texts == snippets && if (empty) {
+                                            message.isShown && message.text.toString() ==
+                                                activity.getString(R.string.phase2_chat_history_no_matches)
+                                        } else {
+                                            list.isShown && !message.isShown
+                                        }
+                                    }
+                                    if (!matched) SystemClock.sleep(75)
+                                } while (!matched && SystemClock.elapsedRealtime() < deadline)
+                                assertTrue("History search did not produce the expected UI for: $query", matched)
+                            }
+                            checkSearch("", setOf("Try a museum visit.", "Bring a water bottle."))
+                            checkSearch("MUSEUM", setOf("Try a museum visit."))
+                            frame("chat-history-results")
+                            checkSearch("missing sample", emptySet(), empty = true)
+                            checkSearch("", setOf("Try a museum visit.", "Bring a water bottle."))
+                        } finally {
+                            runBlocking {
+                                withTimeout(5_000) {
+                                    repository.deleteSession(sampleSession.id)
+                                    if (previousSessionId != null) repository.selectSession(previousSessionId)
+                                    else repository.restoreMostRecentActiveSession()
+                                }
+                            }
+                        }
                         app.onActivity { activity ->
                             val manager = activity.supportFragmentManager
                             (manager.findFragmentByTag(ChatHistoryBottomSheet.TAG) as? ChatHistoryBottomSheet)?.dismiss()

@@ -102,6 +102,7 @@ class ChatHistoryBottomSheet : BottomSheetDialogFragment() {
         binding.tvEmptyHistory.setText(
             if (emptyHistory) R.string.no_history else R.string.phase2_chat_history_no_matches
         )
+        binding.btnClearHistory.visibility = if (emptyHistory) View.GONE else View.VISIBLE
         binding.tvEmptyHistory.visibility = if (turns.isEmpty()) View.VISIBLE else View.GONE
         binding.rvChatHistory.visibility = if (turns.isEmpty()) View.GONE else View.VISIBLE
         adapter.submitList(turns) {

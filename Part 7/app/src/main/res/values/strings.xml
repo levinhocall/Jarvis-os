@@ -31,7 +31,7 @@
     <string name="username_label">User Name</string>
     <string name="username_hint">e.g. Tony Stark, Sir, Boss (optional)</string>
 
-    <string name="chat_history_title">Conversation History</string>
+    <string name="chat_history_title">Chat history</string>
     <string name="no_history">No conversation turns yet.</string>
     <string name="clear_history">Clear History</string>
 
