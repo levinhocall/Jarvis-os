@@ -20,7 +20,6 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:accessibilityHeading="true"
             android:fontFamily="sans-serif-medium"
             android:text="@string/coding_workspace_title"
             android:textColor="?attr/themeTextPrimary"
@@ -49,7 +48,6 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="20dp"
-            android:accessibilityHeading="true"
             android:fontFamily="sans-serif-medium"
             android:text="@string/coding_workspace_actions"
             android:textColor="?attr/themeTextPrimary"
@@ -158,7 +156,6 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
-            android:accessibilityHeading="true"
             android:fontFamily="sans-serif-medium"
             android:text="@string/coding_workspace_output"
             android:textColor="?attr/themeTextPrimary"

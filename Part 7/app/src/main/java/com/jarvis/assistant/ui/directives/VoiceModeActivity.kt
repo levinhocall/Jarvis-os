@@ -13,6 +13,7 @@ import android.widget.FrameLayout
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.core.content.edit
 import androidx.core.net.toUri
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
@@ -157,7 +158,7 @@ class VoiceModeActivity : AppCompatActivity() {
                     0 -> startActivity(Intent(this, com.jarvis.assistant.ui.settings.ApiConnectionActivity::class.java))
                     1 -> startActivity(Intent(this, com.jarvis.assistant.ui.settings.AuraControlActivity::class.java))
                     2 -> {
-                        localVisualPrefs.edit().putBoolean(EXISTING_ORB, !hasExisting).apply()
+                        localVisualPrefs.edit { putBoolean(EXISTING_ORB, !hasExisting) }
                         useExistingOrb(!hasExisting)
                     }
                 }

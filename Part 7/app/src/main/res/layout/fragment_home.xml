@@ -123,6 +123,7 @@
             android:gravity="center"
             android:maxLines="2" />
         <TextView
+            android:id="@+id/phase2HomeTitle"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="7dp"
@@ -130,8 +131,7 @@
             android:textColor="?attr/themeTextPrimary"
             android:textSize="30sp"
             android:gravity="center"
-            android:fontFamily="sans-serif-medium"
-            android:accessibilityHeading="true" />
+            android:fontFamily="sans-serif-medium" />
     </LinearLayout>
     <LinearLayout
         android:id="@+id/layoutStatusIndicator"
@@ -242,7 +242,12 @@
             android:insetBottom="0dp"
             app:backgroundTint="@android:color/transparent"
             android:gravity="center_vertical|start"
-            android:paddingStart="13dp" />
+            android:paddingStart="13dp"
+            android:paddingEnd="13dp"
+            app:icon="@drawable/ic_home_keyboard"
+            app:iconTint="?attr/themeTextMuted"
+            app:iconGravity="textStart"
+            app:iconSize="18dp" />
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnBarVoice"
             android:layout_width="48dp"

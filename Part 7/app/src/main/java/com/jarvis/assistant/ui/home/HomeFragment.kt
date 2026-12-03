@@ -26,6 +26,7 @@ import com.jarvis.assistant.util.LocationWeatherHelper
 import com.jarvis.assistant.util.PermissionHelper
 import android.content.res.ColorStateList
 import androidx.core.content.ContextCompat
+import androidx.core.content.edit
 import com.jarvis.assistant.R
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
@@ -93,6 +94,7 @@ class HomeFragment : Fragment() {
         (view as? com.jarvis.assistant.ui.wallpaper.InAppWallpaper)?.let { viewLifecycleOwner.lifecycle.addObserver(it) }
         binding.root.setBackgroundColor(homeBackground())
         createTaskFallbackPanel()
+        androidx.core.view.ViewCompat.setAccessibilityHeading(binding.phase2HomeTitle, true)
 
         // Top Navigation
         binding.btnTopChat.setOnClickListener { openWorkspace() }
@@ -812,6 +814,10 @@ class HomeFragment : Fragment() {
         val b = _binding ?: return
         val visible = !isHidden && isResumed
         val configured = usesConfiguredOrb()
+        if (configured &&
+            com.jarvis.assistant.util.ThemeManager.resolveThemeKey(requireContext(), preferences.appTheme) == "dark"
+        ) b.orbContainer.setBackgroundResource(R.drawable.bg_premium_night)
+        else b.orbContainer.background = null
         b.phase2HomeOrb.visibility = if (visible && !configured) View.VISIBLE else View.INVISIBLE
         b.orbHaloRing.visibility = if (visible && configured && orbHost?.isPlasma != true) View.VISIBLE else View.GONE
         if (visible && !configured) b.phase2HomeOrb.submit(
@@ -826,7 +832,7 @@ class HomeFragment : Fragment() {
             showVision = { binding.btnScreenShareQuick.performClick() },
             orbLabel = if (configured) R.string.phase2_home_use_premium_orb else R.string.phase2_home_use_configured_orb,
             toggleOrb = {
-                homeVisualSettings().edit().putBoolean("configured_orb", !configured).apply()
+                homeVisualSettings().edit { putBoolean("configured_orb", !configured) }
                 orbitalVisibility()
                 renderPlasmaStatus()
             }

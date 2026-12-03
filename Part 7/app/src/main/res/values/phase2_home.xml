@@ -9,7 +9,6 @@
     <string name="phase2_home_open_voice">Open voice mode</string>
     <string name="phase2_home_hello">Welcome back</string>
     <string name="phase2_home_hello_name">Hello, %1$s</string>
-    <string name="phase2_home_voice_hint">Voice controls</string>
     <string name="phase2_home_nav_home">Home</string>
     <string name="phase2_home_nav_chat">Chat</string>
     <string name="phase2_home_nav_voice">Voice</string>

@@ -5,7 +5,6 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical"
-    android:background="?attr/themeSurface"
     android:paddingStart="20dp"
     android:paddingEnd="20dp"
     android:paddingTop="20dp"
@@ -475,79 +474,79 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:fillViewport="true">
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="horizontal"
-                    android:gravity="center"
-                    android:layout_marginTop="12dp">
+                    <LinearLayout
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:gravity="center"
+                        android:layout_marginTop="12dp">
 
-                    <View
-                        android:id="@+id/swatch1"
-                        android:clickable="true"
-                        android:focusable="true"
-                        android:contentDescription="@string/phase2_swatch_1"
-                        android:layout_width="48dp"
-                        android:layout_height="48dp"
-                        android:layout_margin="4dp"
-                        android:background="@drawable/bg_jarvis_chip"
-                        android:backgroundTint="#000000" />
+                        <View
+                            android:id="@+id/swatch1"
+                            android:clickable="true"
+                            android:focusable="true"
+                            android:contentDescription="@string/phase2_swatch_1"
+                            android:layout_width="48dp"
+                            android:layout_height="48dp"
+                            android:layout_margin="4dp"
+                            android:background="@drawable/bg_jarvis_chip"
+                            android:backgroundTint="#000000" />
 
-                    <View
-                        android:id="@+id/swatch2"
-                        android:clickable="true"
-                        android:focusable="true"
-                        android:contentDescription="@string/phase2_swatch_2"
-                        android:layout_width="48dp"
-                        android:layout_height="48dp"
-                        android:layout_margin="4dp"
-                        android:background="@drawable/bg_jarvis_chip"
-                        android:backgroundTint="#1E1B4B" />
+                        <View
+                            android:id="@+id/swatch2"
+                            android:clickable="true"
+                            android:focusable="true"
+                            android:contentDescription="@string/phase2_swatch_2"
+                            android:layout_width="48dp"
+                            android:layout_height="48dp"
+                            android:layout_margin="4dp"
+                            android:background="@drawable/bg_jarvis_chip"
+                            android:backgroundTint="#1E1B4B" />
 
-                    <View
-                        android:id="@+id/swatch3"
-                        android:clickable="true"
-                        android:focusable="true"
-                        android:contentDescription="@string/phase2_swatch_3"
-                        android:layout_width="48dp"
-                        android:layout_height="48dp"
-                        android:layout_margin="4dp"
-                        android:background="@drawable/bg_jarvis_chip"
-                        android:backgroundTint="#042F2E" />
+                        <View
+                            android:id="@+id/swatch3"
+                            android:clickable="true"
+                            android:focusable="true"
+                            android:contentDescription="@string/phase2_swatch_3"
+                            android:layout_width="48dp"
+                            android:layout_height="48dp"
+                            android:layout_margin="4dp"
+                            android:background="@drawable/bg_jarvis_chip"
+                            android:backgroundTint="#042F2E" />
 
-                    <View
-                        android:id="@+id/swatch4"
-                        android:clickable="true"
-                        android:focusable="true"
-                        android:contentDescription="@string/phase2_swatch_4"
-                        android:layout_width="48dp"
-                        android:layout_height="48dp"
-                        android:layout_margin="4dp"
-                        android:background="@drawable/bg_jarvis_chip"
-                        android:backgroundTint="#451A03" />
+                        <View
+                            android:id="@+id/swatch4"
+                            android:clickable="true"
+                            android:focusable="true"
+                            android:contentDescription="@string/phase2_swatch_4"
+                            android:layout_width="48dp"
+                            android:layout_height="48dp"
+                            android:layout_margin="4dp"
+                            android:background="@drawable/bg_jarvis_chip"
+                            android:backgroundTint="#451A03" />
 
-                    <View
-                        android:id="@+id/swatch5"
-                        android:clickable="true"
-                        android:focusable="true"
-                        android:contentDescription="@string/phase2_swatch_5"
-                        android:layout_width="48dp"
-                        android:layout_height="48dp"
-                        android:layout_margin="4dp"
-                        android:background="@drawable/bg_jarvis_chip"
-                        android:backgroundTint="#F0FDF4" />
+                        <View
+                            android:id="@+id/swatch5"
+                            android:clickable="true"
+                            android:focusable="true"
+                            android:contentDescription="@string/phase2_swatch_5"
+                            android:layout_width="48dp"
+                            android:layout_height="48dp"
+                            android:layout_margin="4dp"
+                            android:background="@drawable/bg_jarvis_chip"
+                            android:backgroundTint="#F0FDF4" />
 
-                    <View
-                        android:id="@+id/swatch6"
-                        android:clickable="true"
-                        android:focusable="true"
-                        android:contentDescription="@string/phase2_swatch_6"
-                        android:layout_width="48dp"
-                        android:layout_height="48dp"
-                        android:layout_margin="4dp"
-                        android:background="@drawable/bg_jarvis_chip"
-                        android:backgroundTint="#FAF5FF" />
-                </LinearLayout>
+                        <View
+                            android:id="@+id/swatch6"
+                            android:clickable="true"
+                            android:focusable="true"
+                            android:contentDescription="@string/phase2_swatch_6"
+                            android:layout_width="48dp"
+                            android:layout_height="48dp"
+                            android:layout_margin="4dp"
+                            android:background="@drawable/bg_jarvis_chip"
+                            android:backgroundTint="#FAF5FF" />
+                    </LinearLayout>
                 </HorizontalScrollView>
             </LinearLayout>
 
