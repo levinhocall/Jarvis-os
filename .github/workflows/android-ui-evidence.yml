@@ -59,6 +59,8 @@ jobs:
           ./gradlew :app:connectedDebugAndroidTest --no-daemon --stacktrace
           -Pandroid.testInstrumentationRunnerArguments.class=com.jarvis.assistant.ui.PhaseTwoEvidenceInstrumentedTest
           -Pandroid.testInstrumentationRunnerArguments.phase2Evidence=true
+      - name: Verify and capture a wide Android viewport
+        run: bash 'Part 7/scripts/verify-phase-two-wide-emulator.sh'
       - name: Collect and validate disposable-emulator evidence
         run: |
           set -euo pipefail
@@ -67,7 +69,7 @@ jobs:
           mkdir -p "$root"
           git rev-parse HEAD > "$root/SOURCE_COMMIT"
           evidence="/sdcard/Download/JarvisPhase2Evidence"
-          for screen in home chat voice settings coding controls memory permissions hands-free privacy-shield tools tools-no-results home-light chat-light home-amoled chat-amoled; do
+          for screen in home chat voice settings coding controls memory permissions hands-free privacy-shield tools tools-no-results home-light chat-light home-amoled chat-amoled home-wide chat-wide tools-wide; do
             timeout 30 "$adb" pull "$evidence/$screen.png" "$root/$screen.png"
           done
           if "$adb" shell test -s "$evidence/setup.png"; then

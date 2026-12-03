@@ -5,6 +5,7 @@ import android.app.Activity
 import android.content.ContentValues
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.Rect
 import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
@@ -48,7 +49,9 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class PhaseTwoEvidenceInstrumentedTest {
     @Test fun captureExistingEntryScreens() {
-        assumeTrue(InstrumentationRegistry.getArguments().getString("phase2Evidence") == "true")
+        val options = InstrumentationRegistry.getArguments()
+        val wide = options.getString("phase2WideEvidence") == "true"
+        assumeTrue(wide || options.getString("phase2Evidence") == "true")
         assertTrue("Capture is restricted to Android Emulator",
             Build.HARDWARE == "ranchu" || Build.HARDWARE == "goldfish")
         val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -109,6 +112,39 @@ class PhaseTwoEvidenceInstrumentedTest {
             } finally {
                 bitmap.recycle()
             }
+        }
+
+        if (wide) {
+            fun Activity.checkVisible(vararg controls: Int) {
+                assertTrue("Not a wide window in dp: ${resources.configuration.screenWidthDp}",
+                    resources.configuration.screenWidthDp >= 800)
+                controls.forEach { id ->
+                    val child = checkNotNull(findViewById<View>(id))
+                    val bounds = Rect()
+                    assertTrue("Clipped wide control: ${resources.getResourceEntryName(id)}",
+                        child.isShown && child.getGlobalVisibleRect(bounds) &&
+                            bounds.width() >= child.width - 1 && bounds.height() >= child.height - 1)
+                }
+            }
+            fun launch(activity: Class<out Activity>) = Intent(context, activity)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+            ActivityScenario.launch<MainActivity>(launch(MainActivity::class.java)).use { app ->
+                frame("home-wide")
+                app.onActivity { it.checkVisible(R.id.btnTopChat, R.id.btnBarKeyboard, R.id.btnBarVoice) }
+                app.onActivity { it.selectTab(MainActivity.TAB_CHAT) }
+                frame("chat-wide")
+                app.onActivity { it.checkVisible(R.id.etMessageInput, R.id.btnSendMessage) }
+            }
+            ActivityScenario.launch<FeatureHubActivity>(launch(FeatureHubActivity::class.java)).use { tools ->
+                frame("tools-wide")
+                tools.onActivity {
+                    it.checkVisible(R.id.workspaceSearch)
+                    val search = it.findViewById<View>(R.id.workspaceSearch)
+                    val widthDp = search.width / it.resources.displayMetrics.density
+                    assertTrue("Tools search should not span the full wide window", widthDp in 460f..680f)
+                }
+            }
+            return
         }
 
         val appLaunchMeasurements = mutableListOf<Pair<String, Long>>()
