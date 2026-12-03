@@ -272,8 +272,17 @@ class HomeFragment : Fragment() {
         if (orbHost?.isPlasma != true && usesConfiguredOrb()) return
         val facts = com.jarvis.assistant.background.JarvisConversationService.voicePresentation.value
         val state = com.jarvis.assistant.ui.orb.OrbPresentationMapper.map(facts, android.os.SystemClock.elapsedRealtime())
-        val label = com.jarvis.assistant.ui.orb.OrbPresentationLabels.status(requireContext(), facts)
+        val standby = !facts.active && com.jarvis.assistant.background.JarvisConversationService.isStandby.value
+        val liveError = com.jarvis.assistant.background.JarvisConversationService.liveError.value
+        val label = when {
+            liveError != null -> getString(R.string.plasma_error)
+            state.reason != null || facts.active ->
+                com.jarvis.assistant.ui.orb.OrbPresentationLabels.status(requireContext(), facts)
+            standby -> getString(R.string.phase2_home_voice_standby)
+            else -> ""
+        }
         if (b.tvListeningStatus.text.toString() != label) b.tvListeningStatus.text = label
+        b.tvListeningStatus.visibility = if (label.isBlank()) View.GONE else View.VISIBLE
         val explanation = state.reason ?: getString(if (facts.active) R.string.plasma_home_active_hint else R.string.plasma_home_idle_hint)
         if (b.tvHoldHint.text.toString() != explanation) b.tvHoldHint.text = explanation
         b.tvHoldHint.visibility = if (facts.active || state.reason != null) View.VISIBLE else View.GONE
@@ -478,6 +487,7 @@ class HomeFragment : Fragment() {
                     }.collect { status ->
                         updateMicVisuals(status)
                         if (!usesConfiguredOrb() || orbHost?.isPlasma == true) { renderPlasmaStatus(); return@collect }
+                        binding.tvListeningStatus.visibility = View.VISIBLE
                         if (!status.isOn) {
                             setOrbState("sleeping")
                             binding.tvListeningStatus.text = "JARVIS OFF • TAP TO START"
@@ -684,6 +694,7 @@ class HomeFragment : Fragment() {
                 launch {
                     viewModel.connectionStatus.collect { status ->
                         if (status.startsWith("ERROR")) {
+                            binding.tvListeningStatus.visibility = View.VISIBLE
                             binding.tvListeningStatus.text = status
                             binding.dotStatusGlow.backgroundTintList = ColorStateList.valueOf(
                                 Color.parseColor("#EF4444")

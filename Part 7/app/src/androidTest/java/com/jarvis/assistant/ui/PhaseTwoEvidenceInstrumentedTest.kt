@@ -126,14 +126,33 @@ class PhaseTwoEvidenceInstrumentedTest {
                             bounds.width() >= child.width - 1 && bounds.height() >= child.height - 1)
                 }
             }
+            fun Activity.checkReadingWidth(id: Int, maxWidthResource: Int) {
+                val child = checkNotNull(findViewById<View>(id))
+                val maxWidth = resources.getDimensionPixelSize(maxWidthResource)
+                val position = IntArray(2)
+                child.getLocationOnScreen(position)
+                val decorPosition = IntArray(2)
+                window.decorView.getLocationOnScreen(decorPosition)
+                val windowCenter = decorPosition[0] + window.decorView.width / 2f
+                val childCenter = position[0] + child.width / 2f
+                assertTrue("Reading column stretches across the wide display", child.width in 1..(maxWidth + 1))
+                assertTrue("Reading column is not centered", kotlin.math.abs(childCenter - windowCenter) <= 2)
+            }
             fun launch(activity: Class<out Activity>) = Intent(context, activity)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
             ActivityScenario.launch<MainActivity>(launch(MainActivity::class.java)).use { app ->
                 frame("home-wide")
-                app.onActivity { it.checkVisible(R.id.btnTopChat, R.id.btnBarKeyboard, R.id.btnBarVoice) }
+                app.onActivity {
+                    it.checkVisible(R.id.btnTopChat, R.id.btnBarKeyboard, R.id.btnBarVoice)
+                    it.checkReadingWidth(R.id.orbContainer, R.dimen.jarvis_home_orb_max_width)
+                    it.checkReadingWidth(R.id.layoutHomeActionBar, R.dimen.jarvis_reading_column_max_width)
+                }
                 app.onActivity { it.selectTab(MainActivity.TAB_CHAT) }
                 frame("chat-wide")
-                app.onActivity { it.checkVisible(R.id.etMessageInput, R.id.btnSendMessage) }
+                app.onActivity {
+                    it.checkVisible(R.id.etMessageInput, R.id.btnSendMessage)
+                    it.checkReadingWidth(R.id.cardInputContainer, R.dimen.jarvis_reading_column_max_width)
+                }
             }
             ActivityScenario.launch<FeatureHubActivity>(launch(FeatureHubActivity::class.java)).use { tools ->
                 frame("tools-wide")
@@ -159,7 +178,11 @@ class PhaseTwoEvidenceInstrumentedTest {
                 val suffix = if (themeSuffix.isBlank()) "" else "-$themeSuffix"
                 collectWindowFrames(appLaunchFrameRows, "main-${themeSuffix.ifBlank { "default" }}", app) {
                     frame("home$suffix", settleMillis = 2_500)
-                    app.onActivity { it.selectTab(MainActivity.TAB_CHAT) }
+                    app.onActivity {
+                        assertFalse("Fresh Home displays an idle session as stopped",
+                            it.findViewById<View>(R.id.tvListeningStatus).isShown)
+                        it.selectTab(MainActivity.TAB_CHAT)
+                    }
                     frame("chat$suffix")
                     if (default) {
                         app.onActivity { it.selectTab(MainActivity.TAB_CODING) }

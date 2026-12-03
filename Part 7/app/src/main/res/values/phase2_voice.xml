@@ -16,7 +16,7 @@
     </style>
     <string name="phase2_voice_title">Voice</string>
     <string name="phase2_voice_starting">Starting conversation…</string>
-    <string name="phase2_voice_idle_hint">Start a conversation when you’re ready. Your microphone is off.</string>
+    <string name="phase2_voice_idle_hint">This conversation hasn’t started. Tap Start conversation to talk.</string>
     <string name="phase2_voice_provider">Voice provider</string>
     <string name="phase2_voice_native_orb">Use Sphere orb</string>
     <string name="phase2_voice_existing_orb">Use my existing orb style</string>

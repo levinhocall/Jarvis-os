@@ -64,7 +64,8 @@
     <!-- Center 3D Glowing Particle Orb Stage -->
     <FrameLayout
         android:id="@+id/orbContainer"
-        android:layout_width="match_parent"
+        android:layout_width="0dp"
+        app:layout_constraintWidth_max="@dimen/jarvis_home_orb_max_width"
         android:layout_height="0dp"
         android:clipChildren="false"
         android:clipToPadding="false"
@@ -214,6 +215,7 @@
     <LinearLayout
         android:id="@+id/layoutHomeActionBar"
         android:layout_width="0dp"
+        app:layout_constraintWidth_max="@dimen/jarvis_reading_column_max_width"
         android:layout_height="56dp"
         android:orientation="horizontal"
         android:gravity="center_vertical"

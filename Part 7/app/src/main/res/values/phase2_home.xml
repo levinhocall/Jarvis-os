@@ -6,6 +6,7 @@
     <string name="phase2_home_workspace">Workspace</string>
     <string name="phase2_home_open_settings">Open settings</string>
     <string name="phase2_home_open_chat">Open chat</string>
+    <string name="phase2_home_voice_standby">Wake word standby</string>
     <string name="phase2_home_open_voice">Open voice mode</string>
     <string name="phase2_home_hello">Welcome back</string>
     <string name="phase2_home_hello_name">Hello, %1$s</string>
