@@ -1,6 +1,12 @@
 name: Android 16 Runtime Verification
 on:
   workflow_dispatch:
+  pull_request:
+    paths:
+      - 'Part 7/app/src/**'
+      - 'Part 7/app/schemas/**'
+      - 'Part 7/**/*.gradle.kts'
+      - '.github/workflows/android-runtime.yml'
 concurrency:
   group: android-runtime-${{ github.ref }}
   cancel-in-progress: true
@@ -29,6 +35,11 @@ jobs:
           sudo chmod 666 /dev/kvm
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;35.0.0" "emulator" "system-images;android-36;google_apis;x86_64"
           echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --force --name jarvis36 --path "$ANDROID_AVD_HOME/jarvis36.avd" --package "system-images;android-36;google_apis;x86_64"
+      - name: Clean build and verify the debug APK signature
+        working-directory: 'Part 7'
+        run: |
+          ./gradlew clean :app:assembleDebug --no-daemon --stacktrace
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose app/build/outputs/apk/debug/app-debug.apk
       - name: Boot emulator
         run: |
           "$ANDROID_HOME/emulator/emulator" -avd jarvis36 -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader -memory 2048 -cores 2 -no-metrics > /tmp/jarvis-emulator.log 2>&1 &
