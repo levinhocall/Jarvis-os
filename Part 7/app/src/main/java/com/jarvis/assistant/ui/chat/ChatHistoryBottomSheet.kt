@@ -15,6 +15,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import com.jarvis.assistant.JarvisApp
+import com.jarvis.assistant.R
 import com.jarvis.assistant.databinding.SheetChatHistoryBinding
 
 class ChatHistoryBottomSheet : BottomSheetDialogFragment() {
@@ -51,9 +52,9 @@ class ChatHistoryBottomSheet : BottomSheetDialogFragment() {
 
         binding.btnClearHistory.setOnClickListener {
             AlertDialog.Builder(requireContext())
-                .setTitle("Clear History")
-                .setMessage("Are you sure you want to clear the conversation history?")
-                .setPositiveButton("Clear") { _, _ ->
+                .setTitle(R.string.phase2_chat_clear_title)
+                .setMessage(R.string.phase2_chat_clear_explainer)
+                .setPositiveButton(R.string.clear_history) { _, _ ->
                     viewLifecycleOwner.lifecycleScope.launch {
                         runCatching {
                             withContext(Dispatchers.IO) {
@@ -65,13 +66,13 @@ class ChatHistoryBottomSheet : BottomSheetDialogFragment() {
                             android.util.Log.e(TAG, "Could not clear Room conversation history", error)
                             android.widget.Toast.makeText(
                                 requireContext(),
-                                "Could not clear conversation history. Please try again.",
+                                R.string.phase2_chat_clear_error,
                                 android.widget.Toast.LENGTH_LONG
                             ).show()
                         }
                     }
                 }
-                .setNegativeButton("Cancel", null)
+                .setNegativeButton(android.R.string.cancel, null)
                 .show()
         }
     }
@@ -85,7 +86,7 @@ class ChatHistoryBottomSheet : BottomSheetDialogFragment() {
             binding.tvEmptyHistory.visibility = View.GONE
             binding.rvChatHistory.visibility = View.VISIBLE
             adapter.submitList(turns) {
-                binding.rvChatHistory.scrollToPosition(turns.size - 1)
+                _binding?.rvChatHistory?.scrollToPosition(turns.size - 1)
             }
         }
     }

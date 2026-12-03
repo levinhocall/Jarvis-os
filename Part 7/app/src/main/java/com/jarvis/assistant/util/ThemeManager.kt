@@ -1,21 +1,25 @@
 package com.jarvis.assistant.util
 
 import android.app.Activity
+import android.content.Context
+import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.view.View
+import androidx.core.content.ContextCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.jarvis.assistant.JarvisApp
 import com.jarvis.assistant.R
 
 object ThemeManager {
 
-    fun resolveThemeKey(context: android.content.Context, key: String): String =
-        if (key != "system") key else if (context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK == android.content.res.Configuration.UI_MODE_NIGHT_YES) "dark" else "light"
+    fun resolveThemeKey(context: Context, key: String): String =
+        if (key != "system") key else if (context.resources.configuration.uiMode and
+            Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES) "dark" else "light"
 
     fun applyNightPreference(key: String) {
         val mode = when (key) {
-            "dark" -> androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_YES
+            "dark", "amoled" -> androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_YES
             "light" -> androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_NO
             else -> androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
         }
@@ -44,33 +48,32 @@ object ThemeManager {
         return lum > 0.55
     }
 
-    fun getThemeBgColor(themeKey: String, customHex: String?): Int {
-        val resolved = if (themeKey == "system") runCatching { resolveThemeKey(JarvisApp.instance, themeKey) }.getOrDefault("light") else themeKey
-        return when (resolved) {
-            "dark" -> Color.parseColor("#050B16")
+    fun getThemeBgColor(themeKey: String, customHex: String?): Int =
+        getThemeBgColor(JarvisApp.instance, themeKey, customHex)
+
+    fun getThemeBgColor(context: Context, themeKey: String, customHex: String?): Int =
+        when (resolveThemeKey(context, themeKey)) {
+            "dark" -> ContextCompat.getColor(context, R.color.jarvis_dark_bg)
+            "amoled" -> ContextCompat.getColor(context, R.color.jarvis_amoled_bg)
             "red" -> Color.parseColor("#0E0307")
             "sunset" -> Color.parseColor("#FFF0EA")
-            "custom" -> try { Color.parseColor(customHex ?: "#FFFFFF") } catch (_: Exception) { Color.WHITE }
-            else -> Color.parseColor("#EEF2F9")
+            "custom" -> runCatching { Color.parseColor(customHex ?: "#FFFFFF") }.getOrDefault(Color.WHITE)
+            else -> ContextCompat.getColor(context, R.color.jarvis_light_bg)
         }
-    }
 
     fun applyTheme(activity: Activity) {
         val prefs = try { JarvisApp.instance.preferences } catch (_: Exception) { null }
         val themeKey = resolveThemeKey(activity, prefs?.appTheme ?: "sunset")
 
-        val (themeRes, isLightStatusBar, bgColor) = when (themeKey) {
-            "dark" -> Triple(R.style.Theme_JarvisAssistant_Dark, false, Color.parseColor("#050B16"))
-            "red" -> Triple(R.style.Theme_JarvisAssistant_Red, false, Color.parseColor("#0E0307"))
-            "sunset" -> Triple(R.style.Theme_JarvisAssistant_Sunset, true, Color.parseColor("#FFF0EA"))
-            "custom" -> {
-                val customHex = prefs?.customThemeColor ?: "#FFFFFF"
-                val parsedColor = try { Color.parseColor(customHex) } catch (_: Exception) { Color.WHITE }
-                val light = isLight(parsedColor)
-                val res = if (light) R.style.Theme_JarvisAssistant_CustomLight else R.style.Theme_JarvisAssistant_CustomDark
-                Triple(res, light, parsedColor)
-            }
-            else -> Triple(R.style.Theme_JarvisAssistant_Light, true, Color.parseColor("#EEF2F9"))
+        val bgColor = getThemeBgColor(activity, themeKey, prefs?.customThemeColor)
+        val (themeRes, isLightStatusBar) = when (themeKey) {
+            "dark" -> R.style.Theme_JarvisAssistant_Dark to false
+            "amoled" -> R.style.Theme_JarvisAssistant_Amoled to false
+            "red" -> R.style.Theme_JarvisAssistant_Red to false
+            "sunset" -> R.style.Theme_JarvisAssistant_Sunset to true
+            "custom" -> if (isLight(bgColor)) R.style.Theme_JarvisAssistant_CustomLight to true
+                else R.style.Theme_JarvisAssistant_CustomDark to false
+            else -> R.style.Theme_JarvisAssistant_Light to true
         }
 
         activity.setTheme(themeRes)
@@ -96,12 +99,6 @@ object ThemeManager {
     fun applyDynamicBackground(view: View) {
         val prefs = try { JarvisApp.instance.preferences } catch (_: Exception) { null }
         val themeKey = prefs?.appTheme ?: "sunset"
-        if (resolveThemeKey(view.context, themeKey) == "dark") {
-            view.setBackgroundResource(R.drawable.bg_premium_night)
-            return
-        }
-        val customHex = prefs?.customThemeColor ?: "#FFFFFF"
-        val color = getThemeBgColor(themeKey, customHex)
-        view.setBackgroundColor(color)
+        view.setBackgroundColor(getThemeBgColor(view.context, themeKey, prefs?.customThemeColor))
     }
 }

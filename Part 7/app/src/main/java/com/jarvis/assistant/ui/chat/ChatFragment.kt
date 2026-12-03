@@ -1,196 +1,244 @@
 package com.jarvis.assistant.ui.chat
 
+import android.content.Intent
 import android.os.Bundle
+import android.util.Log
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.view.inputmethod.InputMethodManager
 import android.widget.Toast
-import androidx.appcompat.app.AlertDialog
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.getSystemService
+import androidx.core.view.ViewCompat
+import androidx.core.view.isVisible
+import androidx.core.widget.doAfterTextChanged
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.jarvis.assistant.JarvisApp
+import com.jarvis.assistant.R
 import com.jarvis.assistant.background.JarvisConversationService
+import com.jarvis.assistant.data.files.FileIntelligenceEngine
+import com.jarvis.assistant.data.files.ProcessedAttachment
 import com.jarvis.assistant.databinding.FragmentChatBinding
+import com.jarvis.assistant.ui.directives.VoiceModeActivity
 import com.jarvis.assistant.ui.home.MainActivity
 import com.jarvis.assistant.ui.home.MainViewModel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+/** In-memory draft survives configuration changes without persisting private text to disk. */
+class ChatComposerState : ViewModel() {
+    var draft: String = ""
+}
+
 class ChatFragment : Fragment() {
-
     private var _binding: FragmentChatBinding? = null
-    private val binding get() = _binding!!
     private val viewModel: MainViewModel get() = (requireActivity() as MainActivity).viewModel
+    private var pendingAttachment: ProcessedAttachment? = null
+    private var attachmentJob: Job? = null
+    private var readyToSend = false
+    private val composerState by lazy { ViewModelProvider(requireActivity())[ChatComposerState::class.java] }
 
-    private var pendingAttachment: com.jarvis.assistant.data.files.ProcessedAttachment? = null
+    /** Shared with the Home text entry. Only opens the keyboard, never the microphone. */
+    fun focusComposer() {
+        val input = _binding?.etMessageInput ?: return
+        input.post {
+            if (_binding?.etMessageInput !== input || !input.isShown) return@post
+            input.requestFocus()
+            input.context.getSystemService<InputMethodManager>()?.showSoftInput(input, InputMethodManager.SHOW_IMPLICIT)
+        }
+    }
 
-    private val filePickerLauncher = registerForActivityResult(
-        androidx.activity.result.contract.ActivityResultContracts.GetContent()
-    ) { uri: android.net.Uri? ->
-        if (uri != null) {
-            viewLifecycleOwner.lifecycleScope.launch {
-                val processed = com.jarvis.assistant.data.files.FileIntelligenceEngine.processFile(requireContext(), uri)
-                pendingAttachment = processed
-                val notice = if (processed.hasPromptInjection) {
-                    "Attached '${processed.fileName}' (untrusted instructions sanitized)"
-                } else {
-                    "Attached: ${processed.fileName} (${processed.sizeBytes / 1024} KB)"
-                }
-                Toast.makeText(requireContext(), notice, Toast.LENGTH_LONG).show()
-                binding.etMessageInput.hint = "📎 ${processed.fileName.take(15)}..."
+    private val filePicker = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri == null || _binding == null) return@registerForActivityResult
+        attachmentJob?.cancel()
+        attachmentJob = viewLifecycleOwner.lifecycleScope.launch {
+            try {
+                pendingAttachment = FileIntelligenceEngine.processFile(requireContext(), uri)
+                renderAttachment()
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.w("ChatFragment", "Unable to process selected attachment", error)
+                Toast.makeText(requireContext(), R.string.phase2_chat_attach_error, Toast.LENGTH_LONG).show()
             }
         }
     }
 
     private val chatAdapter = JarvisChatAdapter(
         onEditUserMessage = { text ->
-            binding.etMessageInput.setText(text)
-            binding.etMessageInput.setSelection(text.length)
-            binding.etMessageInput.requestFocus()
+            _binding?.etMessageInput?.let { input ->
+                input.setText(text)
+                input.setSelection(text.length)
+                input.requestFocus()
+                input.context.getSystemService<InputMethodManager>()?.showSoftInput(input, InputMethodManager.SHOW_IMPLICIT)
+            }
         }
     )
 
-    override fun onCreateView(
-        inflater: LayoutInflater,
-        container: ViewGroup?,
-        savedInstanceState: Bundle?
-    ): View {
-        _binding = FragmentChatBinding.inflate(inflater, container, false)
-        return binding.root
+    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
+        return FragmentChatBinding.inflate(inflater, container, false).also { _binding = it }.root
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        com.jarvis.assistant.util.ThemeManager.applyDynamicBackground(binding.root)
-
-        // Setup Chat List
-        binding.rvChatMessages.layoutManager = LinearLayoutManager(requireContext()).apply {
-            stackFromEnd = true
+        val b = _binding ?: return
+        ViewCompat.setAccessibilityHeading(b.tvChatTitle, true)
+        val layout = LinearLayoutManager(requireContext()).apply { stackFromEnd = true }
+        b.rvChatMessages.layoutManager = layout
+        b.rvChatMessages.adapter = chatAdapter
+        b.rvChatMessages.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+            override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) = renderJump()
+            override fun onScrollStateChanged(recyclerView: RecyclerView, newState: Int) = renderJump()
+        })
+        b.chatLatest.setOnClickListener {
+            if (chatAdapter.itemCount > 0) b.rvChatMessages.smoothScrollToPosition(chatAdapter.itemCount - 1)
         }
-        binding.rvChatMessages.adapter = chatAdapter
-
-        // Send Message
-        binding.btnSendMessage.setOnClickListener {
-            sendMessage()
+        b.etMessageInput.setText(composerState.draft)
+        b.etMessageInput.setSelection(b.etMessageInput.length())
+        b.etMessageInput.doAfterTextChanged { text ->
+            composerState.draft = text?.toString().orEmpty()
+            refreshComposer()
+        }
+        b.btnSendMessage.setOnClickListener { sendMessage() }
+        b.btnChatNew.setOnClickListener { confirmNewChat() }
+        b.btnChatMenu.setOnClickListener {
+            if (!parentFragmentManager.isStateSaved &&
+                parentFragmentManager.findFragmentByTag(ChatHistoryBottomSheet.TAG) == null
+            ) ChatHistoryBottomSheet.newInstance().show(parentFragmentManager, ChatHistoryBottomSheet.TAG)
+        }
+        b.btnChatVoice.setOnClickListener {
+            startActivity(Intent(requireContext(), VoiceModeActivity::class.java))
+        }
+        b.btnAttach.setOnClickListener {
+            try {
+                filePicker.launch("*/*")
+            } catch (_: android.content.ActivityNotFoundException) {
+                Toast.makeText(requireContext(), R.string.phase2_chat_attach_error, Toast.LENGTH_SHORT).show()
+            }
+        }
+        b.chatRemoveAttachment.setOnClickListener {
+            attachmentJob?.cancel()
+            pendingAttachment = null
+            renderAttachment()
         }
 
-        // New Chat / Clear
-        binding.btnChatNew.setOnClickListener {
-            AlertDialog.Builder(requireContext())
-                .setTitle("New Conversation")
-                .setMessage("Start a new conversation? Your previous chats will remain available in History.")
-                .setPositiveButton("New Chat") { _, _ ->
-                    val app = JarvisApp.instance
-                    viewLifecycleOwner.lifecycleScope.launch {
-                        runCatching {
-                            withContext(Dispatchers.IO) {
-                                app.conversationRepository.startNewSession("New Chat")
-                            }
-                        }.onFailure { error ->
-                            Toast.makeText(
-                                requireContext(),
-                                "The new conversation could not be started. Your previous history is still saved.",
-                                Toast.LENGTH_LONG
-                            ).show()
-                            android.util.Log.e("ChatFragment", "Could not start a fresh structured conversation", error)
+        renderAttachment()
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                launch {
+                    combine(JarvisConversationService.isSessionOn, JarvisConversationService.connectionStatus) { active, status ->
+                        active && status == "LIVE"
+                    }.collect {
+                        readyToSend = it
+                        refreshComposer()
+                    }
+                }
+                launch {
+                    viewModel.chatTurns.collect { turns ->
+                        // Only follow live messages if the user was already following the bottom.
+                        val follow = chatAdapter.itemCount == 0 ||
+                            (!b.rvChatMessages.canScrollVertically(1) &&
+                                b.rvChatMessages.scrollState != RecyclerView.SCROLL_STATE_DRAGGING)
+                        b.chatEmpty.isVisible = turns.isEmpty()
+                        b.rvChatMessages.isVisible = turns.isNotEmpty()
+                        b.tvChatTitle.setText(if (turns.isEmpty()) R.string.phase2_chat_new else R.string.phase2_chat_title)
+                        chatAdapter.submitList(turns) {
+                            if (_binding !== b) return@submitList
+                            if (follow && turns.isNotEmpty() &&
+                                b.rvChatMessages.scrollState != RecyclerView.SCROLL_STATE_DRAGGING
+                            ) layout.scrollToPosition(turns.lastIndex)
+                            b.rvChatMessages.post { renderJump() }
                         }
                     }
                 }
-                .setNegativeButton("Cancel", null)
-                .show()
-        }
-
-        // Back / Menu
-        binding.btnChatMenu.setOnClickListener {
-            (activity as? MainActivity)?.selectTab(MainActivity.TAB_HOME)
-        }
-
-        // Mode Chips
-        binding.chipPersona.setOnClickListener {
-            Toast.makeText(requireContext(), "Persona: Jarvis Active", Toast.LENGTH_SHORT).show()
-        }
-
-        binding.chipMode.setOnClickListener {
-            Toast.makeText(requireContext(), "Mode: Code & Assistant", Toast.LENGTH_SHORT).show()
-        }
-
-        binding.btnAttach.setOnClickListener {
-            try {
-                filePickerLauncher.launch("*/*")
-            } catch (e: Exception) {
-                Toast.makeText(requireContext(), "Could not open file picker: ${e.message}", Toast.LENGTH_SHORT).show()
             }
         }
+    }
 
-        observeChatTurns()
+    private fun renderAttachment() {
+        val b = _binding ?: return
+        val attachment = pendingAttachment
+        b.chatAttachmentRow.isVisible = attachment != null
+        if (attachment != null) {
+            val label = if (attachment.hasPromptInjection) R.string.phase2_chat_attachment_cleaned
+            else R.string.phase2_chat_attachment_name
+            b.chatAttachment.text = getString(label, attachment.fileName)
+        }
+        refreshComposer()
+    }
+
+    private fun refreshComposer() {
+        val b = _binding ?: return
+        val hasContent = !b.etMessageInput.text.isNullOrBlank() || pendingAttachment != null
+        b.tvChatSubtitle.isVisible = !readyToSend
+        b.btnSendMessage.isEnabled = hasContent && readyToSend
+        b.btnSendMessage.alpha = if (b.btnSendMessage.isEnabled) 1f else 0.50f
     }
 
     private fun sendMessage() {
-        val text = binding.etMessageInput.text?.toString()?.trim() ?: ""
-        if (text.isBlank() && pendingAttachment == null) return
-
-        // Chat navigation and text submission must never start the microphone session
-        // implicitly. Voice is started only by the explicit mic/orb action on Home.
+        val b = _binding ?: return
+        val text = b.etMessageInput.text?.toString()?.trim().orEmpty()
+        val attachment = pendingAttachment
+        if (text.isBlank() && attachment == null) return
+        // Opening Chat or composing text must never start the microphone.
         if (!JarvisConversationService.isServiceRunning() ||
-            JarvisConversationService.connectionStatus.value != "LIVE") {
-            Toast.makeText(
-                requireContext(),
-                "Start a Jarvis session from the Home microphone before sending a message.",
-                Toast.LENGTH_LONG
-            ).show()
+            JarvisConversationService.connectionStatus.value != "LIVE"
+        ) {
+            readyToSend = false
+            refreshComposer()
             return
         }
-
-        val fullMessage = if (pendingAttachment != null) {
-            val att = pendingAttachment!!
-            pendingAttachment = null
-            binding.etMessageInput.hint = "Ask Jarvis anything..."
-            "[FILE: ${att.fileName}]\n${att.summary}\n\n$text".trim()
-        } else {
-            text
-        }
-
-        JarvisConversationService.sendTextMessage(fullMessage)
-        binding.etMessageInput.text?.clear()
+        val payload = attachment?.let { "[FILE: ${it.fileName}]\n${it.summary}\n\n$text".trim() } ?: text
+        JarvisConversationService.sendTextMessage(payload)
+        pendingAttachment = null
+        b.etMessageInput.text?.clear()
+        renderAttachment()
     }
 
-    private fun observeChatTurns() {
-        viewLifecycleOwner.lifecycleScope.launch {
-            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                viewModel.chatTurns.collect { turns ->
-                    chatAdapter.submitList(turns) {
-                        if (turns.isNotEmpty()) {
-                            binding.rvChatMessages.smoothScrollToPosition(turns.size - 1)
-                        }
+    private fun renderJump() {
+        val b = _binding ?: return
+        b.chatLatest.isVisible = b.rvChatMessages.isVisible && b.rvChatMessages.canScrollVertically(1)
+    }
+
+    private fun confirmNewChat() {
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle(R.string.phase2_chat_new)
+            .setMessage(R.string.phase2_chat_confirm_new)
+            .setPositiveButton(R.string.phase2_chat_new) { _, _ ->
+                viewLifecycleOwner.lifecycleScope.launch {
+                    try {
+                        withContext(Dispatchers.IO) { JarvisApp.instance.conversationRepository.startNewSession("New Chat") }
+                        attachmentJob?.cancel()
+                        pendingAttachment = null
+                        _binding?.etMessageInput?.text?.clear()
+                        renderAttachment()
+                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                        throw cancelled
+                    } catch (error: Exception) {
+                        Toast.makeText(requireContext(), R.string.phase2_chat_new_error, Toast.LENGTH_LONG).show()
+                        Log.e("ChatFragment", "Could not start a fresh structured conversation", error)
                     }
                 }
             }
-        }
-    }
-
-    override fun onResume() {
-        super.onResume()
-        if (_binding != null) {
-            com.jarvis.assistant.util.ThemeManager.applyDynamicBackground(binding.root)
-        }
-    }
-
-    override fun onHiddenChanged(hidden: Boolean) {
-        super.onHiddenChanged(hidden)
-        if (!hidden && _binding != null) {
-            binding.root.visibility = View.VISIBLE
-            com.jarvis.assistant.util.ThemeManager.applyDynamicBackground(binding.root)
-        } else if (hidden && _binding != null) {
-            binding.root.visibility = View.GONE
-        }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
     }
 
     override fun onDestroyView() {
-        super.onDestroyView()
+        _binding?.rvChatMessages?.adapter = null
         _binding = null
+        super.onDestroyView()
     }
 }

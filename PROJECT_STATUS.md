@@ -11,3 +11,9 @@ API 36 run 47058779796 built and signature-verified the debug APK, booted an emu
 The second hosted run passed JVM and lint and 46 of 47 Android cases. Only the mel interpreter initialization remained. The final fix applies the real frame size to a digest-checked in-memory graph before initial allocation, preserving the on-disk weights. Its host output-equivalence regression and the neural suite passed. All intended code and documentation now go through exact-source hosted validation on the labeled PR. Use the PR checks and the owner's delivery report for the final SHA, downloadable artifact and test outcome. The dependency and real-device gates remain open.
 
 All 47 instrumentation tests, JVM tests and lint passed at 35e90a55. The APK passed package checks. The remaining upload error was isolated to a shell-step runtime context. Verified downloads now use the existing Node action and the final labeled run rebuilds from the source recorded in SOURCE_COMMIT.
+
+## Phase 2: premium Android UI (in progress)
+
+Phase 1 landed in main at 62b97d5. The [exact main checks](https://github.com/levinhocall/Jarvis-os/actions/runs/47071401648) and [47 Android 16 tests, debug signer and APK checks](https://github.com/levinhocall/Jarvis-os/actions/runs/47071401660) passed. Physical-device testing and eight moderate CI SDK transitive advisories remain open.
+
+[Draft PR #18](https://github.com/levinhocall/Jarvis-os/pull/18) starts from that baseline. See [UI audit](UI_UX_AUDIT.md), [screen inventory](SCREEN_INVENTORY.md) and [verification report](UI_TEST_REPORT.md). The first implementation focuses on Home/Workspace, Chat, explicit-start Voice, and Appearance. No advanced voice, autonomous agent, screen automation, or coding backend changes are included. The redesign is not published or complete until hosted checks and actual screenshots are verified.

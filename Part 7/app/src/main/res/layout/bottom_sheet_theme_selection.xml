@@ -5,7 +5,7 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical"
-    android:background="@drawable/bg_jarvis_dock"
+    android:background="?attr/themeSurface"
     android:paddingStart="20dp"
     android:paddingEnd="20dp"
     android:paddingTop="20dp"
@@ -22,7 +22,7 @@
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="Select App Theme"
+        android:text="@string/phase2_appearance_title"
         android:textColor="?attr/themeTextPrimary"
         android:textSize="20sp"
         android:fontFamily="sans-serif-medium"
@@ -31,7 +31,7 @@
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="Restyles the entire app and the neural orb"
+        android:text="@string/phase2_appearance_summary"
         android:textColor="?attr/themeTextMuted"
         android:textSize="12sp"
         android:fontFamily="sans-serif"
@@ -48,9 +48,13 @@
             android:layout_height="wrap_content"
             android:orientation="vertical">
 
-            <!-- Theme 1: Light -->
+            <!-- Theme 2: System -->
             <LinearLayout
-                android:id="@+id/cardThemeLight"
+                android:id="@+id/cardThemeSystem"
+                android:clickable="true"
+                android:focusable="true"
+                android:minHeight="56dp"
+                android:foreground="?attr/selectableItemBackground"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="horizontal"
@@ -63,7 +67,7 @@
                     android:layout_width="28dp"
                     android:layout_height="28dp"
                     android:background="@drawable/bg_jarvis_chip"
-                    android:backgroundTint="#F4F6FB" />
+                    android:backgroundTint="@color/jarvis_dark_bg" />
 
                 <LinearLayout
                     android:layout_width="0dp"
@@ -75,7 +79,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Light"
+                        android:text="@string/phase2_theme_system"
                         android:textColor="?attr/themeTextPrimary"
                         android:textSize="15sp"
                         android:fontFamily="sans-serif-medium"
@@ -84,7 +88,62 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Crisp studio white • Blue &amp; Violet accents"
+                        android:text="@string/phase2_theme_system_detail"
+                        android:textColor="?attr/themeTextMuted"
+                        android:textSize="12sp"
+                        android:fontFamily="sans-serif" />
+                </LinearLayout>
+
+                <ImageView
+                    android:id="@+id/ivCheckSystem"
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:src="@drawable/ic_checklist_tasks"
+                    app:tint="?attr/themeAccent"
+                    android:importantForAccessibility="no" />
+            </LinearLayout>
+
+            <!-- Theme 1: Light -->
+            <LinearLayout
+                android:id="@+id/cardThemeLight"
+                android:clickable="true"
+                android:focusable="true"
+                android:minHeight="56dp"
+                android:foreground="?attr/selectableItemBackground"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:background="@drawable/bg_jarvis_card"
+                android:padding="16dp"
+                android:layout_marginBottom="10dp">
+
+                <View
+                    android:layout_width="28dp"
+                    android:layout_height="28dp"
+                    android:background="@drawable/bg_jarvis_chip"
+                    android:backgroundTint="@color/jarvis_light_bg" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical"
+                    android:layout_marginStart="14dp">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/phase2_theme_light"
+                        android:textColor="?attr/themeTextPrimary"
+                        android:textSize="15sp"
+                        android:fontFamily="sans-serif-medium"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/phase2_theme_light_detail"
                         android:textColor="?attr/themeTextMuted"
                         android:textSize="12sp"
                         android:fontFamily="sans-serif" />
@@ -95,12 +154,17 @@
                     android:layout_width="20dp"
                     android:layout_height="20dp"
                     android:src="@drawable/ic_checklist_tasks"
-                    app:tint="?attr/themeAccent" />
+                    app:tint="?attr/themeAccent"
+                    android:importantForAccessibility="no" />
             </LinearLayout>
 
             <!-- Theme 2: Dark -->
             <LinearLayout
                 android:id="@+id/cardThemeDark"
+                android:clickable="true"
+                android:focusable="true"
+                android:minHeight="56dp"
+                android:foreground="?attr/selectableItemBackground"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="horizontal"
@@ -113,7 +177,7 @@
                     android:layout_width="28dp"
                     android:layout_height="28dp"
                     android:background="@drawable/bg_jarvis_chip"
-                    android:backgroundTint="#0A0D1F" />
+                    android:backgroundTint="@color/jarvis_dark_bg" />
 
                 <LinearLayout
                     android:layout_width="0dp"
@@ -125,7 +189,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Dark"
+                        android:text="@string/phase2_theme_dark"
                         android:textColor="?attr/themeTextPrimary"
                         android:textSize="15sp"
                         android:fontFamily="sans-serif-medium"
@@ -134,7 +198,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Deep midnight cosmic • Neon cyan &amp; purple"
+                        android:text="@string/phase2_theme_dark_detail"
                         android:textColor="?attr/themeTextMuted"
                         android:textSize="12sp"
                         android:fontFamily="sans-serif" />
@@ -145,12 +209,72 @@
                     android:layout_width="20dp"
                     android:layout_height="20dp"
                     android:src="@drawable/ic_checklist_tasks"
-                    app:tint="?attr/themeAccent" />
+                    app:tint="?attr/themeAccent"
+                    android:importantForAccessibility="no" />
+            </LinearLayout>
+
+            <!-- Theme 2: Amoled -->
+            <LinearLayout
+                android:id="@+id/cardThemeAmoled"
+                android:clickable="true"
+                android:focusable="true"
+                android:minHeight="56dp"
+                android:foreground="?attr/selectableItemBackground"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:background="@drawable/bg_jarvis_card"
+                android:padding="16dp"
+                android:layout_marginBottom="10dp">
+
+                <View
+                    android:layout_width="28dp"
+                    android:layout_height="28dp"
+                    android:background="@drawable/bg_jarvis_chip"
+                    android:backgroundTint="@color/jarvis_amoled_bg" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical"
+                    android:layout_marginStart="14dp">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/phase2_theme_amoled"
+                        android:textColor="?attr/themeTextPrimary"
+                        android:textSize="15sp"
+                        android:fontFamily="sans-serif-medium"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/phase2_theme_amoled_detail"
+                        android:textColor="?attr/themeTextMuted"
+                        android:textSize="12sp"
+                        android:fontFamily="sans-serif" />
+                </LinearLayout>
+
+                <ImageView
+                    android:id="@+id/ivCheckAmoled"
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:src="@drawable/ic_checklist_tasks"
+                    app:tint="?attr/themeAccent"
+                    android:importantForAccessibility="no" />
             </LinearLayout>
 
             <!-- Theme 3: Red -->
             <LinearLayout
                 android:id="@+id/cardThemeRed"
+                android:clickable="true"
+                android:focusable="true"
+                android:minHeight="56dp"
+                android:foreground="?attr/selectableItemBackground"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="horizontal"
@@ -195,12 +319,17 @@
                     android:layout_width="20dp"
                     android:layout_height="20dp"
                     android:src="@drawable/ic_checklist_tasks"
-                    app:tint="?attr/themeAccent" />
+                    app:tint="?attr/themeAccent"
+                    android:importantForAccessibility="no" />
             </LinearLayout>
 
             <!-- Theme 4: Sunset -->
             <LinearLayout
                 android:id="@+id/cardThemeSunset"
+                android:clickable="true"
+                android:focusable="true"
+                android:minHeight="56dp"
+                android:foreground="?attr/selectableItemBackground"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="horizontal"
@@ -245,7 +374,8 @@
                     android:layout_width="20dp"
                     android:layout_height="20dp"
                     android:src="@drawable/ic_checklist_tasks"
-                    app:tint="?attr/themeAccent" />
+                    app:tint="?attr/themeAccent"
+                    android:importantForAccessibility="no" />
             </LinearLayout>
 
             <!-- Theme 5: Custom Background Colour -->
@@ -302,7 +432,8 @@
                         android:layout_width="20dp"
                         android:layout_height="20dp"
                         android:src="@drawable/ic_checklist_tasks"
-                        app:tint="?attr/themeAccent" />
+                        app:tint="?attr/themeAccent"
+                    android:importantForAccessibility="no" />
                 </LinearLayout>
 
                 <!-- Custom Hex Input & Presets -->
@@ -316,7 +447,7 @@
                     <EditText
                         android:id="@+id/etCustomHex"
                         android:layout_width="0dp"
-                        android:layout_height="44dp"
+                        android:layout_height="48dp"
                         android:layout_weight="1"
                         android:hint="#1E1B4B"
                         android:text="#1E1B4B"
@@ -331,15 +462,19 @@
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnApplyCustom"
                         android:layout_width="wrap_content"
-                        android:layout_height="44dp"
+                        android:layout_height="48dp"
                         android:text="Apply"
-                        android:textColor="#FFFFFF"
+                        android:textColor="?attr/colorOnPrimary"
                         app:backgroundTint="?attr/themeAccent"
                         app:cornerRadius="10dp"
                         android:layout_marginStart="10dp" />
                 </LinearLayout>
 
                 <!-- Quick Preset Swatches -->
+                <HorizontalScrollView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:fillViewport="true">
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -349,52 +484,71 @@
 
                     <View
                         android:id="@+id/swatch1"
-                        android:layout_width="32dp"
-                        android:layout_height="32dp"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:contentDescription="@string/phase2_swatch_1"
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
                         android:layout_margin="4dp"
                         android:background="@drawable/bg_jarvis_chip"
                         android:backgroundTint="#000000" />
 
                     <View
                         android:id="@+id/swatch2"
-                        android:layout_width="32dp"
-                        android:layout_height="32dp"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:contentDescription="@string/phase2_swatch_2"
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
                         android:layout_margin="4dp"
                         android:background="@drawable/bg_jarvis_chip"
                         android:backgroundTint="#1E1B4B" />
 
                     <View
                         android:id="@+id/swatch3"
-                        android:layout_width="32dp"
-                        android:layout_height="32dp"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:contentDescription="@string/phase2_swatch_3"
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
                         android:layout_margin="4dp"
                         android:background="@drawable/bg_jarvis_chip"
                         android:backgroundTint="#042F2E" />
 
                     <View
                         android:id="@+id/swatch4"
-                        android:layout_width="32dp"
-                        android:layout_height="32dp"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:contentDescription="@string/phase2_swatch_4"
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
                         android:layout_margin="4dp"
                         android:background="@drawable/bg_jarvis_chip"
                         android:backgroundTint="#451A03" />
 
                     <View
                         android:id="@+id/swatch5"
-                        android:layout_width="32dp"
-                        android:layout_height="32dp"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:contentDescription="@string/phase2_swatch_5"
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
                         android:layout_margin="4dp"
                         android:background="@drawable/bg_jarvis_chip"
                         android:backgroundTint="#F0FDF4" />
 
                     <View
                         android:id="@+id/swatch6"
-                        android:layout_width="32dp"
-                        android:layout_height="32dp"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:contentDescription="@string/phase2_swatch_6"
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
                         android:layout_margin="4dp"
                         android:background="@drawable/bg_jarvis_chip"
                         android:backgroundTint="#FAF5FF" />
                 </LinearLayout>
+                </HorizontalScrollView>
             </LinearLayout>
 
         </LinearLayout>

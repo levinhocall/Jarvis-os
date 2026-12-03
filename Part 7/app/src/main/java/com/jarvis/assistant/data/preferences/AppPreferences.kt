@@ -481,6 +481,7 @@ class AppPreferences internal constructor(
             return when (stored) {
                 "light", "pearl_white" -> "light"
                 "dark", "midnight_onyx", "cyberpunk_neon", "emerald_obsidian" -> "dark"
+                "amoled" -> "amoled"
                 "red" -> "red"
                 "sunset", "rose_gold" -> "sunset"
                 "system" -> "system"

@@ -27,6 +27,8 @@ import org.junit.runner.RunWith
 class PhaseTwoEvidenceInstrumentedTest {
     @Test fun captureExistingEntryScreens() {
         assumeTrue(InstrumentationRegistry.getArguments().getString("phase2Evidence") == "true")
+        assertTrue("Capture is restricted to Android Emulator",
+            Build.HARDWARE == "ranchu" || Build.HARDWARE == "goldfish")
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
         val prefs = (context.applicationContext as JarvisApp).preferences
@@ -52,7 +54,11 @@ class PhaseTwoEvidenceInstrumentedTest {
             SystemClock.sleep(settleMillis)
             assertFalse("Unexpected active voice while capturing $name", JarvisConversationService.isSessionOn.value)
             assertFalse("Unexpected standby microphone while capturing $name", JarvisConversationService.isStandby.value)
-            val bitmap = checkNotNull(instrumentation.uiAutomation.takeScreenshot()) {
+            val automation = instrumentation.uiAutomation
+            fun activePackage() = automation.rootInActiveWindow?.packageName?.toString()
+            repeat(10) { if (activePackage() != context.packageName) SystemClock.sleep(150) }
+            assertTrue("App window is not focused for $name", activePackage() == context.packageName)
+            val bitmap = checkNotNull(automation.takeScreenshot()) {
                 "Emulator screenshot unavailable for $name"
             }
             try {

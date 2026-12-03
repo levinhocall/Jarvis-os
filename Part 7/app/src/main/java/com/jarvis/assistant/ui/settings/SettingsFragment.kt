@@ -40,6 +40,7 @@ class SettingsFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         com.jarvis.assistant.util.ThemeManager.applyDynamicBackground(binding.root)
+        androidx.core.view.ViewCompat.setAccessibilityHeading(binding.tvSettingsTitle, true)
 
         loadUserData()
         setupClickListeners()
@@ -115,11 +116,13 @@ class SettingsFragment : Fragment() {
 
         // Theme
         binding.tvCurrentTheme.text = when (preferences.appTheme) {
-            "dark" -> "Dark Theme"
+            "system" -> getString(R.string.phase2_theme_system)
+            "dark" -> getString(R.string.phase2_theme_dark)
+            "amoled" -> getString(R.string.phase2_theme_amoled)
             "red" -> "Red Theme"
             "sunset" -> "Sunset Theme"
-            "custom" -> "Custom (${preferences.customThemeColor})"
-            else -> "Light Theme"
+            "custom" -> getString(R.string.phase2_theme_custom_format, preferences.customThemeColor)
+            else -> getString(R.string.phase2_theme_light)
         }
 
         // Assistant avatar

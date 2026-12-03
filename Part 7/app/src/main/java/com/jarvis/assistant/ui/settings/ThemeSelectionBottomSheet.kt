@@ -8,6 +8,8 @@ import android.view.ViewGroup
 import android.widget.Toast
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import com.jarvis.assistant.JarvisApp
+import com.jarvis.assistant.R
+import com.jarvis.assistant.util.ThemeManager
 import com.jarvis.assistant.databinding.BottomSheetThemeSelectionBinding
 import com.jarvis.assistant.ui.home.HomeFragment
 import com.jarvis.assistant.ui.home.MainActivity
@@ -38,8 +40,10 @@ class ThemeSelectionBottomSheet : BottomSheetDialogFragment() {
             binding.viewCustomPreview.backgroundTintList = android.content.res.ColorStateList.valueOf(Color.parseColor(customHex))
         } catch (_: Exception) {}
 
-        binding.cardThemeLight.setOnClickListener { selectTheme("light", "Light") }
-        binding.cardThemeDark.setOnClickListener { selectTheme("dark", "Dark") }
+        binding.cardThemeSystem.setOnClickListener { selectTheme("system", getString(R.string.phase2_theme_system)) }
+        binding.cardThemeLight.setOnClickListener { selectTheme("light", getString(R.string.phase2_theme_light)) }
+        binding.cardThemeDark.setOnClickListener { selectTheme("dark", getString(R.string.phase2_theme_dark)) }
+        binding.cardThemeAmoled.setOnClickListener { selectTheme("amoled", getString(R.string.phase2_theme_amoled)) }
         binding.cardThemeRed.setOnClickListener { selectTheme("red", "Red") }
         binding.cardThemeSunset.setOnClickListener { selectTheme("sunset", "Sunset") }
 
@@ -79,8 +83,7 @@ class ThemeSelectionBottomSheet : BottomSheetDialogFragment() {
             ?.firstOrNull()
         homeFrag?.setOrbTheme("custom", hex)
 
-        dismiss()
-        activity?.recreate()
+        applyAppearance("custom")
     }
 
     private fun selectTheme(themeKey: String, themeName: String) {
@@ -95,16 +98,41 @@ class ThemeSelectionBottomSheet : BottomSheetDialogFragment() {
             ?.firstOrNull()
         homeFrag?.setOrbTheme(themeKey, null)
 
+        applyAppearance(themeKey)
+    }
+
+    private fun applyAppearance(themeKey: String) {
+        val host = activity
+        val mask = android.content.res.Configuration.UI_MODE_NIGHT_MASK
+        val oldEffectiveMode = host?.resources?.configuration?.uiMode?.and(mask)
+        val newEffectiveMode = when (themeKey) {
+            "dark", "amoled" -> android.content.res.Configuration.UI_MODE_NIGHT_YES
+            "light" -> android.content.res.Configuration.UI_MODE_NIGHT_NO
+            else -> android.content.res.Resources.getSystem().configuration.uiMode and mask
+        }
         dismiss()
-        activity?.recreate()
+        ThemeManager.applyNightPreference(themeKey)
+        // AppCompat recreates on an effective UI mode change. If only the palette
+        // changes (Dark to AMOLED, for example), explicitly rebind the existing UI.
+        if (host != null && oldEffectiveMode == newEffectiveMode && !host.isFinishing && !host.isDestroyed) {
+            host.recreate()
+        }
     }
 
     private fun updateCheckmarks(activeTheme: String) {
-        binding.ivCheckLight.visibility = if (activeTheme == "light") View.VISIBLE else View.GONE
-        binding.ivCheckDark.visibility = if (activeTheme == "dark") View.VISIBLE else View.GONE
-        binding.ivCheckRed.visibility = if (activeTheme == "red") View.VISIBLE else View.GONE
-        binding.ivCheckSunset.visibility = if (activeTheme == "sunset") View.VISIBLE else View.GONE
-        binding.ivCheckCustom.visibility = if (activeTheme == "custom") View.VISIBLE else View.GONE
+        listOf(
+            Triple("system", binding.cardThemeSystem, binding.ivCheckSystem),
+            Triple("light", binding.cardThemeLight, binding.ivCheckLight),
+            Triple("dark", binding.cardThemeDark, binding.ivCheckDark),
+            Triple("amoled", binding.cardThemeAmoled, binding.ivCheckAmoled),
+            Triple("red", binding.cardThemeRed, binding.ivCheckRed),
+            Triple("sunset", binding.cardThemeSunset, binding.ivCheckSunset),
+            Triple("custom", binding.cardThemeCustom, binding.ivCheckCustom),
+        ).forEach { (key, row, check) ->
+            if (key != "custom") androidx.core.view.ViewCompat.setScreenReaderFocusable(row, true)
+            row.isSelected = activeTheme == key
+            check.visibility = if (row.isSelected) View.VISIBLE else View.GONE
+        }
     }
 
     override fun onDestroyView() {

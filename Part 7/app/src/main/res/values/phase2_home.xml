@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phase2_brand">JARVIS</string>
+    <string name="phase2_home_title">How can I help you today?</string>
+    <string name="phase2_home_ask">Ask anything…</string>
+    <string name="phase2_home_workspace">Workspace</string>
+    <string name="phase2_home_open_settings">Open settings</string>
+    <string name="phase2_home_open_chat">Open chat</string>
+    <string name="phase2_home_open_voice">Open voice mode</string>
+    <string name="phase2_home_hello">Welcome back</string>
+    <string name="phase2_home_hello_name">Hello, %1$s</string>
+    <string name="phase2_home_voice_hint">Voice controls</string>
+    <string name="phase2_home_nav_home">Home</string>
+    <string name="phase2_home_nav_chat">Chat</string>
+    <string name="phase2_home_nav_voice">Voice</string>
+    <string name="phase2_home_nav_missions">Missions</string>
+    <string name="phase2_home_nav_memory">Memory</string>
+    <string name="phase2_home_nav_coding">Coding</string>
+    <string name="phase2_home_nav_controls">Controls</string>
+    <string name="phase2_home_nav_tools">Tools and features</string>
+    <string name="phase2_home_nav_settings">Settings</string>
+    <string name="phase2_home_nav_vision">Vision and screen sharing</string>
+    <string name="phase2_home_use_configured_orb">Use configured orb on Home</string>
+    <string name="phase2_home_use_premium_orb">Use quiet orb on Home</string>
+</resources>

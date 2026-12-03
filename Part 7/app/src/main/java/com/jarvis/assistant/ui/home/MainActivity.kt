@@ -154,6 +154,15 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
+        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(binding.root) { view, insets ->
+            val bars = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars() or
+                androidx.core.view.WindowInsetsCompat.Type.displayCutout())
+            val keyboard = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.ime())
+            view.setPadding(bars.left, bars.top, bars.right, maxOf(bars.bottom, keyboard.bottom))
+            androidx.core.view.WindowInsetsCompat.CONSUMED
+        }
+        androidx.core.view.ViewCompat.requestApplyInsets(binding.root)
 
         if (!com.jarvis.assistant.security.AppIdentityVerifier.isTrustedRelease(this)) {
             MaterialAlertDialogBuilder(this)
@@ -354,7 +363,9 @@ class MainActivity : AppCompatActivity() {
             if (v != null) {
                 if (tabId == tab) {
                     v.visibility = View.VISIBLE
-                    com.jarvis.assistant.util.ThemeManager.applyDynamicBackground(v)
+                    if (tabId != TAB_HOME && tabId != TAB_CHAT) {
+                        com.jarvis.assistant.util.ThemeManager.applyDynamicBackground(v)
+                    }
                     if (previousTab != tab && !com.jarvis.assistant.util.VisualMotionSettings.isReduced(this)) {
                         v.alpha = 0f
                         v.translationX = if (tab > previousTab) 18f else -18f
@@ -376,7 +387,44 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        binding.bottomDock.visibility = if (tab == TAB_HOME || tab == TAB_CHAT) View.GONE else View.VISIBLE
         updateDockUI(tab)
+    }
+
+    fun openChatComposer() {
+        selectTab(TAB_CHAT)
+        chatFragment.focusComposer()
+    }
+
+    fun showWorkspaceMenu(
+        showVision: (() -> Unit)? = null,
+        orbLabel: Int? = null,
+        toggleOrb: (() -> Unit)? = null
+    ) {
+        val destinations = buildList<Pair<Int, () -> Unit>> {
+            add(R.string.phase2_home_nav_home to { selectTab(TAB_HOME) })
+            add(R.string.phase2_home_nav_chat to { selectTab(TAB_CHAT) })
+            add(R.string.phase2_home_nav_voice to {
+                startActivity(Intent(this@MainActivity, com.jarvis.assistant.ui.directives.VoiceModeActivity::class.java))
+            })
+            add(R.string.phase2_home_nav_missions to { binding.tabMissions.performClick() })
+            add(R.string.phase2_home_nav_memory to { binding.tabMemory.performClick() })
+            add(R.string.phase2_home_nav_coding to { selectTab(TAB_CODING) })
+            add(R.string.phase2_home_nav_controls to { selectTab(TAB_CONTROLS) })
+            if (showVision != null) add(R.string.phase2_home_nav_vision to showVision)
+            add(R.string.phase2_home_nav_tools to {
+                startActivity(Intent(this@MainActivity, FeatureHubActivity::class.java))
+            })
+            add(R.string.phase2_home_nav_settings to { selectTab(TAB_SETTINGS) })
+            if (orbLabel != null && toggleOrb != null) add(orbLabel to toggleOrb)
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.phase2_home_workspace)
+            .setItems(destinations.map { getString(it.first) }.toTypedArray()) { _, position ->
+                destinations[position].second.invoke()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
     }
 
     private fun updateDockUI(tab: Int) {
