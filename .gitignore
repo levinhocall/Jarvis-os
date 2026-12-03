@@ -28,3 +28,20 @@ local.properties
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Python test and bytecode caches
+__pycache__/
+.pytest_cache/
+
+# Local personal-memory database and SQLite sidecars
+memories.sqlite3
+memories.sqlite3-wal
+memories.sqlite3-shm
+memories.sqlite3-journal
+
+# Local credentials across the standalone projects
+*.jks
+*.keystore
+.env
+.env.*
+!.env.example

@@ -17,6 +17,8 @@ class OrbAppearanceInstrumentedTest {
         val previous = prefs.orbEyeOptions
         try {
             prefs.orbEyeOptions = """{"blink":false,"size":0.8}"""
+            assertEquals("neural_wave", OrbAppearance.rendererMode())
+            prefs.orbEyeOptions = org.json.JSONObject(prefs.orbEyeOptions).put("renderer", "legacy").toString()
             assertEquals("legacy", OrbAppearance.rendererMode())
             val options = org.json.JSONObject(prefs.orbEyeOptions).put("renderer", "fluid_plasma")
             prefs.orbEyeOptions = options.toString()

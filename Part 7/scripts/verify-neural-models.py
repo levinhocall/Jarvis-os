@@ -5,6 +5,7 @@ Install scripts/neural-model-requirements.txt in an isolated development venv.
 """
 import hashlib
 import json
+import struct
 from pathlib import Path
 import numpy as np
 from ai_edge_litert.interpreter import Interpreter
@@ -34,6 +35,18 @@ def infer(model, tensor):
     return result
 
 mel=load('melspectrogram.tflite', [1,1760])
+# Mirror the Android pre-allocation shape specialization on a copy of the pinned graph.
+mel_bytes = bytearray((root / 'melspectrogram.tflite').read_bytes())
+frame_length_offset = 1_092_460
+assert struct.unpack_from('<i', mel_bytes, frame_length_offset) == (1,)
+struct.pack_into('<i', mel_bytes, frame_length_offset, 1760)
+initial_shape_model = Interpreter(model_content=bytes(mel_bytes), num_threads=1)
+assert tuple(initial_shape_model.get_input_details()[0]['shape']) == (1, 1760)
+initial_shape_model.allocate_tensors()
+for signal in (np.zeros((1, 1760), dtype=np.float32),
+               np.random.default_rng(17).normal(size=(1, 1760)).astype(np.float32)):
+    np.testing.assert_array_equal(infer(mel, signal), infer(initial_shape_model, signal))
+
 embedding=load('embedding_model.tflite')
 classifier=load('hey_jarvis_v0.1.tflite')
 features=np.zeros((16,96),dtype=np.float32)

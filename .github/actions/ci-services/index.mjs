@@ -12,6 +12,13 @@ try {
       name: process.env.INPUT_NAME || 'verification-reports',
       client: new DefaultArtifactClient(),
     });
+  } else if (mode === 'verified-debug-apk') {
+    const { DefaultArtifactClient } = await import('@actions/artifact');
+    const root = path.join(process.env.GITHUB_WORKSPACE, 'Part 7/app/build/outputs/apk/debug');
+    const files = ['app-debug.apk', 'app-debug.apk.sha256', 'SOURCE_COMMIT'].map(name => path.join(root, name));
+    const result = await new DefaultArtifactClient().uploadArtifact('tested-debug-apk', files, root, { retentionDays: 3 });
+    if (!result.id) throw new Error('No APK artifact ID');
+    console.log('Verified APK artifact ID', result.id);
   } else {
     await dependencyCache({
       mode,

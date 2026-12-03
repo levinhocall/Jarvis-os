@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import sqlite3
@@ -75,6 +76,7 @@ def initialize() -> None:
             )
         """)
         db.execute("CREATE INDEX IF NOT EXISTS idx_memories_scope_updated ON memories(scope, updated_at)")
+        db.execute("CREATE INDEX IF NOT EXISTS idx_memories_updated ON memories(updated_at)")
         db.execute("CREATE INDEX IF NOT EXISTS idx_memories_scope_hash ON memories(scope, content_hash)")
         db.execute("""
             CREATE VIRTUAL TABLE IF NOT EXISTS memories_fts USING fts5(
@@ -192,7 +194,7 @@ def add_memory(request: AddRequest) -> dict[str, Any]:
     if len(content) > 20000:
         raise HTTPException(status_code=413, detail="Combined memory content exceeds 20000 characters")
     vector = embed(content)
-    content_hash = __import__("hashlib").sha256(content.casefold().encode("utf-8")).hexdigest()
+    content_hash = hashlib.sha256(content.casefold().encode("utf-8")).hexdigest()
     memory_id = request.memory_id or str(uuid.uuid4())
     metadata = json.dumps(request.metadata, ensure_ascii=False)
     with connect() as db:
@@ -321,8 +323,10 @@ def get_memory(memory_id: str, user_id: str | None = Query(default=None)) -> dic
 @app.put("/v1/memories/{memory_id}")
 def update_memory(memory_id: str, request: UpdateRequest) -> dict[str, Any]:
     scope = scope_value(request.user_id)
+    if not request.data.strip():
+        raise HTTPException(status_code=400, detail="No memory content supplied")
     vector = embed(request.data)
-    content_hash = __import__("hashlib").sha256(request.data.casefold().encode("utf-8")).hexdigest()
+    content_hash = hashlib.sha256(request.data.casefold().encode("utf-8")).hexdigest()
     with connect() as db:
         db.execute("BEGIN IMMEDIATE")
         row = db.execute("SELECT metadata_json, updated_at FROM memories WHERE id=? AND scope=? AND deleted_at IS NULL", (memory_id, scope)).fetchone()

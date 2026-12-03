@@ -32,6 +32,14 @@ class MemorySyncApiTests(unittest.TestCase):
         memory_app.DB_PATH = self.old_db_path
         self.temp_dir.cleanup()
 
+    def test_blank_update_preserves_saved_memory(self):
+        with patch.object(memory_app, "embed") as encoder:
+            with self.assertRaises(memory_app.HTTPException) as error:
+                memory_app.update_memory("a", memory_app.UpdateRequest(data="   ", user_id="test-scope"))
+            encoder.assert_not_called()
+        self.assertEqual(400, error.exception.status_code)
+        self.assertEqual("memory a", memory_app.get_memory("a", user_id="test-scope")["memory"])
+
     def test_keyset_cursor_keeps_same_timestamp_rows(self):
         first = memory_app.list_memories(
             user_id="test-scope", agent_id=None, limit=1, offset=0,

@@ -1,6 +1,18 @@
 name: Android 16 Runtime Verification
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'Part 7/**'
+      - '.github/actions/ci-services/**'
+      - '.github/workflows/android-runtime.yml'
+  pull_request:
+    paths:
+      - 'Part 7/app/src/**'
+      - 'Part 7/app/schemas/**'
+      - 'Part 7/**/*.gradle.kts'
+      - '.github/workflows/android-runtime.yml'
 concurrency:
   group: android-runtime-${{ github.ref }}
   cancel-in-progress: true
@@ -15,12 +27,15 @@ jobs:
       ANDROID_USER_HOME: /home/runner/.android
     steps:
       - name: Fetch source
+        env:
+          SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           git init .
           git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
-          git fetch --depth=1 --filter=blob:none origin "$GITHUB_SHA"
+          git fetch --depth=1 --filter=blob:none origin "$SOURCE_SHA"
           git sparse-checkout set --cone "Part 7" ".github"
           git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
       - name: Configure Java and Android 16 emulator
         run: |
           echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
@@ -29,6 +44,11 @@ jobs:
           sudo chmod 666 /dev/kvm
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;35.0.0" "emulator" "system-images;android-36;google_apis;x86_64"
           echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --force --name jarvis36 --path "$ANDROID_AVD_HOME/jarvis36.avd" --package "system-images;android-36;google_apis;x86_64"
+      - name: Clean build and verify the debug APK signature
+        working-directory: 'Part 7'
+        run: |
+          ./gradlew clean :app:assembleDebug --no-daemon --stacktrace
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose app/build/outputs/apk/debug/app-debug.apk
       - name: Boot emulator
         run: |
           "$ANDROID_HOME/emulator/emulator" -avd jarvis36 -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader -memory 2048 -cores 2 -no-metrics > /tmp/jarvis-emulator.log 2>&1 &
@@ -47,6 +67,26 @@ jobs:
       - name: Execute encryption and reported-screen runtime tests
         working-directory: 'Part 7'
         run: ./gradlew :app:connectedDebugAndroidTest --no-daemon --stacktrace
+      - name: Prepare verified debug download
+        id: prepare_apk
+        if: >-
+          ${{ success() &&
+            ((github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+             (github.event_name == 'pull_request' &&
+              github.event.pull_request.head.repo.full_name == github.repository &&
+              contains(github.event.pull_request.labels.*.name, 'debug-apk'))) }}
+        working-directory: .github/actions/ci-services
+        run: |
+          set -euo pipefail
+          apk_root="$GITHUB_WORKSPACE/Part 7/app/build/outputs/apk/debug"
+          python3 "$GITHUB_WORKSPACE/Part 7/scripts/verify-debug-download.py" "$apk_root/app-debug.apk"
+          npm ci --ignore-scripts --no-audit --no-fund
+          git rev-parse HEAD > "$apk_root/SOURCE_COMMIT"
+      - name: Upload verified debug download
+        if: success() && steps.prepare_apk.outcome == 'success'
+        uses: ./.github/actions/ci-services
+        with:
+          mode: verified-debug-apk
       - name: Runtime diagnostics
         if: always()
         run: |

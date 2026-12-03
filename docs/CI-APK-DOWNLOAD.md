@@ -5,12 +5,12 @@ The Android CI workflow is stored in this repository and runs on GitHub-hosted r
 ## Build a fresh APK
 
 1. Sign in to the GitHub account with write access to this repository.
-2. Open [Actions → Android CI](https://github.com/levinhocall/Jarvis-os/actions/workflows/android.yml).
+2. Open [Actions → Android APK (manual)](https://github.com/levinhocall/Jarvis-os/actions/workflows/apk.yml).
 3. Choose **Run workflow**, select **main**, and leave **Keep the tested APK in a permanent GitHub prerelease** enabled.
-4. Press **Run workflow** and open the new run. Wait for **Test, build and publish APK** to finish successfully.
+4. Press **Run workflow** and open the new run. Wait for **Verify, build and optionally publish APK** to finish successfully.
 5. Open [Releases](https://github.com/levinhocall/Jarvis-os/releases). Open the newest **JARVIS OS debug APK (CI …)** prerelease and download **app-debug.apk** from **Assets**.
 
-A push that changes `Part 7/**` or the Android workflow also starts the pipeline automatically. Documentation-only pushes do not start another Android build.
+Changes under `Part 7/` run the separate Part 7 verification workflow on pushes and pull requests. Use the manual workflow above to build and publish an APK.
 
 ## Download an existing CI build later
 
@@ -33,3 +33,7 @@ Open the failed step in the run and read its log. A startup failure with no jobs
 ## Verified CI release
 
 [Android CI #292](https://github.com/levinhocall/Jarvis-os/actions/runs/41585971587) completed successfully: unit tests, lint, APK assembly, checksum and publication all passed. Its [permanent debug release](https://github.com/levinhocall/Jarvis-os/releases/tag/debug-ci-292) contains the real GitHub-runner APK, checksum and version metadata. The published APK was independently downloaded and passed both SHA-256 and APK signature verification. See [CI-APK-EVIDENCE.json](CI-APK-EVIDENCE.json). Physical-device testing remains separate.
+
+## Test an open pull request
+
+For a pull request from a branch in this repository, a maintainer can add the `debug-apk` label before a qualifying runtime run starts. When an Android pull request passes instrumentation, the runtime workflow checks its debug package identity, the runner's signing certificate and packaged contents. Download **tested-debug-apk** from the run's Artifacts section while it is available (three days). Extract the artifact into one directory and run `sha256sum -c app-debug.apk.sha256`. GitHub may require sign-in for artifact downloads. Compare SOURCE_COMMIT in the artifact with the PR head. Both the labeled CI run and the APK build check out that exact revision.
