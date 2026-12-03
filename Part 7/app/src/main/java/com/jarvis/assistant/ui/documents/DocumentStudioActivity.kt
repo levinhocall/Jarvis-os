@@ -78,7 +78,6 @@ class DocumentStudioActivity : AppCompatActivity() {
         WindowCompat.setDecorFitsSystemWindows(window, false)
         binding = ActivityDocumentStudioBinding.inflate(layoutInflater)
         setContentView(binding.root)
-        ThemeManager.applyDynamicBackground(binding.root)
         ViewCompat.setOnApplyWindowInsetsListener(binding.root) { view, insets ->
             val system = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
             val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
