@@ -5,12 +5,12 @@ The Android CI workflow is stored in this repository and runs on GitHub-hosted r
 ## Build a fresh APK
 
 1. Sign in to the GitHub account with write access to this repository.
-2. Open [Actions → Android CI](https://github.com/levinhocall/Jarvis-os/actions/workflows/android.yml).
+2. Open [Actions → Android APK (manual)](https://github.com/levinhocall/Jarvis-os/actions/workflows/apk.yml).
 3. Choose **Run workflow**, select **main**, and leave **Keep the tested APK in a permanent GitHub prerelease** enabled.
-4. Press **Run workflow** and open the new run. Wait for **Test, build and publish APK** to finish successfully.
+4. Press **Run workflow** and open the new run. Wait for **Verify, build and optionally publish APK** to finish successfully.
 5. Open [Releases](https://github.com/levinhocall/Jarvis-os/releases). Open the newest **JARVIS OS debug APK (CI …)** prerelease and download **app-debug.apk** from **Assets**.
 
-A push that changes `Part 7/**` or the Android workflow also starts the pipeline automatically. Documentation-only pushes do not start another Android build.
+Changes under `Part 7/` run the separate Part 7 verification workflow on pushes and pull requests. Use the manual workflow above to build and publish an APK.
 
 ## Download an existing CI build later
 

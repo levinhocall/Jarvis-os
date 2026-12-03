@@ -11,7 +11,7 @@ Every part in this playlist is organized into its own self-contained, ready-to-r
 
 ### Build and download the current Part 7 APK
 
-Open [Android CI → Run workflow](https://github.com/levinhocall/Jarvis-os/actions/workflows/android.yml) on `main`. Successful runs publish the tested APK under [GitHub Releases](https://github.com/levinhocall/Jarvis-os/releases), with source/run links and a SHA-256 checksum. You can run this yourself without a ChatGPT subscription. See the [step-by-step CI download guide](docs/CI-APK-DOWNLOAD.md).
+Open [Android APK (manual) → Run workflow](https://github.com/levinhocall/Jarvis-os/actions/workflows/apk.yml) on `main`. Successful runs publish the tested APK under [GitHub Releases](https://github.com/levinhocall/Jarvis-os/releases), with source/run links and a SHA-256 checksum. You can run this yourself without a ChatGPT subscription. See the [step-by-step CI download guide](docs/CI-APK-DOWNLOAD.md).
 
 ---
 
