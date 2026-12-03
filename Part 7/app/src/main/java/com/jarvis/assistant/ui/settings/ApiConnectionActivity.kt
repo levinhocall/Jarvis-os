@@ -8,6 +8,7 @@ import android.content.res.ColorStateList
 import android.graphics.Color
 import android.os.Bundle
 import android.view.Gravity
+import android.view.View
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -15,6 +16,9 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.Snackbar
@@ -43,7 +47,15 @@ class ApiConnectionActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityApiConnectionBinding.inflate(layoutInflater)
         setContentView(binding.root)
-        com.jarvis.assistant.util.ThemeManager.applyDynamicBackground(binding.root)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        ViewCompat.setOnApplyWindowInsetsListener(binding.root) { view, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            val keyboard = insets.getInsets(WindowInsetsCompat.Type.ime())
+            view.setPadding(bars.left, bars.top, bars.right, maxOf(bars.bottom, keyboard.bottom))
+            WindowInsetsCompat.CONSUMED
+        }
+        ViewCompat.requestApplyInsets(binding.root)
+        ViewCompat.setAccessibilityHeading(binding.providerSettingsTitle, true)
 
         setupUI()
         loadCurrentPreferences()
@@ -62,7 +74,7 @@ class ApiConnectionActivity : AppCompatActivity() {
         binding.etCustomEndpoint.setText(preferences.customEndpoint)
 
         if (!preferences.canStoreApiKeySecurely) {
-            binding.tvLiveStatus.text = "SECURE STORAGE UNAVAILABLE • API KEY DISABLED"
+            binding.tvLiveStatus.setText(R.string.phase2_provider_secure_unavailable)
             binding.viewStatusDot.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#EF4444"))
         }
 
@@ -75,10 +87,10 @@ class ApiConnectionActivity : AppCompatActivity() {
         if (!preferences.canStoreApiKeySecurely) {
             // Keep the secure-storage warning set above.
         } else if (preferences.apiKey.isNotBlank()) {
-            binding.tvLiveStatus.text = "KEY CONFIGURED • READY"
+            binding.tvLiveStatus.setText(R.string.phase2_provider_configured)
             binding.viewStatusDot.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#22C55E"))
         } else {
-            binding.tvLiveStatus.text = "NO API KEY • ENTER KEY BELOW"
+            binding.tvLiveStatus.setText(R.string.phase2_provider_no_key)
             binding.viewStatusDot.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#EAB308"))
         }
 
@@ -362,7 +374,8 @@ class ApiConnectionActivity : AppCompatActivity() {
 
     private fun testConnection(apiKey: String) {
         binding.btnTestConnection.isEnabled = false
-        binding.tvPingResult.text = "Testing ping..."
+        binding.tvPingResult.visibility = View.VISIBLE
+        binding.tvPingResult.text = "Checking key…"
         binding.viewStatusDot.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#3B82F6"))
 
         lifecycleScope.launch {

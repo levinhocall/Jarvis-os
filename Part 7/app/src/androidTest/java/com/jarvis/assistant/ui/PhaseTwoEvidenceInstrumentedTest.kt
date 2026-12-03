@@ -14,6 +14,7 @@ import android.view.FrameMetrics
 import android.view.View
 import android.view.Window
 import android.widget.EditText
+import android.widget.TextView
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -26,6 +27,7 @@ import com.jarvis.assistant.ui.home.FeatureHubActivity
 import com.jarvis.assistant.ui.home.MainActivity
 import com.jarvis.assistant.ui.memory.MemoryActivity
 import com.jarvis.assistant.ui.permission.PermissionActivity
+import com.jarvis.assistant.ui.settings.ApiConnectionActivity
 import com.jarvis.assistant.ui.settings.HandsFreeActivity
 import com.jarvis.assistant.ui.settings.PersonaActivity
 import com.jarvis.assistant.ui.settings.PrivacyShieldActivity
@@ -275,6 +277,19 @@ class PhaseTwoEvidenceInstrumentedTest {
         val profile = Intent(context, PersonaActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
         ActivityScenario.launch<PersonaActivity>(profile).use { frame("personalization") }
+        assertTrue("Use a fresh emulator without a provider gateway", prefs.customEndpoint.isBlank())
+        val provider = Intent(context, ApiConnectionActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        ActivityScenario.launch<ApiConnectionActivity>(provider).use { app ->
+            app.onActivity {
+                val key = it.findViewById<EditText>(R.id.etApiKey)
+                assertTrue("Evidence must not contain a key", key.text.isNullOrBlank())
+                assertTrue("Empty provider screen must not claim readiness",
+                    it.findViewById<TextView>(R.id.tvLiveStatus).text == it.getString(R.string.phase2_provider_no_key) ||
+                        it.findViewById<TextView>(R.id.tvLiveStatus).text == it.getString(R.string.phase2_provider_secure_unavailable))
+            }
+            frame("ai-providers")
+        }
         val windowReport = buildString {
             appendLine("Android SDK: ${Build.VERSION.SDK_INT}; emulator hardware: ${Build.HARDWARE}")
             appendLine("Source: read-only Android FrameMetrics callbacks; no content, traces, or identifiers.")

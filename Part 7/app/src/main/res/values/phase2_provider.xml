@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phase2_provider_title">AI providers</string>
+    <string name="phase2_provider_subtitle">Credentials, models and usage</string>
+    <string name="phase2_provider_not_tested">Not tested</string>
+    <string name="phase2_provider_secure_unavailable">Secure storage unavailable. API keys disabled.</string>
+    <string name="phase2_provider_configured">Key saved. Connection not tested.</string>
+    <string name="phase2_provider_no_key">No Gemini key configured</string>
+    <string name="phase2_provider_default_endpoint">Default endpoint: Google Gemini Live</string>
+    <string name="phase2_provider_check">Check Gemini API key</string>
+    <string name="phase2_provider_key_hint">API key</string>
+    <string name="phase2_provider_gateway_hint">Gateway URL (optional)</string>
+    <string name="phase2_provider_save">Save configuration</string>
+</resources>

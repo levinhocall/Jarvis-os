@@ -70,7 +70,7 @@ class PersonaActivity : AppCompatActivity() {
         }
         selectPersona(initialPersona, updateVoiceDefault = false)
 
-        binding.etUserName.setText(preferences.userName)
+        binding.etUserName.setText(preferences.configuredDisplayName.orEmpty())
 
         selectVoice(preferences.voice)
         updatePersonaPreview()
@@ -147,9 +147,10 @@ class PersonaActivity : AppCompatActivity() {
     private fun updatePersonaPreview() {
         if (!::binding.isInitialized) return
         val persona = when (currentSelectedPersona) {
+            GeminiConstants.PERSONALITY_ASSISTANT -> getString(R.string.phase2_persona_assistant)
             GeminiConstants.PERSONALITY_GIRLFRIEND -> "Pari"
             GeminiConstants.PERSONALITY_BOYFRIEND -> "Kabir"
-            GeminiConstants.PERSONALITY_TECHGPT_X -> "NAZIB"
+            GeminiConstants.PERSONALITY_TECHGPT_X -> getString(R.string.phase2_persona_tech)
             else -> com.jarvis.assistant.data.personalization.AssistantPersonality.resolve(currentSelectedPersona).displayName
         }
         val operator = binding.etUserName.text?.toString()?.trim().orEmpty()
@@ -184,7 +185,7 @@ class PersonaActivity : AppCompatActivity() {
         if (!userName.isNullOrBlank()) {
             preferences.userName = userName
         } else {
-            preferences.userName = "NAZIB"
+            preferences.userName = ""
         }
 
         val voice = getSelectedVoice()
