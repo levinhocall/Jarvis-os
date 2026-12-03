@@ -19,4 +19,8 @@
     <string name="phase2_settings_title">Settings</string>
     <string name="phase2_settings_description">Personalize JARVIS and manage your data</string>
     <string name="phase2_theme_custom_format">Custom (%1$s)</string>
+    <string name="settings_local_profile">Your profile</string>
+    <string name="settings_local_profile_detail">Personal settings on this device</string>
+    <string name="settings_profile_enrolled">Voice profile enrolled</string>
+    <string name="settings_profile_name">Your name</string>
 </resources>

@@ -466,11 +466,13 @@ class AppPreferences internal constructor(
         get() = prefs.getString(KEY_PERSONALITY, GeminiConstants.PERSONALITY_ASSISTANT) ?: GeminiConstants.PERSONALITY_ASSISTANT
         set(value) = prefs.edit().putString(KEY_PERSONALITY, value).apply()
 
+    /** Name for UI surfaces that must distinguish an absent profile from the legacy fallback. */
+    val configuredDisplayName: String?
+        get() = readSecureString(KEY_USER_NAME).trim()
+            .takeUnless { it.isBlank() || it == "Salaam" || it == "TechGPT X" || it == "Rehaan" }
+
     var userName: String
-        get() {
-            val name = readSecureString(KEY_USER_NAME)
-            return if (name.isBlank() || name == "Salaam" || name == "TechGPT X" || name == "Rehaan") "NAZIB" else name
-        }
+        get() = configuredDisplayName ?: "NAZIB"
         set(value) {
             writeSecureString(KEY_USER_NAME, value.trim())
         }

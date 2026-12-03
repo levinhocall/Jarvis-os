@@ -19,7 +19,7 @@ try {
     const files = ['home.png', 'chat.png', 'voice.png', 'settings.png', 'SOURCE_COMMIT']
       .map(name => path.join(root, name));
     const extended = [
-      'coding.png', 'setup.png',
+      'coding.png', 'setup.png', 'memory.png', 'permissions.png',
       'home-light.png', 'chat-light.png', 'home-amoled.png', 'chat-amoled.png',
       'emulator-launch-observations.txt',
     ].map(name => path.join(root, name)).filter(file => existsSync(file));

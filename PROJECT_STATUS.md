@@ -17,3 +17,7 @@ All 47 instrumentation tests, JVM tests and lint passed at 35e90a55. The APK pas
 Phase 1 landed in main at 62b97d5. The [exact main checks](https://github.com/levinhocall/Jarvis-os/actions/runs/47071401648) and [47 Android 16 tests, debug signer and APK checks](https://github.com/levinhocall/Jarvis-os/actions/runs/47071401660) passed. Physical-device testing and eight moderate CI SDK transitive advisories remain open.
 
 [Draft PR #18](https://github.com/levinhocall/Jarvis-os/pull/18) starts from that baseline. See [UI audit](UI_UX_AUDIT.md), [screen inventory](SCREEN_INVENTORY.md) and [verification report](UI_TEST_REPORT.md). The first implementation focuses on Home/Workspace, Chat, explicit-start Voice, and Appearance. No advanced voice, autonomous agent, screen automation, or coding backend changes are included. The redesign is not published or complete until hosted checks and actual screenshots are verified.
+
+### Verified UI evidence so far
+
+[Ten Android 16 screenshots](https://github.com/levinhocall/Jarvis-os/actions/runs/47081988244/artifacts/15708135206) from 2b323d5 were exported with matching source revision. The Coding dock overlap found in review has a follow-up fix. Memory, Permissions, and responsive verification are still under test. Keep this phase in draft until the latest candidate checks and acceptance evidence are complete.

@@ -2,11 +2,9 @@ package com.jarvis.assistant.ui.memory
 
 import android.view.LayoutInflater
 import android.view.ViewGroup
-import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
-import com.jarvis.assistant.R
 import com.jarvis.assistant.data.memory.MemoryEntity
 import com.jarvis.assistant.databinding.ItemMemoryBinding
 
@@ -31,18 +29,7 @@ class MemoryAdapter(
             binding.tvMemoryFact.text = item.rawText
             binding.tvMemoryDate.text = item.formattedDate
             val sourceText = if (!item.sourceConversationId.isNullOrBlank()) " • ${item.sourceConversationId.take(8)}" else ""
-            binding.tvMemoryCategory.text = "${item.category.uppercase()} • ${item.memoryType}$sourceText"
-
-            val context = binding.root.context
-            val colorRes = when (item.category) {
-                MemoryEntity.CATEGORY_PREFERENCES -> R.color.primary_cyan
-                MemoryEntity.CATEGORY_ROUTINES -> R.color.neon_blue
-                MemoryEntity.CATEGORY_PERSONAL -> R.color.purple_glow
-                MemoryEntity.CATEGORY_CONTACTS -> R.color.status_green
-                else -> R.color.status_amber
-            }
-            val color = ContextCompat.getColor(context, colorRes)
-            binding.tvMemoryCategory.setTextColor(color)
+            binding.tvMemoryCategory.text = "${item.category} • ${item.memoryType}$sourceText"
 
             binding.btnEditMemory.setOnClickListener { onEdit(item) }
             binding.btnDeleteMemory.setOnClickListener { onDelete(item) }

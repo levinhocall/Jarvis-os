@@ -4,60 +4,51 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="?attr/themeBg"
     android:orientation="vertical">
 
-    <!-- Top App Bar -->
-    <androidx.constraintlayout.widget.ConstraintLayout
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:paddingStart="16dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="12dp"
         android:paddingEnd="16dp"
-        android:paddingTop="16dp"
-        android:paddingBottom="14dp">
+        android:paddingTop="8dp">
 
         <ImageButton
             android:id="@+id/btnBack"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:src="@drawable/ic_back"
             android:contentDescription="@string/desc_back"
-            app:tint="?attr/themeTextPrimary"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toTopOf="parent"
-            app:layout_constraintBottom_toBottomOf="parent" />
+            app:tint="?attr/themeTextPrimary" />
 
         <TextView
-            android:layout_width="wrap_content"
+            android:id="@+id/tvMemoryTitle"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:text="@string/memory_title"
+            android:layout_weight="1"
+            android:fontFamily="sans-serif-medium"
+            android:text="@string/memory_workspace_title"
             android:textColor="?attr/themeTextPrimary"
-            android:textSize="18sp"
-            android:textStyle="bold"
-            android:fontFamily="sans-serif-black"
-            android:letterSpacing="0.15"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintTop_toTopOf="parent"
-            app:layout_constraintBottom_toBottomOf="parent" />
+            android:textSize="22sp" />
 
-        <Button
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/btnAddMemory"
             style="@style/Widget.Material3.Button.TextButton"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="+ ADD"
-            android:textColor="?attr/themeAccent"
-            android:textStyle="bold"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintTop_toTopOf="parent"
-            app:layout_constraintBottom_toBottomOf="parent" />
-    </androidx.constraintlayout.widget.ConstraintLayout>
+            android:minHeight="48dp"
+            android:text="@string/memory_workspace_add"
+            android:textAllCaps="false"
+            android:textColor="?attr/themeAccent" />
+    </LinearLayout>
 
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
         android:orientation="vertical"
         android:paddingHorizontal="16dp">
 
@@ -65,20 +56,26 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="horizontal">
-            <Button
+            <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnImportMemories"
                 style="@style/Widget.Material3.Button.TextButton"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="Import backup" />
-            <Button
+                android:minHeight="48dp"
+                android:textAllCaps="false"
+                android:textColor="?attr/themeAccent"
+                android:text="@string/memory_workspace_import" />
+            <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnExportMemories"
                 style="@style/Widget.Material3.Button.TextButton"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="Export backup" />
+                android:minHeight="48dp"
+                android:textAllCaps="false"
+                android:textColor="?attr/themeAccent"
+                android:text="@string/memory_workspace_export" />
         </LinearLayout>
 
         <!-- Search Input -->
@@ -86,7 +83,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="8dp"
-            android:text="Stored on this phone · Local similarity search; neural model not configured"
+            android:text="@string/memory_workspace_caption"
             android:textSize="12sp"
             android:textColor="?attr/themeTextSecondary" />
         <com.google.android.material.textfield.TextInputLayout
@@ -111,6 +108,9 @@
                 android:textColor="?attr/themeTextPrimary"
                 android:textColorHint="?attr/themeTextMuted"
                 android:singleLine="true"
+                android:minHeight="48dp"
+                android:imeOptions="actionSearch"
+                android:inputType="text"
                 android:paddingVertical="12dp"
                 android:textSize="14sp" />
         </com.google.android.material.textfield.TextInputLayout>
@@ -120,7 +120,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
-            android:scrollbars="none">
+            android:scrollbars="horizontal">
 
             <LinearLayout
                 android:id="@+id/layoutCategories"
@@ -133,8 +133,11 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:background="@drawable/bg_chip_selected"
+                    android:minHeight="48dp"
+                    android:focusable="true"
+                    android:gravity="center"
                     android:paddingHorizontal="14dp"
-                    android:paddingVertical="6dp"
+                    android:paddingVertical="8dp"
                     android:text="@string/category_all"
                     android:textColor="?attr/themeAccent"
                     android:textSize="12sp"
@@ -146,8 +149,11 @@
                     android:layout_height="wrap_content"
                     android:layout_marginStart="8dp"
                     android:background="@drawable/bg_chip_unselected"
+                    android:minHeight="48dp"
+                    android:focusable="true"
+                    android:gravity="center"
                     android:paddingHorizontal="14dp"
-                    android:paddingVertical="6dp"
+                    android:paddingVertical="8dp"
                     android:text="@string/category_personal"
                     android:textColor="?attr/themeTextSecondary"
                     android:textSize="12sp" />
@@ -158,8 +164,11 @@
                     android:layout_height="wrap_content"
                     android:layout_marginStart="8dp"
                     android:background="@drawable/bg_chip_unselected"
+                    android:minHeight="48dp"
+                    android:focusable="true"
+                    android:gravity="center"
                     android:paddingHorizontal="14dp"
-                    android:paddingVertical="6dp"
+                    android:paddingVertical="8dp"
                     android:text="@string/category_preferences"
                     android:textColor="?attr/themeTextSecondary"
                     android:textSize="12sp" />
@@ -170,8 +179,11 @@
                     android:layout_height="wrap_content"
                     android:layout_marginStart="8dp"
                     android:background="@drawable/bg_chip_unselected"
+                    android:minHeight="48dp"
+                    android:focusable="true"
+                    android:gravity="center"
                     android:paddingHorizontal="14dp"
-                    android:paddingVertical="6dp"
+                    android:paddingVertical="8dp"
                     android:text="@string/category_contacts"
                     android:textColor="?attr/themeTextSecondary"
                     android:textSize="12sp" />
@@ -182,8 +194,11 @@
                     android:layout_height="wrap_content"
                     android:layout_marginStart="8dp"
                     android:background="@drawable/bg_chip_unselected"
+                    android:minHeight="48dp"
+                    android:focusable="true"
+                    android:gravity="center"
                     android:paddingHorizontal="14dp"
-                    android:paddingVertical="6dp"
+                    android:paddingVertical="8dp"
                     android:text="@string/category_routines"
                     android:textColor="?attr/themeTextSecondary"
                     android:textSize="12sp" />
@@ -194,8 +209,11 @@
                     android:layout_height="wrap_content"
                     android:layout_marginStart="8dp"
                     android:background="@drawable/bg_chip_unselected"
+                    android:minHeight="48dp"
+                    android:focusable="true"
+                    android:gravity="center"
                     android:paddingHorizontal="14dp"
-                    android:paddingVertical="6dp"
+                    android:paddingVertical="8dp"
                     android:text="@string/category_notes"
                     android:textColor="?attr/themeTextSecondary"
                     android:textSize="12sp" />
@@ -209,16 +227,36 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
             android:layout_marginBottom="8dp"
-            android:text="SAVED MEMORIES (0)"
             android:textColor="?attr/themeTextMuted"
             android:textSize="11sp"
             android:letterSpacing="0.05"
             android:textStyle="bold" />
 
-        <!-- Memory List -->
+        <TextView
+            android:id="@+id/tvNoMemories"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:accessibilityLiveRegion="polite"
+            android:text="@string/memory_workspace_loading"
+            android:paddingVertical="8dp"
+            android:textColor="?attr/themeTextSecondary"
+            android:textSize="14sp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnRetryMemories"
+            style="@style/Widget.Material3.Button.OutlinedButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:minHeight="48dp"
+            android:text="@string/memory_workspace_retry"
+            android:textAllCaps="false"
+            android:textColor="?attr/themeAccent"
+            android:visibility="gone" />
+
         <FrameLayout
             android:layout_width="match_parent"
-            android:layout_height="match_parent">
+            android:layout_height="0dp"
+            android:layout_weight="1">
 
             <androidx.recyclerview.widget.RecyclerView
                 android:id="@+id/rvMemories"
@@ -228,15 +266,6 @@
                 android:paddingBottom="24dp"
                 tools:listitem="@layout/item_memory" />
 
-            <TextView
-                android:id="@+id/tvNoMemories"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_gravity="center"
-                android:text="@string/no_memories"
-                android:textColor="?attr/themeTextMuted"
-                android:textSize="14sp"
-                android:visibility="gone" />
         </FrameLayout>
     </LinearLayout>
 

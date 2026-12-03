@@ -66,9 +66,8 @@ class SettingsFragment : Fragment() {
     }
 
     private fun loadUserData() {
-        val userName = preferences.userName.ifBlank { "NAZIB" }
-        binding.tvProfileName.text = userName
-        binding.tvProfileSubtitle.text = "JARVIS OPERATOR • PRIMARY USER"
+        binding.tvProfileName.text = preferences.configuredDisplayName ?: getString(R.string.settings_local_profile)
+        binding.tvProfileSubtitle.setText(R.string.settings_local_profile_detail)
 
         // Owner Voice Profile Status
         val hasVoiceProfile = preferences.hasOwnerVoiceProfile()
@@ -76,7 +75,7 @@ class SettingsFragment : Fragment() {
             binding.tvOwnerVoiceBadge.text = "ACTIVE"
             binding.tvOwnerVoiceBadge.setTextColor(Color.parseColor("#10B981"))
             binding.tvOwnerVoiceBadge.setBackgroundResource(R.drawable.bg_jarvis_status_badge_green)
-            binding.tvOwnerVoiceSubtitle.text = "Voice Profile Active • Only you can speak"
+            binding.tvOwnerVoiceSubtitle.setText(R.string.settings_profile_enrolled)
 
             binding.tvProfileVoiceStatus.text = "VOICE ENROLLED"
             binding.tvProfileVoiceStatus.setTextColor(Color.parseColor("#10B981"))
@@ -364,7 +363,8 @@ class SettingsFragment : Fragment() {
 
     private fun showEditNameDialog() {
         val input = EditText(requireContext()).apply {
-            setText(preferences.userName.ifBlank { "NAZIB" })
+            setText(preferences.configuredDisplayName.orEmpty())
+            setHint(R.string.settings_profile_name)
             setSelection(text.length)
         }
         MaterialAlertDialogBuilder(requireContext())

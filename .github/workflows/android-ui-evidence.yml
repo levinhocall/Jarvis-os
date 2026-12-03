@@ -67,7 +67,7 @@ jobs:
           mkdir -p "$root"
           git rev-parse HEAD > "$root/SOURCE_COMMIT"
           evidence="/sdcard/Download/JarvisPhase2Evidence"
-          for screen in home chat voice settings coding home-light chat-light home-amoled chat-amoled; do
+          for screen in home chat voice settings coding memory permissions home-light chat-light home-amoled chat-amoled; do
             timeout 30 "$adb" pull "$evidence/$screen.png" "$root/$screen.png"
           done
           if "$adb" shell test -s "$evidence/setup.png"; then
@@ -93,6 +93,8 @@ jobs:
         with:
           mode: ui-screenshots
           name: jarvis-ui-screenshots
+      - name: Verify large text, landscape and Chat IME on disposable emulator
+        run: bash 'Part 7/scripts/verify-phase-two-adaptive-emulator.sh'
       - name: Capture failure diagnostics
         if: failure()
         run: |

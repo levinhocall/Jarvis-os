@@ -16,6 +16,8 @@ import com.jarvis.assistant.R
 import com.jarvis.assistant.background.JarvisConversationService
 import com.jarvis.assistant.ui.directives.VoiceModeActivity
 import com.jarvis.assistant.ui.home.MainActivity
+import com.jarvis.assistant.ui.memory.MemoryActivity
+import com.jarvis.assistant.ui.permission.PermissionActivity
 import com.jarvis.assistant.ui.settings.SettingsFragment
 import com.jarvis.assistant.ui.settings.SetupGuideBottomSheet
 import com.jarvis.assistant.util.ThemeManager
@@ -162,5 +164,11 @@ class PhaseTwoEvidenceInstrumentedTest {
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
         // Capture genuine idle voice. The test does not tap Start or configure a provider.
         ActivityScenario.launch<VoiceModeActivity>(voice).use { frame("voice") }
+        val memory = Intent(context, MemoryActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        ActivityScenario.launch<MemoryActivity>(memory).use { frame("memory") }
+        val permissionsScreen = Intent(context, PermissionActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        ActivityScenario.launch<PermissionActivity>(permissionsScreen).use { frame("permissions") }
     }
 }

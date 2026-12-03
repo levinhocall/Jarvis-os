@@ -1,0 +1,19 @@
+<resources>
+    <string name="memory_workspace_title">Memory</string>
+    <string name="memory_workspace_add">Add memory</string>
+    <string name="memory_workspace_import">Import backup</string>
+    <string name="memory_workspace_export">Export backup</string>
+    <string name="memory_workspace_caption">Stored on this device. Search by text or category.</string>
+    <string name="memory_workspace_edit">Edit this memory</string>
+    <string name="memory_workspace_delete">Delete this memory</string>
+    <string name="memory_workspace_loading">Loading saved memories…</string>
+    <string name="memory_workspace_retry">Retry loading memories</string>
+    <string name="memory_workspace_no_match">No memories match these filters.</string>
+    <string name="memory_workspace_empty">No saved memories yet. Add one to keep it on this device.</string>
+    <string name="memory_workspace_read_error">Could not load memories. Your saved data was not erased. Try again.</string>
+    <string name="memory_workspace_write_error">Could not update the memory. Check local storage and try again.</string>
+    <plurals name="memory_workspace_count">
+        <item quantity="one">%d memory</item>
+        <item quantity="other">%d memories</item>
+    </plurals>
+</resources>

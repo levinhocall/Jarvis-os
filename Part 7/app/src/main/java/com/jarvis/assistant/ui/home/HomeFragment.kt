@@ -399,8 +399,7 @@ class HomeFragment : Fragment() {
 
     private fun updateHomeHeaderAndVoiceStatus() {
         if (_binding == null) return
-        // The legacy getter returns a bundled name when no name is configured.
-        val userName = preferences.userName.trim().takeUnless { it == "NAZIB" }.orEmpty()
+        val userName = preferences.configuredDisplayName.orEmpty()
         binding.tvGreeting.text = if (userName.isBlank()) getString(R.string.phase2_home_hello)
             else getString(R.string.phase2_home_hello_name, userName)
 
