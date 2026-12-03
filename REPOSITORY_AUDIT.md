@@ -10,7 +10,7 @@ Tracked checkout size sums the blob length for every path in `git ls-tree -rl RE
 |---|---:|---:|
 | Main before the PR, a178d02a | 1,529 | 571,612,306 |
 | Incoming Phase 1 head, 38000d3f | 1,510 | 571,590,645 |
-| Phase 1 documented tree | 1,520 | 571,620,384 |
+| Phase 1 documented tree | 1,520 | 571,621,527 |
 
 Git history has a different denominator. Packing objects reachable from fetched remote heads and tags into one stream with `git for-each-ref --format='%(objectname)' refs/remotes refs/tags | git pack-objects --stdout --revs | wc -c` produced 180,963,559 bytes at intake. The existing local store used 178,230 KiB of pack files plus 244 KiB in loose objects at fetch time. Pack compression and object reuse explain why these numbers differ from a checkout. New commits add history even when their trees remove files.
 

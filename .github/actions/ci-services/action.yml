@@ -2,7 +2,7 @@ name: JARVIS CI reports and dependency cache
 description: Local repository action using pinned official GitHub SDKs; no external uses action.
 inputs:
   mode:
-    description: reports, restore-cache or save-cache
+    description: reports, verified-debug-apk, restore-cache or save-cache
     required: true
   kind:
     description: unit or lint report roots
