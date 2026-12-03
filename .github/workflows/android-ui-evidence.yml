@@ -59,21 +59,21 @@ jobs:
           ./gradlew :app:connectedDebugAndroidTest --no-daemon --stacktrace
           -Pandroid.testInstrumentationRunnerArguments.class=com.jarvis.assistant.ui.PhaseTwoEvidenceInstrumentedTest
           -Pandroid.testInstrumentationRunnerArguments.phase2Evidence=true
-      - name: Collect and validate app-private evidence
+      - name: Collect and validate disposable-emulator evidence
         run: |
           set -euo pipefail
           adb="$ANDROID_HOME/platform-tools/adb"
           root="$GITHUB_WORKSPACE/.ci-ui-evidence"
           mkdir -p "$root"
           git rev-parse HEAD > "$root/SOURCE_COMMIT"
+          evidence="/sdcard/Download/JarvisPhase2Evidence"
           for screen in home chat voice settings coding home-light chat-light home-amoled chat-amoled; do
-            timeout 30 "$adb" exec-out run-as com.jarvis.assistant cat "cache/phase2-evidence/$screen.png" > "$root/$screen.png"
+            timeout 30 "$adb" pull "$evidence/$screen.png" "$root/$screen.png"
           done
-          cache="cache/phase2-evidence"
-          if "$adb" shell run-as com.jarvis.assistant test -s "$cache/setup.png"; then
-            timeout 30 "$adb" exec-out run-as com.jarvis.assistant cat "$cache/setup.png" > "$root/setup.png"
+          if "$adb" shell test -s "$evidence/setup.png"; then
+            timeout 30 "$adb" pull "$evidence/setup.png" "$root/setup.png"
           fi
-          timeout 30 "$adb" exec-out run-as com.jarvis.assistant cat "$cache/emulator-launch-observations.txt" > "$root/emulator-launch-observations.txt"
+          timeout 30 "$adb" pull "$evidence/emulator-launch-observations.txt" "$root/emulator-launch-observations.txt"
           test -s "$root/emulator-launch-observations.txt"
           python3 - "$root" <<'PYPNG'
           import pathlib, struct, sys

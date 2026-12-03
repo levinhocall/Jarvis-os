@@ -1,6 +1,7 @@
 package com.jarvis.assistant.ui
 
 import android.Manifest
+import android.content.ContentValues
 import android.content.Intent
 import android.graphics.Bitmap
 import android.os.Build
@@ -18,7 +19,8 @@ import com.jarvis.assistant.ui.home.MainActivity
 import com.jarvis.assistant.ui.settings.SettingsFragment
 import com.jarvis.assistant.ui.settings.SetupGuideBottomSheet
 import com.jarvis.assistant.util.ThemeManager
-import java.io.File
+import android.provider.MediaStore
+import java.io.OutputStream
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
@@ -43,8 +45,27 @@ class PhaseTwoEvidenceInstrumentedTest {
         assertFalse("Do not capture an active voice session", JarvisConversationService.isSessionOn.value)
         assertFalse("Do not capture an active standby microphone", JarvisConversationService.isStandby.value)
 
-        val dir = File(context.cacheDir, "phase2-evidence").apply { mkdirs() }
-        assertTrue("Evidence directory unavailable", dir.isDirectory)
+        assumeTrue(Build.VERSION.SDK_INT >= 29)
+        // Gradle can uninstall the tested APK after instrumentation. The disposable
+        // runner pulls only these opt-in synthetic test frames from Downloads.
+        fun publish(name: String, mime: String, write: (OutputStream) -> Unit) {
+            val resolver = context.contentResolver
+            val uri = checkNotNull(resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, ContentValues().apply {
+                put(MediaStore.MediaColumns.DISPLAY_NAME, name)
+                put(MediaStore.MediaColumns.MIME_TYPE, mime)
+                put(MediaStore.MediaColumns.RELATIVE_PATH, "Download/JarvisPhase2Evidence")
+                put(MediaStore.MediaColumns.IS_PENDING, 1)
+            }))
+            try {
+                checkNotNull(resolver.openOutputStream(uri)).use(write)
+                check(resolver.update(uri, ContentValues().apply {
+                    put(MediaStore.MediaColumns.IS_PENDING, 0)
+                }, null, null) == 1)
+            } catch (failure: Throwable) {
+                resolver.delete(uri, null, null)
+                throw failure
+            }
+        }
         val permissions = buildList {
             add(Manifest.permission.RECORD_AUDIO)
             if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
@@ -68,7 +89,7 @@ class PhaseTwoEvidenceInstrumentedTest {
                 "Emulator screenshot unavailable for $name"
             }
             try {
-                File(dir, "$name.png").outputStream().use { stream ->
+                publish("$name.png", "image/png") { stream ->
                     assertTrue("PNG encoding failed for $name", bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream))
                 }
             } finally {
@@ -127,19 +148,19 @@ class PhaseTwoEvidenceInstrumentedTest {
                 AppCompatDelegate.setDefaultNightMode(previousNightMode)
             }
         }
-        File(dir, "emulator-launch-observations.txt").writeText(buildString {
+        val observations = buildString {
             appendLine("Android SDK: ${Build.VERSION.SDK_INT}; emulator hardware: ${Build.HARDWARE}")
             appendLine("Font scale: ${context.resources.configuration.fontScale}; default emulator viewport")
             appendLine("Wall-clock duration of ActivityScenario.launch(MainActivity), milliseconds")
             appendLine("Disposable emulator, one observation per theme; includes instrumentation/activity lifecycle overhead.")
             appendLine("Process is already instrumented; these are not cold startup, FPS, jank or device benchmarks.")
             appLaunchMeasurements.forEach { (theme, millis) -> appendLine("$theme=$millis") }
-        })
+        }
+        publish("emulator-launch-observations.txt", "text/plain") { it.write(observations.toByteArray(Charsets.UTF_8)) }
 
         val voice = Intent(context, VoiceModeActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-        // The existing Voice screen requests a session on first resume. With permissions settled
-        // and real provider configuration absent, it renders its genuine idle/configuration state.
+        // Capture genuine idle voice. The test does not tap Start or configure a provider.
         ActivityScenario.launch<VoiceModeActivity>(voice).use { frame("voice") }
     }
 }
