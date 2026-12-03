@@ -33,6 +33,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
 
 class ControlsFragment : Fragment() {
     private var binding: FragmentControlsBinding? = null
@@ -75,9 +76,18 @@ class ControlsFragment : Fragment() {
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch {
-                    JarvisConversationService.connectionStatus.collect { status ->
-                        binding?.tvControlVoice?.text = getString(
-                            R.string.controls_status_voice, status.lowercase().replace('_', ' '))
+                    combine(
+                        JarvisConversationService.isSessionOn,
+                        JarvisConversationService.connectionStatus
+                    ) { running, status ->
+                        when {
+                            !running -> getString(R.string.controls_voice_idle)
+                            status.equals("ready", ignoreCase = true) ->
+                                getString(R.string.controls_voice_connecting)
+                            else -> status.lowercase().replace('_', ' ')
+                        }
+                    }.collect { label ->
+                        binding?.tvControlVoice?.text = getString(R.string.controls_status_voice, label)
                     }
                 }
                 launch {

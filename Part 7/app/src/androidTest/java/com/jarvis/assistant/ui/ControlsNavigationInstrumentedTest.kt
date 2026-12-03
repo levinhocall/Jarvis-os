@@ -90,6 +90,10 @@ class ControlsNavigationInstrumentedTest {
                 assertTrue(activity.findViewById<View>(R.id.btnControlWake).isShown)
                 assertTrue(activity.findViewById<TextView>(R.id.tvControlAccessibility).text.startsWith("Accessibility:"))
                 assertNull(com.jarvis.assistant.audio.MicrophoneOwnership.owner.value)
+                assertEquals(
+                    context.getString(R.string.controls_status_voice, context.getString(R.string.controls_voice_idle)),
+                    activity.findViewById<TextView>(R.id.tvControlVoice).text.toString()
+                )
             }
             scenario.recreate()
             scenario.onActivity { activity ->

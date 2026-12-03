@@ -3,6 +3,8 @@
     <string name="controls_description">Check JARVIS and device status, then open the settings you need.</string>
     <string name="controls_status_heading">Current status</string>
     <string name="controls_status_voice">Voice connection: %1$s</string>
+    <string name="controls_voice_idle">no active session</string>
+    <string name="controls_voice_connecting">connecting</string>
     <string name="controls_status_mic">Microphone: %1$s</string>
     <string name="controls_status_accessibility">Accessibility: %1$s</string>
     <string name="controls_status_device">Device: %1$s · %2$s</string>

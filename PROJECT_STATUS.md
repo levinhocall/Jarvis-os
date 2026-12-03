@@ -21,3 +21,5 @@ Phase 1 landed in main at 62b97d5. The [exact main checks](https://github.com/le
 ### Verified UI evidence so far
 
 [Ten Android 16 screenshots](https://github.com/levinhocall/Jarvis-os/actions/runs/47081988244/artifacts/15708135206) from 2b323d5 were exported with matching source revision. The Coding dock overlap found in review has a follow-up fix. Memory, Permissions, and responsive verification are still under test. Keep this phase in draft until the latest candidate checks and acceptance evidence are complete.
+
+At `2b857fd`, [JVM and lint passed](https://github.com/levinhocall/Jarvis-os/actions/runs/47094203882), and the full [Android UI evidence workflow](https://github.com/levinhocall/Jarvis-os/actions/runs/47094204010) passed with 15 source-linked emulator screenshots plus large-text landscape and real Chat keyboard tests. The exact-source runtime/APK workflow hit Maven Central HTTP 429 on its first attempt; see the run and UI_TEST_REPORT.md for evidence and limitations. Phase 2 remains in draft.
