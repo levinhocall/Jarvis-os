@@ -323,6 +323,8 @@ def get_memory(memory_id: str, user_id: str | None = Query(default=None)) -> dic
 @app.put("/v1/memories/{memory_id}")
 def update_memory(memory_id: str, request: UpdateRequest) -> dict[str, Any]:
     scope = scope_value(request.user_id)
+    if not request.data.strip():
+        raise HTTPException(status_code=400, detail="No memory content supplied")
     vector = embed(request.data)
     content_hash = hashlib.sha256(request.data.casefold().encode("utf-8")).hexdigest()
     with connect() as db:
