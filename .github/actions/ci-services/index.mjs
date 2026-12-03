@@ -12,6 +12,16 @@ try {
       name: process.env.INPUT_NAME || 'verification-reports',
       client: new DefaultArtifactClient(),
     });
+  } else if (mode === 'ui-screenshots') {
+    const { DefaultArtifactClient } = await import('@actions/artifact');
+    const root = path.join(process.env.GITHUB_WORKSPACE, '.ci-ui-evidence');
+    const files = ['home.png', 'chat.png', 'voice.png', 'settings.png', 'SOURCE_COMMIT']
+      .map(name => path.join(root, name));
+    const result = await new DefaultArtifactClient().uploadArtifact(
+      process.env.INPUT_NAME || 'jarvis-ui-screenshots', files, root, { retentionDays: 14 },
+    );
+    if (!result.id) throw new Error('No UI screenshot artifact ID');
+    console.log('Verified screenshot artifact ID', result.id);
   } else if (mode === 'verified-debug-apk') {
     const { DefaultArtifactClient } = await import('@actions/artifact');
     const root = path.join(process.env.GITHUB_WORKSPACE, 'Part 7/app/build/outputs/apk/debug');
