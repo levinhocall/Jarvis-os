@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Widget.Jarvis.HandsFree.Title" parent="">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textColor">?attr/themeTextPrimary</item>
+        <item name="android:textSize">22sp</item>
+    </style>
+    <style name="Widget.Jarvis.HandsFree.Heading" parent="Widget.Jarvis.HandsFree.Title">
+        <item name="android:textSize">16sp</item>
+    </style>
+    <style name="Widget.Jarvis.HandsFree.Body" parent="">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:textColor">?attr/themeTextSecondary</item>
+        <item name="android:textSize">14sp</item>
+    </style>
+    <style name="Widget.Jarvis.HandsFree.Card" parent="">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginBottom">16dp</item>
+        <item name="android:orientation">vertical</item>
+        <item name="android:padding">16dp</item>
+        <item name="android:background">@drawable/bg_jarvis_card</item>
+    </style>
+    <style name="Widget.Jarvis.HandsFree.Button" parent="Widget.Jarvis.Phase2Voice.Button">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:gravity">center_vertical|start</item>
+    </style>
+    <string name="hands_free_title">Hands-free settings</string>
+    <string name="hands_free_description">Manage live voice setup, headset announcements, and optional Android accessibility access.</string>
+    <string name="hands_free_provider_title">Live voice</string>
+    <string name="hands_free_provider_body">Check your provider settings before starting a live conversation. Opening these settings does not start voice capture.</string>
+    <string name="hands_free_provider_action">Manage API keys and models</string>
+    <string name="hands_free_headset_title">Headset privacy</string>
+    <string name="hands_free_headset_switch">Read messages aloud in headset</string>
+    <string name="hands_free_headset_body">When enabled, JARVIS may speak incoming notification content while a headset is connected.</string>
+    <string name="hands_free_headset_enabled">Headset message whisper enabled.</string>
+    <string name="hands_free_headset_disabled">Headset message whisper disabled.</string>
+    <string name="hands_free_accessibility_title">Android accessibility service</string>
+    <string name="hands_free_accessibility_body">Some device-assistance features require this optional service. You can review or revoke its access in Android settings.</string>
+    <string name="hands_free_accessibility_action">Open accessibility settings</string>
+    <string name="hands_free_permissions_action">Review app permissions</string>
+    <string name="hands_free_accessibility_ready">Ready</string>
+    <string name="hands_free_accessibility_connected">Connected</string>
+    <string name="hands_free_accessibility_busy">In use</string>
+    <string name="hands_free_accessibility_enabled_disconnected">Enabled, not connected</string>
+    <string name="hands_free_accessibility_connecting">Connecting</string>
+    <string name="hands_free_accessibility_degraded">Limited functionality</string>
+    <string name="hands_free_accessibility_disconnected">Disconnected</string>
+    <string name="hands_free_accessibility_error">Service error</string>
+    <string name="hands_free_accessibility_disabled">Off</string>
+    <string name="hands_free_community_title">Community</string>
+    <string name="hands_free_community_telegram">Official Telegram channel</string>
+    <string name="hands_free_community_discussion">Telegram discussion group</string>
+    <string name="hands_free_community_instagram">Instagram</string>
+    <string name="hands_free_link_error">Unable to open link</string>
+</resources>

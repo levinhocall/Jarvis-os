@@ -1,53 +1,188 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
-    android:layout_width="match_parent" android:layout_height="match_parent"
-    android:fillViewport="true" android:clipToPadding="false" android:paddingBottom="108dp"
-    android:background="?attr/themeBg">
-    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:orientation="vertical" android:padding="24dp">
-        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:text="CONTROL DECK" android:textSize="25sp" android:textStyle="bold"
-            android:letterSpacing="0.08" android:textColor="?attr/themeTextPrimary" />
-        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="8dp" android:layout_marginBottom="24dp"
-            android:text="Voice, memory and device tools" android:textSize="14sp" android:textColor="?attr/themeTextSecondary" />
-        <com.google.android.material.card.MaterialCardView android:layout_width="match_parent" android:layout_height="wrap_content"
-            app:cardBackgroundColor="?attr/themeCardBg" app:strokeColor="?attr/themeCardBorder"
-            app:strokeWidth="1dp" app:cardCornerRadius="24dp" app:cardElevation="0dp">
-            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="20dp">
-                <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-                    android:text="LIVE STATUS" android:textSize="12sp" android:textStyle="bold" android:letterSpacing="0.12" android:textColor="?attr/themeAccent" />
-                <TextView android:id="@+id/tvControlVoice" style="@style/Widget.Jarvis.ControlStatus" android:text="Voice connection" />
-                <TextView android:id="@+id/tvControlMic" style="@style/Widget.Jarvis.ControlStatus" android:text="Microphone" />
-                <TextView android:id="@+id/tvControlAccessibility" style="@style/Widget.Jarvis.ControlStatus" android:text="Accessibility" />
-                <TextView android:id="@+id/tvControlMemory" style="@style/Widget.Jarvis.ControlStatus" android:text="Memories stored on this phone" />
-                <TextView android:id="@+id/tvControlDevice" style="@style/Widget.Jarvis.ControlStatus" android:text="Device status" />
-                <com.google.android.material.button.MaterialButton android:id="@+id/btnRefreshControls" style="@style/Widget.Jarvis.ControlButton" android:text="Refresh status" />
-            </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
-        <TextView style="@style/Widget.Jarvis.ControlSection" android:text="DEVICE" />
-        <com.google.android.material.button.MaterialButton android:id="@+id/btnControlTorch" style="@style/Widget.Jarvis.ControlButton" android:text="Toggle flashlight" app:icon="@drawable/ic_settings_apps" />
-        <com.google.android.material.button.MaterialButton android:id="@+id/btnControlNetwork" style="@style/Widget.Jarvis.ControlButton" android:text="Internet &amp; Wi-Fi" />
-        <com.google.android.material.button.MaterialButton android:id="@+id/btnControlBluetooth" style="@style/Widget.Jarvis.ControlButton" android:text="Bluetooth settings" />
-        <com.google.android.material.button.MaterialButton android:id="@+id/btnControlSound" style="@style/Widget.Jarvis.ControlButton" android:text="Sound &amp; volume" />
-        <com.google.android.material.button.MaterialButton android:id="@+id/btnControlDisplay" style="@style/Widget.Jarvis.ControlButton" android:text="Display &amp; brightness" />
-        <TextView style="@style/Widget.Jarvis.ControlSection" android:text="ASSISTANT" />
-        <com.google.android.material.button.MaterialButton android:id="@+id/btnControlWake" style="@style/Widget.Jarvis.ControlButton" android:text="Wake word &amp; microphone test" />
-        <com.google.android.material.button.MaterialButton android:id="@+id/btnControlAccess" style="@style/Widget.Jarvis.ControlButton" android:text="Accessibility connection" />
-        <com.google.android.material.button.MaterialButton android:id="@+id/btnControlPermissions" style="@style/Widget.Jarvis.ControlButton" android:text="Permissions &amp; background setup" />
-        <com.google.android.material.button.MaterialButton android:id="@+id/btnControlScreen" style="@style/Widget.Jarvis.ControlButton" android:text="Share screen with JARVIS" />
-        <com.google.android.material.button.MaterialButton android:id="@+id/btnControlCoding" style="@style/Widget.Jarvis.ControlButton" android:text="Developer tools" />
-        <com.google.android.material.button.MaterialButton android:id="@+id/btnControlAllTools" style="@style/Widget.Jarvis.ControlButton" android:text="All directives" />
-        <TextView style="@style/Widget.Jarvis.ControlSection" android:text="APPEARANCE" />
-        <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/switchReducedMotion"
-            android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="56dp"
-            android:text="Reduced motion" android:textColor="?attr/themeTextPrimary" />
-        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="13sp"
-            android:text="Android's system animation setting is also respected." android:textColor="?attr/themeTextSecondary" />
-        <TextView style="@style/Widget.Jarvis.ControlSection" android:text="ADVANCED CAPABILITIES" />
-        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="14sp"
-            android:text="Standard Android and Accessibility controls are available with your permissions. Wireless ADB and root transport are not configured."
-            android:textColor="?attr/themeTextSecondary" />
+<androidx.core.widget.NestedScrollView
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="?attr/themeBg"
+    android:clipToPadding="false"
+    android:fillViewport="true"
+    android:paddingBottom="24dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingHorizontal="20dp"
+        android:paddingVertical="16dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <ImageButton
+                android:id="@+id/btnControlsBack"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:layout_marginEnd="8dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/desc_back"
+                android:padding="12dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_back"
+                android:tint="?attr/themeTextPrimary" />
+
+            <TextView
+                android:id="@+id/tvControlsTitle"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:fontFamily="sans-serif-medium"
+                android:text="@string/controls_title"
+                android:textColor="?attr/themeTextPrimary"
+                android:textSize="24sp" />
+        </LinearLayout>
+
+        <TextView style="@style/ControlsWorkspaceText" android:text="@string/controls_description" />
+
+        <TextView android:id="@+id/tvControlsStatusTitle" style="@style/ControlsWorkspaceSection"
+            android:text="@string/controls_status_heading" />
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@drawable/controls_workspace_panel"
+            android:orientation="vertical"
+            android:padding="10dp">
+            <TextView
+                android:id="@+id/tvControlVoice"
+                style="@style/ControlsWorkspaceText"
+                android:paddingHorizontal="6dp" />
+            <TextView
+                android:id="@+id/tvControlMic"
+                style="@style/ControlsWorkspaceText"
+                android:paddingHorizontal="6dp" />
+            <TextView
+                android:id="@+id/tvControlAccessibility"
+                style="@style/ControlsWorkspaceText"
+                android:paddingHorizontal="6dp" />
+            <TextView
+                android:id="@+id/tvControlMemory"
+                style="@style/ControlsWorkspaceText"
+                android:paddingHorizontal="6dp"
+                android:text="@string/controls_checking_memory" />
+            <TextView
+                android:id="@+id/tvControlDevice"
+                style="@style/ControlsWorkspaceText"
+                android:paddingHorizontal="6dp"
+                android:text="@string/controls_checking_device" />
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnRefreshControls"
+                style="@style/ControlsWorkspaceAction"
+                android:text="@string/controls_refresh" />
+        </LinearLayout>
+
+        <TextView android:id="@+id/tvControlsDeviceTitle" style="@style/ControlsWorkspaceSection"
+            android:text="@string/controls_device_heading" />
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@drawable/controls_workspace_panel"
+            android:orientation="vertical"
+            android:padding="10dp">
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnControlTorch"
+                style="@style/ControlsWorkspaceAction"
+                android:text="@string/controls_torch" />
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnControlNetwork"
+                style="@style/ControlsWorkspaceAction"
+                android:text="@string/controls_network" />
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnControlBluetooth"
+                style="@style/ControlsWorkspaceAction"
+                android:text="@string/controls_bluetooth" />
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnControlSound"
+                style="@style/ControlsWorkspaceAction"
+                android:text="@string/controls_sound" />
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnControlDisplay"
+                style="@style/ControlsWorkspaceAction"
+                android:text="@string/controls_display" />
+        </LinearLayout>
+
+        <TextView android:id="@+id/tvControlsAssistantTitle" style="@style/ControlsWorkspaceSection"
+            android:text="@string/controls_assistant_heading" />
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@drawable/controls_workspace_panel"
+            android:orientation="vertical"
+            android:padding="10dp">
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnControlWake"
+                style="@style/ControlsWorkspaceAction"
+                android:text="@string/controls_wake" />
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnControlAccess"
+                style="@style/ControlsWorkspaceAction"
+                android:text="@string/controls_access" />
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnControlPermissions"
+                style="@style/ControlsWorkspaceAction"
+                android:text="@string/controls_permissions" />
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnControlScreen"
+                style="@style/ControlsWorkspaceAction"
+                android:text="@string/controls_screen_share" />
+            <TextView
+                style="@style/ControlsWorkspaceText"
+                android:paddingHorizontal="6dp"
+                android:paddingBottom="4dp"
+                android:text="@string/controls_screen_note" />
+        </LinearLayout>
+
+        <TextView android:id="@+id/tvControlsWorkspacesTitle" style="@style/ControlsWorkspaceSection"
+            android:text="@string/controls_workspaces_heading" />
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@drawable/controls_workspace_panel"
+            android:orientation="vertical"
+            android:padding="10dp">
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnControlCoding"
+                style="@style/ControlsWorkspaceAction"
+                android:text="@string/controls_coding" />
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnControlAllTools"
+                style="@style/ControlsWorkspaceAction"
+                android:text="@string/controls_tools" />
+        </LinearLayout>
+
+        <TextView android:id="@+id/tvControlsAppearanceTitle" style="@style/ControlsWorkspaceSection"
+            android:text="@string/controls_appearance_heading" />
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@drawable/controls_workspace_panel"
+            android:orientation="vertical"
+            android:padding="10dp">
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/switchReducedMotion"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
+                android:paddingHorizontal="6dp"
+                android:text="@string/controls_motion"
+                android:textColor="?attr/themeTextPrimary" />
+
+            <TextView
+                style="@style/ControlsWorkspaceText"
+                android:paddingHorizontal="6dp"
+                android:paddingBottom="4dp"
+                android:text="@string/controls_motion_note" />
+        </LinearLayout>
     </LinearLayout>
 </androidx.core.widget.NestedScrollView>

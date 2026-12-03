@@ -1,0 +1,74 @@
+<resources>
+    <string name="controls_title">Controls</string>
+    <string name="controls_description">Check JARVIS and device status, then open the settings you need.</string>
+    <string name="controls_status_heading">Current status</string>
+    <string name="controls_status_voice">Voice connection: %1$s</string>
+    <string name="controls_status_mic">Microphone: %1$s</string>
+    <string name="controls_status_accessibility">Accessibility: %1$s</string>
+    <string name="controls_status_device">Device: %1$s · %2$s</string>
+    <string name="controls_status_memory">%1$s · stored on this device</string>
+    <string name="controls_memory_read_error">Local memory unavailable. Data retained. Open Diagnostics for details.</string>
+    <string name="controls_checking">checking…</string>
+    <string name="controls_checking_memory">Checking local memory…</string>
+    <string name="controls_checking_device">Checking battery and storage…</string>
+    <string name="controls_mic_idle">idle</string>
+    <string name="controls_access_connected">connected</string>
+    <string name="controls_access_waiting">enabled in Settings; waiting to connect</string>
+    <string name="controls_access_off">off</string>
+    <string name="controls_battery_percent">%1$d%% battery</string>
+    <string name="controls_battery_unknown">battery unavailable</string>
+    <string name="controls_storage_free">%1$s storage free</string>
+    <string name="controls_storage_unknown">storage unavailable</string>
+    <string name="controls_refresh">Refresh device status</string>
+    <string name="controls_device_heading">Device</string>
+    <string name="controls_torch">Toggle flashlight</string>
+    <string name="controls_camera_permission">Camera permission is needed for the flashlight.</string>
+    <string name="controls_network">Internet and Wi-Fi settings</string>
+    <string name="controls_bluetooth">Bluetooth settings</string>
+    <string name="controls_sound">Sound settings</string>
+    <string name="controls_display">Display settings</string>
+    <string name="controls_assistant_heading">Assistant</string>
+    <string name="controls_wake">Wake word and microphone test</string>
+    <string name="controls_access">Android accessibility settings</string>
+    <string name="controls_permissions">Permissions and background setup</string>
+    <string name="controls_screen_share">Start or stop screen sharing</string>
+    <string name="controls_screen_note">Starting screen sharing requires a live voice session and Android consent.</string>
+    <string name="controls_workspaces_heading">Workspaces</string>
+    <string name="controls_coding">Coding workspace</string>
+    <string name="controls_tools">Browse tools</string>
+    <string name="controls_appearance_heading">Appearance</string>
+    <string name="controls_motion">Reduced motion</string>
+    <string name="controls_motion_note">Android’s system animation setting also applies.</string>
+    <string name="controls_settings_unavailable">This Settings panel is unavailable on this device.</string>
+    <plurals name="controls_memory_count">
+        <item quantity="one">%d saved memory</item>
+        <item quantity="other">%d saved memories</item>
+    </plurals>
+
+    <style name="ControlsWorkspaceSection" parent="">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">18dp</item>
+        <item name="android:layout_marginBottom">4dp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textColor">?attr/themeTextPrimary</item>
+        <item name="android:textSize">16sp</item>
+    </style>
+    <style name="ControlsWorkspaceText" parent="">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">6dp</item>
+        <item name="android:textColor">?attr/themeTextSecondary</item>
+        <item name="android:textSize">14sp</item>
+    </style>
+    <style name="ControlsWorkspaceAction" parent="Widget.Material3.Button.TextButton">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:gravity">center_vertical|start</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textColor">?attr/themeTextPrimary</item>
+        <item name="android:textSize">15sp</item>
+        <item name="cornerRadius">12dp</item>
+    </style>
+</resources>

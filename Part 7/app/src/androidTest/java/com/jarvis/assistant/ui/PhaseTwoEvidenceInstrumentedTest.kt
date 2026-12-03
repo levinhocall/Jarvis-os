@@ -1,12 +1,17 @@
 package com.jarvis.assistant.ui
 
 import android.Manifest
+import android.app.Activity
 import android.content.ContentValues
 import android.content.Intent
 import android.graphics.Bitmap
 import android.os.Build
+import android.os.Handler
+import android.os.HandlerThread
 import android.os.SystemClock
+import android.view.FrameMetrics
 import android.view.View
+import android.view.Window
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -18,11 +23,16 @@ import com.jarvis.assistant.ui.directives.VoiceModeActivity
 import com.jarvis.assistant.ui.home.MainActivity
 import com.jarvis.assistant.ui.memory.MemoryActivity
 import com.jarvis.assistant.ui.permission.PermissionActivity
+import com.jarvis.assistant.ui.settings.HandsFreeActivity
+import com.jarvis.assistant.ui.settings.PrivacyShieldActivity
 import com.jarvis.assistant.ui.settings.SettingsFragment
 import com.jarvis.assistant.ui.settings.SetupGuideBottomSheet
 import com.jarvis.assistant.util.ThemeManager
 import android.provider.MediaStore
 import java.io.OutputStream
+import java.util.Locale
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
@@ -100,6 +110,7 @@ class PhaseTwoEvidenceInstrumentedTest {
         }
 
         val appLaunchMeasurements = mutableListOf<Pair<String, Long>>()
+        val appLaunchFrameRows = mutableListOf<String>()
 
         fun captureHomeAndChat(themeSuffix: String, default: Boolean = false) {
             val launch = Intent(context, MainActivity::class.java)
@@ -108,27 +119,31 @@ class PhaseTwoEvidenceInstrumentedTest {
             ActivityScenario.launch<MainActivity>(launch).use { app ->
                 appLaunchMeasurements += themeSuffix.ifBlank { "default" } to (SystemClock.elapsedRealtime() - started)
                 val suffix = if (themeSuffix.isBlank()) "" else "-$themeSuffix"
-                frame("home$suffix", settleMillis = 2_500)
-                app.onActivity { it.selectTab(MainActivity.TAB_CHAT) }
-                frame("chat$suffix")
-                if (default) {
-                    app.onActivity { it.selectTab(MainActivity.TAB_CODING) }
-                    frame("coding")
-                    app.onActivity { it.selectTab(MainActivity.TAB_SETTINGS) }
-                    frame("settings")
-                    var openedGuide = false
-                    app.onActivity { activity ->
-                        val entry = activity.findViewById<View>(R.id.btnSetupGuide)
-                        if (entry != null) {
-                            assertTrue("Setup guide could not be opened", entry.performClick())
-                            val manager = activity.supportFragmentManager.fragments
-                                .filterIsInstance<SettingsFragment>().single().childFragmentManager
-                            val guide = manager.findFragmentByTag(SetupGuideBottomSheet.TAG)
-                            assertTrue("Setup guide is not rendered", guide?.view?.findViewById<View>(R.id.setupTitle) != null)
-                            openedGuide = true
+                collectWindowFrames(appLaunchFrameRows, "main-${themeSuffix.ifBlank { "default" }}", app) {
+                    frame("home$suffix", settleMillis = 2_500)
+                    app.onActivity { it.selectTab(MainActivity.TAB_CHAT) }
+                    frame("chat$suffix")
+                    if (default) {
+                        app.onActivity { it.selectTab(MainActivity.TAB_CODING) }
+                        frame("coding")
+                        app.onActivity { it.selectTab(MainActivity.TAB_CONTROLS) }
+                        frame("controls")
+                        app.onActivity { it.selectTab(MainActivity.TAB_SETTINGS) }
+                        frame("settings")
+                        var openedGuide = false
+                        app.onActivity { activity ->
+                            val entry = activity.findViewById<View>(R.id.btnSetupGuide)
+                            if (entry != null) {
+                                assertTrue("Setup guide could not be opened", entry.performClick())
+                                val manager = activity.supportFragmentManager.fragments
+                                    .filterIsInstance<SettingsFragment>().single().childFragmentManager
+                                val guide = manager.findFragmentByTag(SetupGuideBottomSheet.TAG)
+                                assertTrue("Setup guide is not rendered", guide?.view?.findViewById<View>(R.id.setupTitle) != null)
+                                openedGuide = true
+                            }
                         }
+                        if (openedGuide) frame("setup")
                     }
-                    if (openedGuide) frame("setup")
                 }
             }
         }
@@ -163,12 +178,114 @@ class PhaseTwoEvidenceInstrumentedTest {
         val voice = Intent(context, VoiceModeActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
         // Capture genuine idle voice. The test does not tap Start or configure a provider.
-        ActivityScenario.launch<VoiceModeActivity>(voice).use { frame("voice") }
+        ActivityScenario.launch<VoiceModeActivity>(voice).use {
+            collectWindowFrames(appLaunchFrameRows, "voice-idle", it) { frame("voice") }
+        }
         val memory = Intent(context, MemoryActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-        ActivityScenario.launch<MemoryActivity>(memory).use { frame("memory") }
+        ActivityScenario.launch<MemoryActivity>(memory).use {
+            collectWindowFrames(appLaunchFrameRows, "memory", it) { frame("memory") }
+        }
         val permissionsScreen = Intent(context, PermissionActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-        ActivityScenario.launch<PermissionActivity>(permissionsScreen).use { frame("permissions") }
+        ActivityScenario.launch<PermissionActivity>(permissionsScreen).use {
+            collectWindowFrames(appLaunchFrameRows, "permissions", it) { frame("permissions") }
+        }
+        // Opening these activities is observation only; it does not request permissions,
+        // change Hands Free settings, or open links from the Privacy screen.
+        val handsFree = Intent(context, HandsFreeActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        ActivityScenario.launch<HandsFreeActivity>(handsFree).use {
+            collectWindowFrames(appLaunchFrameRows, "hands-free", it) { frame("hands-free") }
+        }
+        val privacy = Intent(context, PrivacyShieldActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        ActivityScenario.launch<PrivacyShieldActivity>(privacy).use {
+            collectWindowFrames(appLaunchFrameRows, "privacy-shield", it) { frame("privacy-shield") }
+        }
+        val windowReport = buildString {
+            appendLine("Android SDK: ${Build.VERSION.SDK_INT}; emulator hardware: ${Build.HARDWARE}")
+            appendLine("Source: read-only Android FrameMetrics callbacks; no content, traces, or identifiers.")
+            appendLine("Disposable instrumented emulator; one sample per window or theme, listener attached after launch/resume.")
+            appendLine("Warm-process visual evidence workload includes navigation, idling, screenshot capture and PNG encoding.")
+            appendLine("Main default covers Home, Chat, Coding, Controls and Settings; alternate themes cover Home and Chat.")
+            appendLine("Only observed Activity windows, not the modal Setup Guide window, compositor output, or whole process.")
+            appendLine("Dropped callbacks are lost reports, not dropped display frames; do not infer FPS from these numbers.")
+            appendLine("Zero observations or unavailable platform deadlines are not a pass and do not establish performance.")
+            appendLine("A deadline miss means observed TOTAL_DURATION >= DEADLINE; both are platform frame metrics.")
+            appendLine("Not a cold-start, physical-device, power, or 60 FPS sign-off.")
+            appLaunchFrameRows.forEach { appendLine(it) }
+        }
+        publish("emulator-window-frame-metrics.txt", "text/plain") {
+            it.write(windowReport.toByteArray(Charsets.UTF_8))
+        }
+    }
+
+    private fun <T : Activity> collectWindowFrames(
+        reportRows: MutableList<String>,
+        label: String,
+        scenario: ActivityScenario<T>,
+        actions: () -> Unit,
+    ) {
+        val callbackThread = HandlerThread("phase2-frame-evidence").apply { start() }
+        val handler = Handler(callbackThread.looper)
+        val lock = Any()
+        var droppedReports = 0L
+        var invalidReports = 0
+        var deadlineSamples = 0
+        var deadlineMisses = 0
+        val durationsNanos = ArrayList<Long>()
+        val listener = Window.OnFrameMetricsAvailableListener { _, metrics, dropped ->
+            synchronized(lock) {
+                droppedReports += dropped
+                val duration = metrics.getMetric(FrameMetrics.TOTAL_DURATION)
+                if (duration <= 0) {
+                    invalidReports++
+                } else {
+                    durationsNanos.add(duration)
+                    if (Build.VERSION.SDK_INT >= 31) {
+                        val deadline = metrics.getMetric(FrameMetrics.DEADLINE)
+                        if (deadline > 0) {
+                            deadlineSamples++
+                            if (duration >= deadline) deadlineMisses++
+                        }
+                    }
+                }
+            }
+        }
+        var observedWindow: Window? = null
+        try {
+            scenario.onActivity { activity ->
+                activity.window.addOnFrameMetricsAvailableListener(listener, handler)
+                observedWindow = activity.window
+            }
+            actions()
+        } finally {
+            try {
+                observedWindow?.let { window ->
+                    InstrumentationRegistry.getInstrumentation().runOnMainSync {
+                        window.removeOnFrameMetricsAvailableListener(listener)
+                    }
+                }
+                val drained = CountDownLatch(1)
+                val drainedInTime = handler.post { drained.countDown() } && drained.await(2, TimeUnit.SECONDS)
+                synchronized(lock) {
+                    val valid = durationsNanos.size
+                    val avgMs = if (valid == 0) "n/a" else String.format(
+                        Locale.ROOT, "%.2f", durationsNanos.average() / 1_000_000.0,
+                    )
+                    val maxMs = if (valid == 0) "n/a" else String.format(
+                        Locale.ROOT, "%.2f", checkNotNull(durationsNanos.maxOrNull()) / 1_000_000.0,
+                    )
+                    reportRows.add(
+                        "$label frames=$valid invalid=$invalidReports lost_callbacks=$droppedReports " +
+                            "mean_total_ms=$avgMs max_total_ms=$maxMs " +
+                            "deadline_samples=$deadlineSamples deadline_misses=$deadlineMisses drained=$drainedInTime",
+                    )
+                }
+            } finally {
+                callbackThread.quitSafely()
+            }
+        }
     }
 }

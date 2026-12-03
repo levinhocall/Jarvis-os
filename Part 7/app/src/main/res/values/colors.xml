@@ -15,8 +15,6 @@
 
     <!-- Royal Sapphire / Apple / Gemini Accent -->
     <color name="primary_cyan">#2563EB</color>
-    <color name="neon_blue">#3B82F6</color>
-    <color name="purple_glow">#4F46E5</color>
     <color name="accent_sapphire">#2563EB</color>
     <color name="accent_sapphire_light">#DBEAFE</color>
     <color name="accent_dark">#0F172A</color>

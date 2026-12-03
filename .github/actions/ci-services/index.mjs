@@ -19,9 +19,10 @@ try {
     const files = ['home.png', 'chat.png', 'voice.png', 'settings.png', 'SOURCE_COMMIT']
       .map(name => path.join(root, name));
     const extended = [
-      'coding.png', 'setup.png', 'memory.png', 'permissions.png',
+      'coding.png', 'setup.png', 'controls.png', 'memory.png', 'permissions.png',
+      'hands-free.png', 'privacy-shield.png',
       'home-light.png', 'chat-light.png', 'home-amoled.png', 'chat-amoled.png',
-      'emulator-launch-observations.txt',
+      'emulator-launch-observations.txt', 'emulator-window-frame-metrics.txt',
     ].map(name => path.join(root, name)).filter(file => existsSync(file));
     const result = await new DefaultArtifactClient().uploadArtifact(
       process.env.INPUT_NAME || 'jarvis-ui-screenshots', [...files, ...extended], root, { retentionDays: 14 },

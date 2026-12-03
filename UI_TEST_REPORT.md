@@ -23,3 +23,9 @@ The cloud dev host lacks Android SDK and KVM. Use hosted API 36 checks. Target r
 - Added an opt-in Android 16 test for Home, Chat and Voice at 1.5× text in landscape, and for Chat editor/send bounds above the real portrait IME. A disposable-emulator wrapper restores the original font and hardware-keyboard IME settings; the screen-evidence workflow runs it after exporting the screenshot artifact.
 - Memory and Permissions presentation are updated. The workflow also captures those screens without adding test memories or requesting permissions from the screen.
 - These additional tests and frames are pending hosted execution; they do not constitute TalkBack, foldable, or physical-device sign-off.
+
+## Verification of 2bf73c3 and follow-up
+
+- [Android 16 UI evidence](https://github.com/levinhocall/Jarvis-os/actions/runs/47087444096) passed, including the opt-in 1.5× text and landscape suite and the real portrait keyboard bounds check. [12 source-linked screenshots](https://github.com/levinhocall/Jarvis-os/actions/runs/47087444096/artifacts/15709008423) include Memory and Permissions. Both were visually inspected on the emulator. This is not TalkBack or physical-device sign-off.
+- JVM tests passed. New lint findings in Permissions/Memory were corrected without changing the baseline: compound icons, one weighted list container, compatible spacing and unused assets removed after reference checks. Recheck on the follow-up's exact source.
+- The follow-up also restyles the existing Controls, Hands-free settings and Privacy Shield screens while keeping the original routes and safeguards. Their screenshots and emulator window frame metrics are pending; the metrics are not an FPS or physical performance benchmark.

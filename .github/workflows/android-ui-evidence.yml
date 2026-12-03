@@ -67,7 +67,7 @@ jobs:
           mkdir -p "$root"
           git rev-parse HEAD > "$root/SOURCE_COMMIT"
           evidence="/sdcard/Download/JarvisPhase2Evidence"
-          for screen in home chat voice settings coding memory permissions home-light chat-light home-amoled chat-amoled; do
+          for screen in home chat voice settings coding controls memory permissions hands-free privacy-shield home-light chat-light home-amoled chat-amoled; do
             timeout 30 "$adb" pull "$evidence/$screen.png" "$root/$screen.png"
           done
           if "$adb" shell test -s "$evidence/setup.png"; then
@@ -75,6 +75,8 @@ jobs:
           fi
           timeout 30 "$adb" pull "$evidence/emulator-launch-observations.txt" "$root/emulator-launch-observations.txt"
           test -s "$root/emulator-launch-observations.txt"
+          timeout 30 "$adb" pull "$evidence/emulator-window-frame-metrics.txt" "$root/emulator-window-frame-metrics.txt"
+          test -s "$root/emulator-window-frame-metrics.txt"
           python3 - "$root" <<'PYPNG'
           import pathlib, struct, sys
           for image in sorted(pathlib.Path(sys.argv[1]).glob('*.png')):

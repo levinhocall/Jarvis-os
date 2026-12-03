@@ -29,10 +29,27 @@ class ControlsNavigationInstrumentedTest {
         try {
             scenario.onActivity { activity ->
                 assertEquals("light", preferences.appTheme)
-                for (id in listOf(R.id.tabHome, R.id.tabChat, R.id.tabMissions, R.id.tabMemory, R.id.tabControls, R.id.tabSettings)) {
-                    assertEquals(View.VISIBLE, activity.findViewById<View>(id).visibility)
+                assertEquals(View.GONE, activity.findViewById<View>(R.id.bottomDock).visibility)
+                assertTrue(activity.findViewById<View>(R.id.btnTopChat).performClick())
+            }
+            val controlsLabel = context.getString(R.string.phase2_home_nav_controls)
+            var selected = false
+            repeat(30) {
+                if (!selected) {
+                    instrumentation.waitForIdleSync()
+                    val matches = instrumentation.uiAutomation.rootInActiveWindow
+                        ?.findAccessibilityNodeInfosByText(controlsLabel).orEmpty()
+                    val label = matches.firstOrNull { it.text?.toString() == controlsLabel }
+                    val clickable = label?.takeIf { it.isClickable } ?: label?.parent?.takeIf { it.isClickable }
+                    selected = clickable?.performAction(
+                        android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK
+                    ) == true
+                    if (!selected) android.os.SystemClock.sleep(100)
                 }
-                activity.findViewById<View>(R.id.tabControls).performClick()
+            }
+            assertTrue("Controls must open from the visible Workspace menu", selected)
+            instrumentation.waitForIdleSync()
+            scenario.onActivity { activity ->
                 assertTrue(activity.findViewById<View>(R.id.btnControlWake).isShown)
                 assertTrue(activity.findViewById<TextView>(R.id.tvControlAccessibility).text.startsWith("Accessibility:"))
                 assertNull(com.jarvis.assistant.audio.MicrophoneOwnership.owner.value)
@@ -40,7 +57,7 @@ class ControlsNavigationInstrumentedTest {
             scenario.recreate()
             scenario.onActivity { activity ->
                 assertTrue(activity.findViewById<View>(R.id.btnControlWake).isShown)
-                activity.findViewById<View>(R.id.tabHome).performClick()
+                assertTrue(activity.findViewById<View>(R.id.btnControlsBack).performClick())
                 val web = activity.findViewById<WebView>(R.id.orbWebView)
                 assertFalse(web.settings.allowFileAccess)
                 assertFalse(web.settings.allowContentAccess)
@@ -48,8 +65,7 @@ class ControlsNavigationInstrumentedTest {
                 assertEquals(android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW, web.settings.mixedContentMode)
                 assertEquals("https://appassets.androidplatform.net/assets/orb.html?embedded=1&mode=neural_wave", web.url)
                 activity.selectTab(MainActivity.TAB_CODING)
-                assertTrue(activity.findViewById<View>(R.id.tabControls).isSelected ||
-                    activity.supportFragmentManager.findFragmentByTag("TAB_2")?.isHidden == false)
+                assertTrue(activity.supportFragmentManager.findFragmentByTag("TAB_2")?.isHidden == false)
                 activity.selectTab(MainActivity.TAB_CONTROLS)
                 assertTrue(activity.findViewById<View>(R.id.btnControlWake).isShown)
             }

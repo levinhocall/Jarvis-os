@@ -45,11 +45,9 @@
     <string name="chat_label_jarvis">JARVIS</string>
 
     <string name="accessibility_service_desc">Provides automation for sending WhatsApp messages and executing approved hands-free actions for JARVIS.</string>
-    <string name="memory_title">MEMORY CORE</string>
     <string name="memory_subtitle">Long-Term &amp; Contextual Knowledge</string>
     <string name="search_memories">Search memories&#8230;</string>
     <string name="add_memory">Add Memory</string>
-    <string name="no_memories">No memories recorded yet.</string>
     <string name="category_all">All</string>
     <string name="category_personal">Personal</string>
     <string name="category_preferences">Preferences</string>
