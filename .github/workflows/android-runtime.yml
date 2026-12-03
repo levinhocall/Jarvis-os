@@ -58,6 +58,23 @@ jobs:
       - name: Execute encryption and reported-screen runtime tests
         working-directory: 'Part 7'
         run: ./gradlew :app:connectedDebugAndroidTest --no-daemon --stacktrace
+      - name: Offer tested debug APK for an explicitly labeled repository PR
+        if: success() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && contains(github.event.pull_request.labels.*.name, 'debug-apk')
+        working-directory: .github/actions/ci-services
+        run: |
+          set -euo pipefail
+          apk_root="$GITHUB_WORKSPACE/Part 7/app/build/outputs/apk/debug"
+          python3 "$GITHUB_WORKSPACE/Part 7/scripts/verify-debug-download.py" "$apk_root/app-debug.apk"
+          npm ci --ignore-scripts --no-audit --no-fund
+          APK_ROOT="$apk_root" node --input-type=module <<'JS'
+          import path from 'node:path';
+          import { DefaultArtifactClient } from '@actions/artifact';
+          const root = process.env.APK_ROOT;
+          const files = ['app-debug.apk', 'app-debug.apk.sha256'].map(name => path.join(root, name));
+          const result = await new DefaultArtifactClient().uploadArtifact('tested-debug-apk', files, root, { retentionDays: 3 });
+          if (!result.id) throw new Error('APK artifact upload did not return an ID');
+          console.log('Verified APK artifact ID', result.id);
+          JS
       - name: Runtime diagnostics
         if: always()
         run: |
