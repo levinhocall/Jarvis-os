@@ -5,7 +5,6 @@
     android:id="@+id/notificationHistoryRoot"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="?attr/themeBg"
     android:focusableInTouchMode="true">
 
     <LinearLayout
