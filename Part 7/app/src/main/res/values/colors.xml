@@ -2,10 +2,7 @@
 <resources>
     <!-- Professional Clean White Palette -->
     <color name="bg_space">#F8FAFC</color>
-    <color name="bg_card">#FFFFFF</color>
     <color name="bg_card_secondary">#F1F5F9</color>
-    <color name="bg_input">#FFFFFF</color>
-    <color name="border_subtle">#E2E8F0</color>
 
     <!-- Professional Slate Typography -->
     <color name="text_primary">#0F172A</color>
