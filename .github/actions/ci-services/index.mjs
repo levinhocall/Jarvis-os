@@ -21,6 +21,7 @@ try {
     const extended = [
       'coding.png', 'setup.png', 'chat-history.png', 'chat-history-results.png', 'controls.png', 'memory.png', 'permissions.png',
       'hands-free.png', 'privacy-shield.png', 'tools.png', 'tools-no-results.png', 'personalization.png', 'ai-providers.png',
+      'voice-enrollment-denied.png', 'notification-history-denied.png',
       'home-light.png', 'chat-light.png', 'home-amoled.png', 'chat-amoled.png',
       'home-wide.png', 'chat-wide.png', 'tools-wide.png',
       'emulator-launch-observations.txt', 'emulator-window-frame-metrics.txt',

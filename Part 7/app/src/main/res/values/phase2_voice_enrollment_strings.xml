@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="voice_enrollment_title">Voice enrollment</string>
+    <string name="voice_enrollment_no_profile">No voice profile</string>
+    <string name="voice_enrollment_active">Voice profile active</string>
+    <string name="voice_enrollment_paused">Voice profile paused</string>
+    <string name="voice_enrollment_profile_intro">Record three samples to create a profile for voice matching.</string>
+    <string name="voice_enrollment_profile_saved">Your saved samples are used to match your voice when this setting is on.</string>
+    <string name="voice_enrollment_owner_only">Use my voice profile</string>
+    <string name="voice_enrollment_step">Sample %1$d of %2$d</string>
+    <string name="voice_enrollment_prompt_instruction">Read this phrase out loud</string>
+    <string name="voice_enrollment_prompt_wake">“Hey Jarvis, wake up”</string>
+    <string name="voice_enrollment_prompt_light">“Jarvis, turn on the flashlight”</string>
+    <string name="voice_enrollment_prompt_weather">“Jarvis, what is the weather today?”</string>
+    <string name="voice_enrollment_record_sample">Record sample</string>
+    <string name="voice_enrollment_record_access">Allow microphone access</string>
+    <string name="voice_enrollment_microphone_off">Microphone access is off. Allow access to record a sample.</string>
+    <string name="voice_enrollment_record_ready">Recording starts only when you tap the button.</string>
+    <string name="voice_enrollment_complete">Enrollment complete</string>
+    <string name="voice_enrollment_samples_ready">Three samples saved</string>
+    <string name="voice_enrollment_rerecord">Record again</string>
+    <string name="voice_enrollment_saved_feedback">You can test your profile below.</string>
+    <string name="voice_enrollment_stop_record">Stop recording</string>
+    <string name="voice_enrollment_stop_test">Stop and verify</string>
+    <string name="voice_enrollment_test_title">Test voice match</string>
+    <string name="voice_enrollment_test_intro">Use a short spoken sample to check it against your saved voice profile.</string>
+    <string name="voice_enrollment_test_requires_profile">Create a voice profile to run the test.</string>
+    <string name="voice_enrollment_test_match">Start voice test</string>
+    <string name="voice_enrollment_sensitivity">Voice matching sensitivity</string>
+    <string name="voice_enrollment_strict">Strict</string>
+    <string name="voice_enrollment_balanced">Balanced</string>
+    <string name="voice_enrollment_relaxed">Relaxed</string>
+    <string name="voice_enrollment_reset">Remove voice profile</string>
+</resources>

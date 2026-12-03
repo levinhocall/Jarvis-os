@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Activity
 import android.content.ContentValues
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Rect
 import android.os.Build
@@ -13,9 +14,12 @@ import android.os.SystemClock
 import android.view.FrameMetrics
 import android.view.View
 import android.view.Window
+import android.view.WindowManager
+import android.widget.CompoundButton
 import android.widget.EditText
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.core.app.NotificationManagerCompat
 import androidx.recyclerview.widget.RecyclerView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -27,9 +31,11 @@ import com.jarvis.assistant.data.model.ChatTurn
 import com.jarvis.assistant.ui.chat.ChatAdapter
 import com.jarvis.assistant.ui.chat.ChatHistoryBottomSheet
 import com.jarvis.assistant.ui.directives.VoiceModeActivity
+import com.jarvis.assistant.ui.documents.DocumentStudioActivity
 import com.jarvis.assistant.ui.home.FeatureHubActivity
 import com.jarvis.assistant.ui.home.MainActivity
 import com.jarvis.assistant.ui.memory.MemoryActivity
+import com.jarvis.assistant.ui.notification.NotificationHistoryActivity
 import com.jarvis.assistant.ui.permission.PermissionActivity
 import com.jarvis.assistant.ui.settings.ApiConnectionActivity
 import com.jarvis.assistant.ui.settings.HandsFreeActivity
@@ -37,6 +43,7 @@ import com.jarvis.assistant.ui.settings.PersonaActivity
 import com.jarvis.assistant.ui.settings.PrivacyShieldActivity
 import com.jarvis.assistant.ui.settings.SettingsFragment
 import com.jarvis.assistant.ui.settings.SetupGuideBottomSheet
+import com.jarvis.assistant.ui.voice.VoiceEnrollmentActivity
 import com.jarvis.assistant.util.ThemeManager
 import android.provider.MediaStore
 import java.io.OutputStream
@@ -92,16 +99,6 @@ class PhaseTwoEvidenceInstrumentedTest {
                 throw failure
             }
         }
-        val permissions = buildList {
-            add(Manifest.permission.RECORD_AUDIO)
-            if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
-        }
-        // Grant only on the disposable emulator to keep OS permission dialogs out of the frames.
-        // No UI action enabling the microphone is invoked, and voice has no provider credentials.
-        for (permission in permissions) {
-            instrumentation.uiAutomation.grantRuntimePermission(context.packageName, permission)
-        }
-
         fun frame(name: String, settleMillis: Long = 750) {
             instrumentation.waitForIdleSync()
             SystemClock.sleep(settleMillis)
@@ -121,6 +118,31 @@ class PhaseTwoEvidenceInstrumentedTest {
             } finally {
                 bitmap.recycle()
             }
+        }
+
+        if (!wide) {
+            assertFalse("Evidence requires a fresh emulator without microphone access",
+                context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
+            ActivityScenario.launch(VoiceEnrollmentActivity::class.java).use { enrollment ->
+                enrollment.onActivity {
+                    assertTrue("Enrollment header is missing",
+                        it.findViewById<TextView>(R.id.tvHeaderTitle).text.toString() == "Voice enrollment")
+                    assertTrue("No-profile and denied states must be visible before recording",
+                        it.findViewById<TextView>(R.id.tvEnrollmentStatus).text.toString() == "No voice profile" &&
+                        it.findViewById<TextView>(R.id.btnRecordSample).text.toString() == "Allow microphone access")
+                }
+                frame("voice-enrollment-denied")
+            }
+        }
+
+        val permissions = buildList {
+            add(Manifest.permission.RECORD_AUDIO)
+            if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
+        }
+        // Grant only on the disposable emulator to keep OS permission dialogs out of the frames.
+        // No UI action enabling the microphone is invoked, and voice has no provider credentials.
+        for (permission in permissions) {
+            instrumentation.uiAutomation.grantRuntimePermission(context.packageName, permission)
         }
 
         if (wide) {
@@ -368,6 +390,46 @@ class PhaseTwoEvidenceInstrumentedTest {
                         it.findViewById<TextView>(R.id.tvLiveStatus).text == it.getString(R.string.phase2_provider_secure_unavailable))
             }
             frame("ai-providers")
+        }
+        assertFalse("Evidence must never read user notifications",
+            context.packageName in NotificationManagerCompat.getEnabledListenerPackages(context))
+        ActivityScenario.launch(NotificationHistoryActivity::class.java).use { history ->
+            history.onActivity {
+                assertTrue("Notification listener denial must be explicit",
+                    it.findViewById<TextView>(R.id.notificationHistoryTitle).text.toString() == "Notification history" &&
+                    it.findViewById<TextView>(R.id.notificationHistoryAccessStatus).text.toString() == "Notification access is off")
+                assertFalse("Notification history must remain opted out",
+                    it.findViewById<CompoundButton>(R.id.notificationHistorySaveSwitch).isChecked)
+            }
+            frame("notification-history-denied")
+        }
+        // Document Studio is deliberately protected by FLAG_SECURE. Verify real widget
+        // state without capturing a protected window or loading a personal document.
+        ActivityScenario.launch(DocumentStudioActivity::class.java).use { studio ->
+            studio.onActivity {
+                assertTrue("Document privacy protection must not be disabled for evidence",
+                    it.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE != 0)
+                assertTrue("Studio should open to a new empty document",
+                    it.findViewById<TextView>(R.id.documentStudioTitle).text.toString() == "Document Studio" &&
+                    it.findViewById<EditText>(R.id.documentTitleInput).text.isNullOrBlank() &&
+                    it.findViewById<EditText>(R.id.documentBodyInput).text.isNullOrBlank())
+                val export = it.findViewById<View>(R.id.documentExport)
+                assertFalse("Empty document must not be exportable", export.isEnabled)
+                it.findViewById<EditText>(R.id.documentTitleInput).setText("Disposable test draft")
+                assertFalse("Title-only document must not be exportable", export.isEnabled)
+                it.findViewById<EditText>(R.id.documentBodyInput).setText("Local sample for UI verification.")
+                assertTrue("Complete draft should enable PDF export", export.isEnabled)
+            }
+            studio.recreate()
+            studio.onActivity {
+                assertTrue("Complete draft did not survive Activity recreation",
+                    it.findViewById<EditText>(R.id.documentTitleInput).text.toString() == "Disposable test draft" &&
+                    it.findViewById<EditText>(R.id.documentBodyInput).text.toString() == "Local sample for UI verification." &&
+                    it.findViewById<View>(R.id.documentExport).isEnabled)
+                it.findViewById<EditText>(R.id.documentTitleInput).text.clear()
+                it.findViewById<EditText>(R.id.documentBodyInput).text.clear()
+                assertFalse("Cleared document must not be exportable", it.findViewById<View>(R.id.documentExport).isEnabled)
+            }
         }
         val windowReport = buildString {
             appendLine("Android SDK: ${Build.VERSION.SDK_INT}; emulator hardware: ${Build.HARDWARE}")

@@ -73,3 +73,13 @@ At `d17a372`, the actual Android inflation [contrast test](https://github.com/le
 - [24 source-linked screenshots](https://github.com/levinhocall/Jarvis-os/actions/runs/47154675277/artifacts/15751488950), archive SHA-256 `bb263daa30a3a52a6cf35370df69ec2a3e32588658ad2acec69d958433bb8deb`. We checked the filtered History frame against the real screen. In that frame History still uses the older red bubble artwork; the follow-up applies the Chat palette and hides labels when one side is blank.
 - [Verified signed debug APK](https://github.com/levinhocall/Jarvis-os/actions/runs/47154675096/artifacts/15751982094), APK SHA-256 `204426b975dc97a856ce8287f339844a4d1680295949db49e086d532f6c0f919`.
 - Latest warm emulator sample: 16 deadline misses across 73 valid default-window samples, mean 43.73 ms, maximum 233.46 ms. The active capture workflow now includes testing and navigating the populated History modal. Frame samples belong to the Activity window and do not directly measure the modal or isolated UI interactions. These results still do not establish a physical or production frame-rate target.
+
+## Exact candidate `9de3bd1`: History shares the Chat palette
+
+- [JVM/lint](https://github.com/levinhocall/Jarvis-os/actions/runs/47160321238), [Android runtime](https://github.com/levinhocall/Jarvis-os/actions/runs/47160321418) and [UI/adaptive](https://github.com/levinhocall/Jarvis-os/actions/runs/47160321144) passed. Runtime: 56 passed, three opt-in cases skipped. The separate UI lane covered populated History, wide layout, large font and the real keyboard.
+- The [24 exact-source screenshots](https://github.com/levinhocall/Jarvis-os/actions/runs/47160321144/artifacts/15755260238) match the commit. Visually checked the populated History result: the neutral user bubble and unframed assistant response now follow Chat. Screenshot archive SHA-256: `bcdfa0dab044d66741e47dda458162bf5b6319accebe985dc5a7ba729810e560`.
+- [Signed debug trial](https://github.com/levinhocall/Jarvis-os/actions/runs/47160321418/artifacts/15755240612), APK SHA-256 `f81956d43462fda800592e64fc075050afca1ad018ac10ebd9c10f615a5448e1`. This is not a sign-off for a physical phone, TalkBack, live provider access or production performance.
+
+### Operational screen batch under verification
+
+The updated evidence workflow exercises denied-microphone Voice Enrollment, opted-out Notification History without Android notification listener access, and a real empty Document Studio. No audio is recorded, no notification listener is enabled, and no personal document is opened. Document Studio retains its secure window; its validation is on the actual view state rather than a screenshot. Results remain pending until the exact batch runs.

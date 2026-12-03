@@ -1,0 +1,37 @@
+<resources>
+    <string name="notification_history_title">Notification history</string>
+    <string name="notification_history_private">Saving is optional. History stays encrypted on this device for up to 30 days. Credentials such as passwords and one-time codes are excluded.</string>
+    <string name="notification_history_save">Save notification history</string>
+    <string name="notification_history_access_off">Notification access is off</string>
+    <string name="notification_history_access_on">Notification access is allowed</string>
+    <string name="notification_history_access_explainer">New notifications cannot be saved without Android notification access. Already saved history stays visible when saving is on.</string>
+    <string name="notification_history_access_settings">Notification access settings</string>
+    <string name="notification_history_off">History is off. Turn on saving to keep future notifications.</string>
+    <string name="notification_history_waiting">Checking saved history…</string>
+    <string name="notification_history_none">No saved notifications yet.</string>
+    <string name="notification_history_none_access">No saved history. Allow notification access in Android settings to start saving.</string>
+    <string name="notification_history_no_unread">No unread notifications.</string>
+    <string name="notification_history_no_match">No saved notifications match your search.</string>
+    <string name="notification_history_all">All</string>
+    <string name="notification_history_unread">Unread</string>
+    <string name="notification_history_mark_all_read">Mark all read</string>
+    <string name="notification_history_clear">Clear history</string>
+    <string name="notification_history_disable_title">Disable notification history?</string>
+    <string name="notification_history_disable_body">This stops future storage and permanently clears saved notification history.</string>
+    <string name="notification_history_keep">Keep enabled</string>
+    <string name="notification_history_disable">Disable and clear</string>
+    <string name="notification_history_clearing">Clearing saved notifications…</string>
+    <string name="notification_history_clear_title">Clear notification history?</string>
+    <string name="notification_history_clear_body">This permanently removes all saved notifications and cannot be undone.</string>
+    <string name="notification_history_search">Search saved notifications</string>
+    <string name="notification_history_row_details">%1$s · %2$s</string>
+    <string name="notification_history_read">Read</string>
+    <plurals name="notification_history_saved_count">
+        <item quantity="one">%d saved notification</item>
+        <item quantity="other">%d saved notifications</item>
+    </plurals>
+    <plurals name="notification_history_unread_count">
+        <item quantity="one">%d unread notification</item>
+        <item quantity="other">%d unread notifications</item>
+    </plurals>
+</resources>
