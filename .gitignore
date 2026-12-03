@@ -38,3 +38,10 @@ memories.sqlite3
 memories.sqlite3-wal
 memories.sqlite3-shm
 memories.sqlite3-journal
+
+# Local credentials across the standalone projects
+*.jks
+*.keystore
+.env
+.env.*
+!.env.example
