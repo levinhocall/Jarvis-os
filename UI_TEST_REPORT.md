@@ -7,8 +7,8 @@ Status: in development; Phase 2 is not complete.
 | Baseline 62b97d5 build, signed APK, JVM and lint | [Passed](https://github.com/levinhocall/Jarvis-os/actions/runs/47071401648) |
 | Baseline Android 16 runtime | [47 passed, no failures](https://github.com/levinhocall/Jarvis-os/actions/runs/47071401660); actual Home frame inspected |
 | Baseline Home, Chat, Settings and Voice screenshots | [Hosted evidence run](https://github.com/levinhocall/Jarvis-os/actions/runs/47079858996), test-only commit 1c4f109; app source unchanged |
-| First UI candidate b4aeffe | [JVM/lint](https://github.com/levinhocall/Jarvis-os/actions/runs/47080175000), [runtime and APK](https://github.com/levinhocall/Jarvis-os/actions/runs/47080174965), and [screen evidence](https://github.com/levinhocall/Jarvis-os/actions/runs/47080174992): pending |
-| Physical device, real provider, TalkBack, frame timing, startup, battery and foldable checks | Not measured in this pass so far |
+| First UI candidate b4aeffe | [JVM/lint](https://github.com/levinhocall/Jarvis-os/actions/runs/47080175000), [runtime and APK](https://github.com/levinhocall/Jarvis-os/actions/runs/47080174965), and [screen evidence](https://github.com/levinhocall/Jarvis-os/actions/runs/47080174992): initial attempt; see later verified revisions below |
+| Physical device, real provider, TalkBack, cold startup, battery and foldable checks | Not verified; emulator frame observations are recorded below |
 
 The cloud dev host lacks Android SDK and KVM. Use hosted API 36 checks. Target reference images are not evidence of the running redesign.
 
@@ -36,3 +36,16 @@ The cloud dev host lacks Android SDK and KVM. Use hosted API 36 checks. Target r
 - [15 real emulator screenshots](https://github.com/levinhocall/Jarvis-os/actions/runs/47094204010/artifacts/15713182864) verified against `SOURCE_COMMIT`. Visually checked Controls, Hands-free settings and Privacy Shield at 320×640. Review found “Voice connection: ready” on a fresh emulator without an active session; the follow-up distinguishes session idle from connecting.
 - Confirmed Window FrameMetrics for a single warm emulator UI-evidence run, not a production benchmark: default main workspace 47 samples, 10 deadline misses, mean 42.66 ms and max 183.68 ms; Light 13/1, mean 12.33 ms; AMOLED 13/1, mean 16.82 ms. The other observed windows had zero frame samples after listener attachment; no result for them. The workload differed across themes, includes capture/load activity and cannot be used to rank themes. No 60 FPS, physical-device, cold startup, battery or TalkBack sign-off.
 - The first [exact-source signed-APK/runtime attempt](https://github.com/levinhocall/Jarvis-os/actions/runs/47094203788) was blocked by Maven Central HTTP 429 during dependency resolution, before runtime tests or APK publication. Retried the failed job; see the latest attempt for outcome.
+
+## Exact candidate `2ef58da`
+
+| Evidence | Verified result |
+|---|---|
+| [JVM/lint](https://github.com/levinhocall/Jarvis-os/actions/runs/47118702415) | Passed |
+| [Android 16 runtime and signature](https://github.com/levinhocall/Jarvis-os/actions/runs/47118702276) | Passed; [installable signed debug artifact](https://github.com/levinhocall/Jarvis-os/actions/runs/47118702276/artifacts/15729467091), ZIP SHA-256 `d747fd50789a214401ceab128c44b0ab2a6f342078d5ade9922f0c944d414e41` |
+| [Visual and adaptive workflow](https://github.com/levinhocall/Jarvis-os/actions/runs/47118702232) | 20 source-linked Android frames; compact and wide layouts, 1.5× text in landscape and real Chat keyboard passed |
+| [Screenshot archive](https://github.com/levinhocall/Jarvis-os/actions/runs/47118702232/artifacts/15730101429) | SHA-256 `5d69aa08f6c73e8ccc2c381a63f79a7af72cb85d8d6797dbf1d924d9221a4cea`; `SOURCE_COMMIT` verified. Three 1000×1350 PNGs from a forced Android 16 emulator viewport are not physical tablet or foldable screenshots. |
+| Wide visual review | Tools search stays readable; Home orb and Chat composer spanned too much of the wide viewport. Follow-up centers and caps both, with width/position assertions. |
+| [Phase 1 before frame](https://github.com/levinhocall/Jarvis-os/actions/runs/47071401660/job/144131469638) | Home JPEG exported in the `Home visual evidence from disposable emulator` step, exact main `62b97d5`; decoded and inspected at 360×720. This screenshot is not the same viewport as the compact after image, so do not use the pair as a pixel-level comparison. SHA-256 `122ee34cd08dc9ed178b71fc1998b2cb2146694539b7b450849f6b395546db08`. |
+
+At `d17a372`, the actual Android inflation [contrast test](https://github.com/levinhocall/Jarvis-os/actions/runs/47113321773) passed for Voice and Hands-free buttons in Light, Obsidian, and AMOLED (55 runtime tests passed, three opt-in cases skipped). At `6866c65`, the [Tools screen runtime check](https://github.com/levinhocall/Jarvis-os/actions/runs/47108204087) passed for live filtering, empty results and restoring the search after activity recreation.

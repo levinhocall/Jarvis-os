@@ -20,7 +20,7 @@ try {
       .map(name => path.join(root, name));
     const extended = [
       'coding.png', 'setup.png', 'controls.png', 'memory.png', 'permissions.png',
-      'hands-free.png', 'privacy-shield.png', 'tools.png', 'tools-no-results.png',
+      'hands-free.png', 'privacy-shield.png', 'tools.png', 'tools-no-results.png', 'personalization.png',
       'home-light.png', 'chat-light.png', 'home-amoled.png', 'chat-amoled.png',
       'home-wide.png', 'chat-wide.png', 'tools-wide.png',
       'emulator-launch-observations.txt', 'emulator-window-frame-metrics.txt',

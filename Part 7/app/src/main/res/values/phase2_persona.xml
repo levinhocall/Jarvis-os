@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Widget.Jarvis.Persona.Panel" parent="">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:orientation">vertical</item>
+        <item name="android:padding">12dp</item>
+        <item name="android:background">@drawable/phase2_voice_surface</item>
+    </style>
+    <style name="Widget.Jarvis.Persona.Row" parent="">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minHeight">56dp</item>
+        <item name="android:layout_marginBottom">8dp</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:orientation">horizontal</item>
+        <item name="android:padding">12dp</item>
+        <item name="android:foreground">?attr/selectableItemBackground</item>
+        <item name="android:background">@drawable/bg_phase2_home_composer</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+    </style>
+    <style name="Widget.Jarvis.Persona.Heading" parent="">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textColor">?attr/themeTextPrimary</item>
+        <item name="android:textSize">15sp</item>
+    </style>
+    <style name="Widget.Jarvis.Persona.Body" parent="">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:textColor">?attr/themeTextPrimary</item>
+        <item name="android:textSize">14sp</item>
+    </style>
+    <style name="Widget.Jarvis.Persona.Voice" parent="">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:textColor">?attr/themeTextPrimary</item>
+        <item name="android:textSize">14sp</item>
+    </style>
+    <string name="phase2_persona_title">Personalization</string>
+    <string name="phase2_persona_preview_heading">Preview</string>
+    <string name="phase2_persona_presets">Conversation style</string>
+    <string name="phase2_persona_all">More conversation styles</string>
+    <string name="phase2_persona_name">How should JARVIS address you?</string>
+    <string name="phase2_persona_voice">Voice</string>
+    <string name="phase2_persona_save">Save preferences</string>
+    <string name="phase2_persona_preview">%1$s · %2$s</string>
+    <string name="phase2_persona_greeting">Ready to help, %1$s.</string>
+    <string name="phase2_persona_greeting_generic">Ready to help.</string>
+    <string name="phase2_persona_row">%1$s. %2$s</string>
+    <string name="phase2_persona_selected">Selected</string>
+    <string name="phase2_persona_not_selected">Not selected</string>
+    <string name="phase2_persona_saved">Saved: %1$s, %2$s voice</string>
+    <string name="phase2_persona_assistant">Jarvis Pro</string>
+    <string name="phase2_persona_assistant_detail">Balanced, strategic assistant</string>
+    <string name="phase2_persona_pari">Pari</string>
+    <string name="phase2_persona_pari_detail">Warm, affectionate Hinglish conversation</string>
+    <string name="phase2_persona_kabir">Kabir</string>
+    <string name="phase2_persona_kabir_detail">Supportive and conversational</string>
+    <string name="phase2_persona_tech">NAZIB Neural Core</string>
+    <string name="phase2_persona_tech_detail">Technical conversation and coding guidance</string>
+    <string name="phase2_persona_voice_aoede">Aoede · Warm and expressive</string>
+    <string name="phase2_persona_voice_kore">Kore · Gentle and calm</string>
+    <string name="phase2_persona_voice_fenrir">Fenrir · Deep and expressive</string>
+    <string name="phase2_persona_voice_puck">Puck · Crisp and energetic</string>
+    <string name="phase2_persona_voice_charon">Charon · Measured and formal</string>
+</resources>

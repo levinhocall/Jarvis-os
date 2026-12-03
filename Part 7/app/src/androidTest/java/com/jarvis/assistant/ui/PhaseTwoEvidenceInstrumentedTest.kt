@@ -27,6 +27,7 @@ import com.jarvis.assistant.ui.home.MainActivity
 import com.jarvis.assistant.ui.memory.MemoryActivity
 import com.jarvis.assistant.ui.permission.PermissionActivity
 import com.jarvis.assistant.ui.settings.HandsFreeActivity
+import com.jarvis.assistant.ui.settings.PersonaActivity
 import com.jarvis.assistant.ui.settings.PrivacyShieldActivity
 import com.jarvis.assistant.ui.settings.SettingsFragment
 import com.jarvis.assistant.ui.settings.SetupGuideBottomSheet
@@ -271,6 +272,9 @@ class PhaseTwoEvidenceInstrumentedTest {
             workspace.onActivity { it.findViewById<EditText>(R.id.workspaceSearch).setText("no-matching-tool-042") }
             frame("tools-no-results")
         }
+        val profile = Intent(context, PersonaActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        ActivityScenario.launch<PersonaActivity>(profile).use { frame("personalization") }
         val windowReport = buildString {
             appendLine("Android SDK: ${Build.VERSION.SDK_INT}; emulator hardware: ${Build.HARDWARE}")
             appendLine("Source: read-only Android FrameMetrics callbacks; no content, traces, or identifiers.")
