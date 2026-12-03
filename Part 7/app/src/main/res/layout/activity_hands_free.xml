@@ -53,9 +53,9 @@
                 style="@style/Widget.Jarvis.HandsFree.Body"
                 android:layout_marginTop="6dp"
                 android:text="@string/hands_free_provider_body" />
-            <Button
+            <androidx.appcompat.widget.AppCompatButton
                 android:id="@+id/btnConfigureApi"
-                style="@style/Widget.Jarvis.HandsFree.Button"
+                style="@style/Widget.Jarvis.HandsFree.PrimaryButton"
                 android:layout_marginTop="12dp"
                 android:text="@string/hands_free_provider_action" />
         </LinearLayout>
@@ -111,12 +111,12 @@
                     android:fontFamily="sans-serif-medium"
                     android:textColor="?attr/themeTextPrimary" />
             </LinearLayout>
-            <Button
+            <androidx.appcompat.widget.AppCompatButton
                 android:id="@+id/btnToggleAccessibility"
                 style="@style/Widget.Jarvis.HandsFree.Button"
                 android:layout_marginTop="12dp"
                 android:text="@string/hands_free_accessibility_action" />
-            <Button
+            <androidx.appcompat.widget.AppCompatButton
                 android:id="@+id/btnOpenAllPermissions"
                 style="@style/Widget.Jarvis.HandsFree.Button"
                 android:layout_marginTop="8dp"
@@ -128,17 +128,17 @@
                 android:id="@+id/handsFreeCommunityHeading"
                 style="@style/Widget.Jarvis.HandsFree.Heading"
                 android:text="@string/hands_free_community_title" />
-            <Button
+            <androidx.appcompat.widget.AppCompatButton
                 android:id="@+id/btnHandsFreeOfficialTelegram"
                 style="@style/Widget.Jarvis.HandsFree.Button"
                 android:layout_marginTop="12dp"
                 android:text="@string/hands_free_community_telegram" />
-            <Button
+            <androidx.appcompat.widget.AppCompatButton
                 android:id="@+id/btnHandsFreeDiscussion"
                 style="@style/Widget.Jarvis.HandsFree.Button"
                 android:layout_marginTop="8dp"
                 android:text="@string/hands_free_community_discussion" />
-            <Button
+            <androidx.appcompat.widget.AppCompatButton
                 android:id="@+id/btnHandsFreeInstagram"
                 style="@style/Widget.Jarvis.HandsFree.Button"
                 android:layout_marginTop="8dp"

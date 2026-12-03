@@ -111,7 +111,7 @@
                 android:textColor="?attr/themeTextSecondary"
                 android:textSize="15sp" />
 
-            <Button
+            <androidx.appcompat.widget.AppCompatButton
                 android:id="@+id/permissionSettings"
                 style="@style/Widget.Jarvis.Phase2Voice.Button"
                 android:layout_width="wrap_content"
@@ -119,9 +119,9 @@
                 android:text="@string/plasma_permissions_settings"
                 android:visibility="gone" />
 
-            <Button
+            <androidx.appcompat.widget.AppCompatButton
                 android:id="@+id/startVoice"
-                style="@style/Widget.Jarvis.Phase2Voice.Button"
+                style="@style/Widget.Jarvis.Phase2Voice.PrimaryButton"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="20dp"
@@ -137,14 +137,14 @@
                 android:orientation="vertical"
                 android:visibility="gone">
 
-                <Button
+                <androidx.appcompat.widget.AppCompatButton
                     android:id="@+id/muteVoice"
                     style="@style/Widget.Jarvis.Phase2Voice.Button"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="@string/plasma_mute" />
 
-                <Button
+                <androidx.appcompat.widget.AppCompatButton
                     android:id="@+id/interruptVoice"
                     style="@style/Widget.Jarvis.Phase2Voice.Button"
                     android:layout_width="wrap_content"
@@ -152,7 +152,7 @@
                     android:layout_marginTop="4dp"
                     android:text="@string/plasma_interrupt" />
 
-                <Button
+                <androidx.appcompat.widget.AppCompatButton
                     android:id="@+id/endVoice"
                     style="@style/Widget.Jarvis.Phase2Voice.Button"
                     android:layout_width="wrap_content"
@@ -160,7 +160,7 @@
                     android:layout_marginTop="4dp"
                     android:text="@string/plasma_end" />
 
-                <Button
+                <androidx.appcompat.widget.AppCompatButton
                     android:id="@+id/keyboardVoice"
                     style="@style/Widget.Jarvis.Phase2Voice.Button"
                     android:layout_width="wrap_content"
@@ -178,7 +178,7 @@
                     android:textSize="13sp" />
             </LinearLayout>
 
-            <Button
+            <androidx.appcompat.widget.AppCompatButton
                 android:id="@+id/toggleTranscript"
                 style="@style/Widget.Jarvis.Phase2Voice.Button"
                 android:layout_width="wrap_content"

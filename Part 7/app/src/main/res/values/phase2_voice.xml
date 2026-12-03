@@ -10,6 +10,10 @@
         <item name="android:backgroundTint">@null</item>
         <item name="android:background">@drawable/phase2_voice_surface</item>
     </style>
+    <style name="Widget.Jarvis.Phase2Voice.PrimaryButton" parent="Widget.Jarvis.Phase2Voice.Button">
+        <item name="android:textColor">?attr/colorOnPrimary</item>
+        <item name="android:background">@drawable/phase2_voice_primary</item>
+    </style>
     <string name="phase2_voice_title">Voice</string>
     <string name="phase2_voice_starting">Starting conversation…</string>
     <string name="phase2_voice_idle_hint">Start a conversation when you’re ready. Your microphone is off.</string>

@@ -29,6 +29,11 @@
         <item name="android:layout_height">wrap_content</item>
         <item name="android:gravity">center_vertical|start</item>
     </style>
+    <style name="Widget.Jarvis.HandsFree.PrimaryButton" parent="Widget.Jarvis.Phase2Voice.PrimaryButton">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:gravity">center_vertical|start</item>
+    </style>
     <string name="hands_free_title">Hands-free settings</string>
     <string name="hands_free_description">Manage live voice setup, headset announcements, and optional Android accessibility access.</string>
     <string name="hands_free_provider_title">Live voice</string>
