@@ -1,4 +1,5 @@
 <resources>
+    <string name="coding_workspace_back">Close coding workspace</string>
     <string name="coding_workspace_title">Coding workspace</string>
     <string name="coding_workspace_description">Inspect this device’s development environment and run supported project actions.</string>
     <string name="coding_workspace_actions">Project actions</string>

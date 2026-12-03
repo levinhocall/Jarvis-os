@@ -65,6 +65,12 @@ class CodingDevFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        androidx.core.view.ViewCompat.setAccessibilityHeading(binding.tvCodingTitle, true)
+        binding.btnCodingBack.setOnClickListener {
+            (activity as? com.jarvis.assistant.ui.home.MainActivity)?.selectTab(
+                com.jarvis.assistant.ui.home.MainActivity.TAB_HOME
+            )
+        }
         setupQuickActions()
         setupCommandInput()
         setupConsoleHeader()

@@ -27,7 +27,7 @@
                 android:padding="12dp">
                 <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
                     android:layout_gravity="center" android:gravity="center"
-                    android:drawableTop="@drawable/phase2_chat_mark" android:drawableTint="?attr/themeTextPrimary"
+                    app:drawableTopCompat="@drawable/phase2_chat_mark" app:drawableTint="?attr/themeTextPrimary"
                     android:drawablePadding="16dp" android:text="@string/phase2_chat_greeting"
                     android:textColor="?attr/themeTextPrimary" android:fontFamily="sans-serif-medium"
                     android:textSize="27sp" />

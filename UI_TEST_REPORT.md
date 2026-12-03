@@ -11,3 +11,9 @@ Status: in development; Phase 2 is not complete.
 | Physical device, real provider, TalkBack, frame timing, startup, battery and foldable checks | Not measured in this pass so far |
 
 The cloud dev host lacks Android SDK and KVM. Use hosted API 36 checks. Target reference images are not evidence of the running redesign.
+
+## Verification of 2b323d5
+
+- The Android 16 [evidence workflow](https://github.com/levinhocall/Jarvis-os/actions/runs/47081988244) passed and produced [10 source-linked PNGs](https://github.com/levinhocall/Jarvis-os/actions/runs/47081988244/artifacts/15708135206). Home, Chat, Voice, Coding, Settings and Setup were visually inspected. The first Coding frame shows the legacy dock overlaying output; the follow-up gives Coding a close action and removes the dock from that screen.
+- Home and Chat render distinct Obsidian, Light and AMOLED palettes. The viewport was 320×640, font scale 1.0. The recorded 3,418/1,189/1,104 ms are single ActivityScenario launch observations (default/Light/AMOLED), not startup comparisons, cold-start benchmarks, FPS or device-performance claims.
+- [Verification CI](https://github.com/levinhocall/Jarvis-os/actions/runs/47081988568): JVM dependency download received HTTP 429 from Maven Central; lint flagged three compatibility attributes and the Coding input label. Follow-up fixes these scoped lint findings without editing the baseline. Verify on the follow-up's exact source.

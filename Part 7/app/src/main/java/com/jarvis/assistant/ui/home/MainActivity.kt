@@ -353,7 +353,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         binding.bottomDock.visibility =
-            if (tab == TAB_HOME || tab == TAB_CHAT || tab == TAB_SETTINGS) View.GONE else View.VISIBLE
+            if (tab == TAB_CONTROLS) View.VISIBLE else View.GONE
         updateDockUI(tab)
     }
 
