@@ -76,10 +76,11 @@ Playlist/
 
 ---
 
-## 🧹 Cleaned & GitHub-Ready
-- **Zero bloat**: Local build caches, compiler artifacts (`.gradle/`, `.kotlin/`, `build/`), and dead files have been thoroughly cleaned.
-- **No file > 100 MB**: 100% compliant with GitHub push limits (no LFS errors).
-- **Safe & Sanitized**: Developer-specific machine paths in `local.properties` removed in favor of clean templates.
+## Project maintenance
+
+Part 7 is the current application. Parts 1–6 retain their independent tutorial builds. See [architecture](ARCHITECTURE.md), [contributing](CONTRIBUTING.md), and [security](SECURITY.md) for build boundaries and handling of local data.
+
+[Phase 1 status](PROJECT_STATUS.md) · [Repository audit](REPOSITORY_AUDIT.md) · [Test report](TEST_REPORT.md) · [Changelog](CHANGELOG.md) · [Open gates](ROADMAP.md)
 
 Happy coding! Build your own JARVIS! 🎙️⚡  
 *Follow & Subscribe to **NAZIB** for more AI & Android tutorials!*

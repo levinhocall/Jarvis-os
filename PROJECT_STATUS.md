@@ -1,0 +1,11 @@
+# Phase 1 status
+
+The active review extends PR #17 from commit `38000d3f`. Part 7 is the release target. The seven tutorial directories remain independently buildable projects.
+
+The two earlier passes fixed wrapper permissions and checksums, APK instructions, memory timestamp indexing and CI dependencies. They removed one redundant checksum, 18 unused Android resources and 24 obsolete lint entries. Both Android CI jobs passed on the incoming head. This pass is reviewing backend behavior, Docker build inputs, dependency remediation and release verification. See TEST_REPORT.md for the resulting checks.
+
+The backend correction and Docker allowlist passed 10 unit tests and a disposable HTTP smoke test. Both renderer suites, both migration checks, CI-helper tests and fallback ZIP/embedded APK integrity checks passed. The corrected source and runtime workflow were fast-forwarded to PR #17 at 91960163. GitHub accepted the read-only build and emulator job. Eight moderate CI-tool dependency advisories remain open. No forced SDK changes were applied.
+
+API 36 run 47058779796 built and signature-verified the debug APK, booted an emulator and executed all 47 instrumentation cases. Eight failed. The failures included a dynamic mel-model tensor allocation, five Room fixture serializer linkage failures, and two assertions that still expected the retired renderer default. Commit 66ece9a3 retains the shipped models, enables CPU kernels only for the dynamic mel input, aligns debug serialization with Room metadata, and checks both the current default and the explicit legacy choice. The same suite is running again.
+
+The second hosted run passed JVM and lint and 46 of 47 Android cases. Only the mel interpreter initialization remained. The final fix applies the real frame size to a digest-checked in-memory graph before initial allocation, preserving the on-disk weights. Its host output-equivalence regression and the neural suite passed. All intended code and documentation now go through exact-source hosted validation on the labeled PR. Use the PR checks and the owner's delivery report for the final SHA, downloadable artifact and test outcome. The dependency and real-device gates remain open.
