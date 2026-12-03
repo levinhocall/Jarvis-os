@@ -12,6 +12,7 @@ import android.os.SystemClock
 import android.view.FrameMetrics
 import android.view.View
 import android.view.Window
+import android.widget.EditText
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -20,6 +21,7 @@ import com.jarvis.assistant.JarvisApp
 import com.jarvis.assistant.R
 import com.jarvis.assistant.background.JarvisConversationService
 import com.jarvis.assistant.ui.directives.VoiceModeActivity
+import com.jarvis.assistant.ui.home.FeatureHubActivity
 import com.jarvis.assistant.ui.home.MainActivity
 import com.jarvis.assistant.ui.memory.MemoryActivity
 import com.jarvis.assistant.ui.permission.PermissionActivity
@@ -202,6 +204,13 @@ class PhaseTwoEvidenceInstrumentedTest {
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
         ActivityScenario.launch<PrivacyShieldActivity>(privacy).use {
             collectWindowFrames(appLaunchFrameRows, "privacy-shield", it) { frame("privacy-shield") }
+        }
+        val tools = Intent(context, FeatureHubActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        ActivityScenario.launch<FeatureHubActivity>(tools).use { workspace ->
+            frame("tools")
+            workspace.onActivity { it.findViewById<EditText>(R.id.workspaceSearch).setText("no-matching-tool-042") }
+            frame("tools-no-results")
         }
         val windowReport = buildString {
             appendLine("Android SDK: ${Build.VERSION.SDK_INT}; emulator hardware: ${Build.HARDWARE}")

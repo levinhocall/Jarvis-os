@@ -2,12 +2,15 @@ package com.jarvis.assistant.ui.home
 
 import android.content.Intent
 import android.os.Bundle
+import android.view.Gravity
 import android.view.View
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import androidx.core.widget.doAfterTextChanged
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
@@ -30,16 +33,19 @@ class FeatureHubActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         com.jarvis.assistant.util.ThemeManager.applyTheme(this)
         super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
 
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(24), dp(20), dp(24))
-            setBackgroundColor(com.jarvis.assistant.util.ThemeManager.getThemeBgColor(
-                com.jarvis.assistant.JarvisApp.instance.preferences.appTheme,
-                com.jarvis.assistant.JarvisApp.instance.preferences.customThemeColor
-            ))
+        val outer = FrameLayout(this).apply {
+            setBackgroundColor(themeColor(R.attr.themeBg))
         }
-        root.addView(LinearLayout(this).apply {
+        val shell = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(10), dp(20), 0)
+            isFocusableInTouchMode = true
+        }
+        val readableWidth = if (resources.configuration.screenWidthDp >= 720) dp(680) else -1
+        outer.addView(shell, FrameLayout.LayoutParams(readableWidth, -1, Gravity.TOP or Gravity.CENTER_HORIZONTAL))
+        shell.addView(LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = android.view.Gravity.CENTER_VERTICAL
             addView(android.widget.ImageButton(this@FeatureHubActivity).apply {
@@ -59,12 +65,14 @@ class FeatureHubActivity : AppCompatActivity() {
                 androidx.core.view.ViewCompat.setAccessibilityHeading(this, true)
             }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(12) })
         })
-        root.addView(TextView(this).apply {
-            setText(R.string.workspace_subtitle)
-            textSize = 13f
-            setTextColor(themeColor(R.attr.themeTextMuted))
-            setPadding(0, dp(6), 0, dp(18))
-        })
+        if (resources.configuration.screenHeightDp >= 440) {
+            shell.addView(TextView(this).apply {
+                setText(R.string.workspace_subtitle)
+                textSize = 14f
+                setTextColor(themeColor(R.attr.themeTextMuted))
+                setPadding(0, dp(4), 0, dp(12))
+            })
+        }
 
         val search = EditText(this).apply {
             id = R.id.workspaceSearch
@@ -77,7 +85,17 @@ class FeatureHubActivity : AppCompatActivity() {
             setTextColor(themeColor(R.attr.themeTextPrimary))
             setHintTextColor(themeColor(R.attr.themeTextMuted))
         }
-        root.addView(search, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
+        shell.addView(search, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4); bottomMargin = dp(10) })
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dp(4), 0, dp(16))
+        }
+        val scroll = ScrollView(this).apply {
+            id = R.id.workspaceResults
+            isFillViewport = true
+            addView(root)
+        }
+        shell.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
 
         entry(root, DirectiveId.VOICE.title, getString(R.string.workspace_voice_detail), true) {
             DirectiveGrid.open(this, DirectiveId.VOICE)
@@ -240,7 +258,10 @@ class FeatureHubActivity : AppCompatActivity() {
         }
 
         val empty = TextView(this).apply {
+            id = R.id.workspaceEmpty
             setText(R.string.workspace_no_results)
+            textSize = 14f
+            setPadding(dp(12), dp(20), dp(12), dp(20))
             setTextColor(themeColor(R.attr.themeTextMuted))
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
             visibility = View.GONE
@@ -255,19 +276,22 @@ class FeatureHubActivity : AppCompatActivity() {
                 hasMatches = hasMatches || visible
             }
             empty.visibility = if (hasMatches) View.GONE else View.VISIBLE
+            scroll.scrollTo(0, 0)
         }
-        val scroll = ScrollView(this).apply {
-            isFillViewport = true
-            isFocusableInTouchMode = true
-            addView(root)
+        search.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId != android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH) return@setOnEditorActionListener false
+            WindowCompat.getInsetsController(window, outer).hide(WindowInsetsCompat.Type.ime())
+            true
         }
-        setContentView(scroll)
-        scroll.requestFocus()
-        ViewCompat.setOnApplyWindowInsetsListener(scroll) { view, insets ->
+        setContentView(outer)
+        shell.requestFocus()
+        ViewCompat.setOnApplyWindowInsetsListener(outer) { view, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
-            view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
-            insets
+            val keyboard = insets.getInsets(WindowInsetsCompat.Type.ime())
+            view.setPadding(bars.left, bars.top, bars.right, maxOf(bars.bottom, keyboard.bottom))
+            WindowInsetsCompat.CONSUMED
         }
+        ViewCompat.requestApplyInsets(outer)
     }
 
     private fun entry(parent: LinearLayout, title: String, detail: String, enabled: Boolean, action: () -> Unit) {
