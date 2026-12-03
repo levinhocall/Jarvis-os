@@ -3,8 +3,6 @@ package com.jarvis.assistant.ui.dev
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
-import android.content.res.ColorStateList
-import android.graphics.Color
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -15,6 +13,7 @@ import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.jarvis.assistant.JarvisApp
+import com.jarvis.assistant.R
 import com.jarvis.assistant.automation.dev.AutonomousDevLoop
 import com.jarvis.assistant.automation.dev.CapabilityState
 import com.jarvis.assistant.automation.dev.DevEnvironmentStatus
@@ -66,8 +65,6 @@ class CodingDevFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        com.jarvis.assistant.util.ThemeManager.applyDynamicBackground(binding.root)
-
         setupQuickActions()
         setupCommandInput()
         setupConsoleHeader()
@@ -81,7 +78,8 @@ class CodingDevFragment : Fragment() {
         binding.btnChipRunTests.setOnClickListener { executeRunTests() }
         binding.btnChipInitRepo.setOnClickListener { executeInitRepo() }
         binding.btnChipClearConsole.setOnClickListener {
-            binding.tvTerminalLog.text = "[DEV CONSOLE CLEARED]\n"
+            binding.tvTerminalLog.text = ""
+            setOutputActionsEnabled(false)
         }
     }
 
@@ -100,8 +98,19 @@ class CodingDevFragment : Fragment() {
             val logs = binding.tvTerminalLog.text.toString()
             val clipboard = requireContext().getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
             clipboard.setPrimaryClip(ClipData.newPlainText("JARVIS Dev Logs", logs))
-            Toast.makeText(requireContext(), "Terminal logs copied to clipboard", Toast.LENGTH_SHORT).show()
+            Toast.makeText(requireContext(), R.string.coding_workspace_copied, Toast.LENGTH_SHORT).show()
         }
+        binding.btnLatestOutput.setOnClickListener {
+            val scroll = binding.scrollTerminalLog
+            val content = scroll.getChildAt(0)
+            scroll.smoothScrollTo(0, (content.bottom + scroll.paddingBottom - scroll.height).coerceAtLeast(0))
+        }
+    }
+
+    private fun setOutputActionsEnabled(enabled: Boolean) {
+        binding.btnCopyLogs.isEnabled = enabled
+        binding.btnChipClearConsole.isEnabled = enabled
+        binding.btnLatestOutput.isEnabled = enabled
     }
 
     /**
@@ -178,10 +187,10 @@ class CodingDevFragment : Fragment() {
 
     private fun refreshEnvironmentCapabilities(initialBanner: Boolean = false) {
         val status = getEnvironmentStatus()
-        setRunningState(status.overallBadge, status.badgeColorHex)
+        setRunningState(status.overallBadge)
 
         if (initialBanner) {
-            appendLog("JARVIS Autonomous Engineering Agent v2.0")
+            appendLog("JARVIS workspace diagnostics")
             appendLog("Target Workspace: ${status.internalWorkspacePath}")
             appendLog("Execution Target: ${status.activeExecutionTarget}")
             appendLog("Termux Status: ${status.termuxDetails}")
@@ -281,7 +290,7 @@ class CodingDevFragment : Fragment() {
                 ExecutionTarget.APP_INTERNAL_RESTRICTED -> {
                     appendLog("[GIT BLOCKED] Cannot run 'git --version' in Android app sandbox (error=13 Permission denied).")
                     appendLog("Actionable Remediation: Install Termux from F-Droid, run 'pkg install git', and enable allow-external-apps.")
-                    setRunningState("SETUP REQUIRED", "#F59E0B")
+                    setRunningState("SETUP REQUIRED")
                 }
                 else -> appendLog("Unavailable execution target.")
             }
@@ -310,7 +319,7 @@ class CodingDevFragment : Fragment() {
 
     private fun executeBuildApk() {
         val status = getEnvironmentStatus()
-        setRunningState("BUILDING", "#3B82F6")
+        setRunningState("BUILDING")
         appendLog("[BUILD] Starting APK compilation pipeline...")
 
         lifecycleScope.launch {
@@ -330,8 +339,8 @@ class CodingDevFragment : Fragment() {
                         type = MemoryEntity.TYPE_PROJECT,
                         key = "last_apk_build"
                     )
-                    setRunningState("BUILD SUCCESS", "#10B981")
-                    Toast.makeText(requireContext(), "Build completed!", Toast.LENGTH_SHORT).show()
+                    // The legacy host adapter returns unstructured output; it cannot verify success here.
+                    setRunningState("BUILD OUTPUT")
                 }
 
                 ExecutionTarget.TERMUX_BRIDGE -> {
@@ -346,15 +355,15 @@ class CodingDevFragment : Fragment() {
                     when (result) {
                         is DevToolResult.Success -> {
                             appendLog("[BUILD] Termux build succeeded in ${elapsedSec}s:\n${result.output}")
-                            setRunningState("BUILD SUCCESS", "#10B981")
+                            setRunningState("BUILD SUCCESS")
                         }
                         is DevToolResult.Failure -> {
                             appendLog("[BUILD FAILED] Exit code ${result.exitCode}:\n${result.error}\n${result.stderr}")
-                            setRunningState("BUILD FAILED", "#EF4444")
+                            setRunningState("BUILD FAILED")
                         }
                         else -> {
                             appendLog("[BUILD] $result")
-                            setRunningState("BLOCKED", "#EF4444")
+                            setRunningState("BLOCKED")
                         }
                     }
                 }
@@ -363,11 +372,11 @@ class CodingDevFragment : Fragment() {
                     appendLog("[BUILD BLOCKED] On-device native APK compilation requires Termux with OpenJDK & Android build tools.")
                     appendLog("Android sandbox does not permit executing arbitrary compiler binaries directly.")
                     appendLog("\nActionable Remediation:\nInstall Termux from F-Droid and install OpenJDK: 'pkg install openjdk-17'.")
-                    setRunningState("SETUP REQUIRED", "#F59E0B")
+                    setRunningState("SETUP REQUIRED")
                 }
                 else -> {
                     appendLog("[BUILD] Execution unavailable.")
-                    setRunningState("FAILED", "#EF4444")
+                    setRunningState("FAILED")
                 }
             }
         }
@@ -375,7 +384,7 @@ class CodingDevFragment : Fragment() {
 
     private fun executeGitStatus() {
         val status = getEnvironmentStatus()
-        setRunningState("GIT STATUS", "#3B82F6")
+        setRunningState("GIT STATUS")
         appendLog("[GIT] Querying repository status...")
 
         lifecycleScope.launch {
@@ -385,7 +394,7 @@ class CodingDevFragment : Fragment() {
                         runHostCommand("git status --short && git branch --show-current", File(status.internalWorkspacePath))
                     }
                     appendLog(output)
-                    setRunningState("GIT READY", "#10B981")
+                    setRunningState("GIT READY")
                 }
 
                 ExecutionTarget.TERMUX_BRIDGE -> {
@@ -399,15 +408,15 @@ class CodingDevFragment : Fragment() {
                     when (result) {
                         is DevToolResult.Success -> {
                             appendLog("=== GIT STATUS (Termux) ===\n${result.output}")
-                            setRunningState("TERMUX READY", "#10B981")
+                            setRunningState("TERMUX READY")
                         }
                         is DevToolResult.Failure -> {
                             appendLog("[GIT FAILED] Exit code ${result.exitCode}:\n${result.error}\n${result.stderr}")
-                            setRunningState("GIT FAILED", "#EF4444")
+                            setRunningState("GIT FAILED")
                         }
                         else -> {
                             appendLog("[GIT] $result")
-                            setRunningState("SETUP REQUIRED", "#F59E0B")
+                            setRunningState("SETUP REQUIRED")
                         }
                     }
                 }
@@ -425,11 +434,11 @@ class CodingDevFragment : Fragment() {
                     appendLog("\n[GIT CLI BLOCKED] Cannot run program 'git' in standard Android app sandbox (error=13 Permission denied).")
                     appendLog("Android security policy blocks executable binaries in application data directories.")
                     appendLog("\nActionable Remediation:\nInstall Termux from F-Droid, run 'pkg install git', and enable 'allow-external-apps = true' in ~/.termux/termux.properties.")
-                    setRunningState("SETUP REQUIRED", "#F59E0B")
+                    setRunningState("SETUP REQUIRED")
                 }
                 else -> {
                     appendLog("[GIT] Environment unavailable.")
-                    setRunningState("BLOCKED", "#EF4444")
+                    setRunningState("BLOCKED")
                 }
             }
         }
@@ -452,7 +461,7 @@ class CodingDevFragment : Fragment() {
     }
 
     private fun runGitPushDirectly(status: DevEnvironmentStatus) {
-        setRunningState("GIT PUSH", "#3B82F6")
+        setRunningState("GIT PUSH")
         appendLog("[GIT] Pushing commits to remote repository...")
 
         lifecycleScope.launch {
@@ -462,7 +471,7 @@ class CodingDevFragment : Fragment() {
                         runHostCommand("git push origin main", File(status.internalWorkspacePath))
                     }
                     appendLog("[GIT] Result:\n$output")
-                    setRunningState("GIT PUSH DONE", "#10B981")
+                    setRunningState("GIT OUTPUT")
                 }
 
                 ExecutionTarget.TERMUX_BRIDGE -> {
@@ -475,15 +484,15 @@ class CodingDevFragment : Fragment() {
                     when (result) {
                         is DevToolResult.Success -> {
                             appendLog("[GIT] Push completed successfully:\n${result.output}")
-                            setRunningState("PUSH SUCCESS", "#10B981")
+                            setRunningState("PUSH SUCCESS")
                         }
                         is DevToolResult.Failure -> {
                             appendLog("[GIT PUSH FAILED] Exit code ${result.exitCode}:\n${result.error}\n${result.stderr}")
-                            setRunningState("PUSH FAILED", "#EF4444")
+                            setRunningState("PUSH FAILED")
                         }
                         else -> {
                             appendLog("[GIT PUSH] $result")
-                            setRunningState("BLOCKED", "#EF4444")
+                            setRunningState("BLOCKED")
                         }
                     }
                 }
@@ -491,11 +500,11 @@ class CodingDevFragment : Fragment() {
                 ExecutionTarget.APP_INTERNAL_RESTRICTED -> {
                     appendLog("[GIT PUSH BLOCKED] Git CLI cannot execute in standard Android app sandbox.")
                     appendLog("Remediation: Install Termux to enable Git push on this device.")
-                    setRunningState("SETUP REQUIRED", "#F59E0B")
+                    setRunningState("SETUP REQUIRED")
                 }
                 else -> {
                     appendLog("[GIT PUSH] Target unavailable.")
-                    setRunningState("BLOCKED", "#EF4444")
+                    setRunningState("BLOCKED")
                 }
             }
         }
@@ -503,7 +512,7 @@ class CodingDevFragment : Fragment() {
 
     private fun executeRunTests() {
         val status = getEnvironmentStatus()
-        setRunningState("TESTING", "#3B82F6")
+        setRunningState("TESTING")
         appendLog("[TEST] Executing unit test suite...")
 
         lifecycleScope.launch {
@@ -513,7 +522,7 @@ class CodingDevFragment : Fragment() {
                         runHostCommand("./gradlew :app:testDebugUnitTest -Pandroid.aapt2FromMavenOverride=/usr/bin/aapt2", File(status.internalWorkspacePath))
                     }
                     appendLog(output)
-                    setRunningState("TESTS FINISHED", "#10B981")
+                    setRunningState("TEST OUTPUT")
                 }
 
                 ExecutionTarget.TERMUX_BRIDGE -> {
@@ -527,15 +536,15 @@ class CodingDevFragment : Fragment() {
                     when (result) {
                         is DevToolResult.Success -> {
                             appendLog("[TEST] Tests passed:\n${result.output}")
-                            setRunningState("TESTS PASSED", "#10B981")
+                            setRunningState("TESTS PASSED")
                         }
                         is DevToolResult.Failure -> {
                             appendLog("[TEST FAILED] Exit code ${result.exitCode}:\n${result.error}")
-                            setRunningState("TESTS FAILED", "#EF4444")
+                            setRunningState("TESTS FAILED")
                         }
                         else -> {
                             appendLog("[TEST] $result")
-                            setRunningState("BLOCKED", "#EF4444")
+                            setRunningState("BLOCKED")
                         }
                     }
                 }
@@ -543,11 +552,11 @@ class CodingDevFragment : Fragment() {
                 ExecutionTarget.APP_INTERNAL_RESTRICTED -> {
                     appendLog("[TEST BLOCKED] Gradle test execution requires Termux OpenJDK on Android.")
                     appendLog("Remediation: Install Termux to run Gradle unit tests on-device.")
-                    setRunningState("SETUP REQUIRED", "#F59E0B")
+                    setRunningState("SETUP REQUIRED")
                 }
                 else -> {
                     appendLog("[TEST] Target unavailable.")
-                    setRunningState("FAILED", "#EF4444")
+                    setRunningState("FAILED")
                 }
             }
         }
@@ -555,7 +564,7 @@ class CodingDevFragment : Fragment() {
 
     private fun executeInitRepo() {
         val status = getEnvironmentStatus()
-        setRunningState("INIT REPO", "#3B82F6")
+        setRunningState("INIT REPO")
         appendLog("[REPO] Initializing repository...")
 
         lifecycleScope.launch {
@@ -565,7 +574,7 @@ class CodingDevFragment : Fragment() {
                         runHostCommand("git init", File(status.internalWorkspacePath))
                     }
                     appendLog("[REPO] Host init:\n$output")
-                    setRunningState("REPO READY", "#10B981")
+                    setRunningState("INIT OUTPUT")
                 }
 
                 ExecutionTarget.TERMUX_BRIDGE -> {
@@ -573,15 +582,15 @@ class CodingDevFragment : Fragment() {
                     when (result) {
                         is DevToolResult.Success -> {
                             appendLog("[REPO] Termux git init succeeded:\n${result.output}")
-                            setRunningState("REPO READY", "#10B981")
+                            setRunningState("REPO READY")
                         }
                         is DevToolResult.Failure -> {
                             appendLog("[REPO FAILED] ${result.error}")
-                            setRunningState("INIT FAILED", "#EF4444")
+                            setRunningState("INIT FAILED")
                         }
                         else -> {
                             appendLog("[REPO] $result")
-                            setRunningState("BLOCKED", "#EF4444")
+                            setRunningState("BLOCKED")
                         }
                     }
                 }
@@ -606,15 +615,15 @@ class CodingDevFragment : Fragment() {
                         appendLog("[REPO CREATED] Created basic Git directory structure at: ${status.internalWorkspacePath}/.git")
                         appendLog("Head set to: refs/heads/main")
                         appendLog("[NOTE] Full Git CLI actions (commits, push) require Termux bridge.")
-                        setRunningState("APP REPO READY", "#3B82F6")
+                        setRunningState("APP REPO READY")
                     } else {
                         appendLog("[REPO FAILED] Could not create directory at ${status.internalWorkspacePath}/.git")
-                        setRunningState("INIT FAILED", "#EF4444")
+                        setRunningState("INIT FAILED")
                     }
                 }
                 else -> {
                     appendLog("[REPO] Target unavailable.")
-                    setRunningState("FAILED", "#EF4444")
+                    setRunningState("FAILED")
                 }
             }
         }
@@ -622,7 +631,7 @@ class CodingDevFragment : Fragment() {
 
     private fun executeAutonomousPlan(requirement: String) {
         val status = getEnvironmentStatus()
-        setRunningState("PLANNING", "#3B82F6")
+        setRunningState("PLANNING")
         appendLog("[AGENT] Formulating autonomous engineering plan for: '$requirement'...")
 
         lifecycleScope.launch {
@@ -646,7 +655,7 @@ class CodingDevFragment : Fragment() {
             }
 
             appendLog("[AGENT] Execution Report: ${report.fullReportText}")
-            setRunningState(status.overallBadge, status.badgeColorHex)
+            setRunningState(status.overallBadge)
         }
     }
 
@@ -656,17 +665,14 @@ class CodingDevFragment : Fragment() {
         val prefix = if (isCommand) "\n>>> [$time] " else "[$time] "
         val formatted = "$prefix$maskedMessage\n"
 
-        binding.tvTerminalLog.append(formatted)
-        binding.scrollTerminalLog.post {
-            binding.scrollTerminalLog.fullScroll(View.FOCUS_DOWN)
-        }
+        val views = _binding ?: return
+        // Keep the reader's position stable; the output header provides an explicit latest action.
+        views.tvTerminalLog.append(formatted)
+        setOutputActionsEnabled(true)
     }
 
-    private fun setRunningState(badgeText: String, hexColor: String) {
-        binding.tvDevAgentBadge.text = badgeText
-        val parsedColor = Color.parseColor(hexColor)
-        binding.tvDevAgentBadge.setTextColor(parsedColor)
-        binding.viewConsoleIndicator.backgroundTintList = ColorStateList.valueOf(parsedColor)
+    private fun setRunningState(badgeText: String) {
+        _binding?.tvDevAgentBadge?.text = getString(R.string.coding_workspace_status_format, badgeText)
     }
 
     private fun getWorkspaceRoot(): String {

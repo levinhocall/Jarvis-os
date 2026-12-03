@@ -184,7 +184,6 @@ class HomeFragment : Fragment() {
     private fun syncOrbMotion() {
         orbHost?.reloadIfChanged()
         val plasma = orbHost?.isPlasma == true
-        _binding?.orbHaloRing?.visibility = View.GONE
         orbitalVisibility()
         _binding?.waveLeft?.visibility = if (plasma) View.INVISIBLE else View.VISIBLE
         _binding?.waveRight?.visibility = if (plasma) View.INVISIBLE else View.VISIBLE
@@ -243,7 +242,6 @@ class HomeFragment : Fragment() {
         val girl = false // AI girl removed from Home; Orb/Ghost stage always shown
         b.realisticAvatar.hapticsEnabled = preferences.hapticFeedbackEnabled
         b.realisticAvatar.visibility = if (girl) View.VISIBLE else View.GONE
-        b.orbHaloRing.visibility = View.GONE
         orbitalVisibility()
     }
 
@@ -815,6 +813,7 @@ class HomeFragment : Fragment() {
         val visible = !isHidden && isResumed
         val configured = usesConfiguredOrb()
         b.phase2HomeOrb.visibility = if (visible && !configured) View.VISIBLE else View.INVISIBLE
+        b.orbHaloRing.visibility = if (visible && configured && orbHost?.isPlasma != true) View.VISIBLE else View.GONE
         if (visible && !configured) b.phase2HomeOrb.submit(
             com.jarvis.assistant.background.JarvisConversationService.voicePresentation.value
         )

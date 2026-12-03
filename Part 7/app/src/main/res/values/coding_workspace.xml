@@ -1,0 +1,29 @@
+<resources>
+    <string name="coding_workspace_title">Coding workspace</string>
+    <string name="coding_workspace_description">Inspect this device’s development environment and run supported project actions.</string>
+    <string name="coding_workspace_actions">Project actions</string>
+    <string name="coding_workspace_build">Build APK</string>
+    <string name="coding_workspace_status">Git status</string>
+    <string name="coding_workspace_push">Git push</string>
+    <string name="coding_workspace_tests">Run tests</string>
+    <string name="coding_workspace_init">Initialize Git</string>
+    <string name="coding_workspace_prompt">Ask about your project</string>
+    <string name="coding_workspace_command_hint">For example: git status</string>
+    <string name="coding_workspace_submit">Submit project request</string>
+    <string name="coding_workspace_output">Workspace output</string>
+    <string name="coding_workspace_copy">Copy output</string>
+    <string name="coding_workspace_clear">Clear output</string>
+    <string name="coding_workspace_empty">No output in this session.</string>
+    <string name="coding_workspace_copied">Workspace output copied.</string>
+    <string name="coding_workspace_status_format">Status: %1$s</string>
+    <string name="coding_workspace_open_logs">Jump to latest output</string>
+
+    <style name="CodingWorkspaceAction" parent="Widget.Material3.Button.OutlinedButton">
+        <item name="android:minHeight">48dp</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textColor">?attr/themeTextPrimary</item>
+        <item name="strokeColor">?attr/themeCardBorder</item>
+        <item name="strokeWidth">1dp</item>
+        <item name="cornerRadius">14dp</item>
+    </style>
+</resources>

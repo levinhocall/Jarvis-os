@@ -5,13 +5,19 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.os.Build
 import android.os.SystemClock
+import android.view.View
+import androidx.appcompat.app.AppCompatDelegate
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.jarvis.assistant.JarvisApp
+import com.jarvis.assistant.R
 import com.jarvis.assistant.background.JarvisConversationService
 import com.jarvis.assistant.ui.directives.VoiceModeActivity
 import com.jarvis.assistant.ui.home.MainActivity
+import com.jarvis.assistant.ui.settings.SettingsFragment
+import com.jarvis.assistant.ui.settings.SetupGuideBottomSheet
+import com.jarvis.assistant.util.ThemeManager
 import java.io.File
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -70,15 +76,66 @@ class PhaseTwoEvidenceInstrumentedTest {
             }
         }
 
-        val launch = Intent(context, MainActivity::class.java)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-        ActivityScenario.launch<MainActivity>(launch).use { app ->
-            frame("home", settleMillis = 2_500)
-            app.onActivity { it.selectTab(MainActivity.TAB_CHAT) }
-            frame("chat")
-            app.onActivity { it.selectTab(MainActivity.TAB_SETTINGS) }
-            frame("settings")
+        val appLaunchMeasurements = mutableListOf<Pair<String, Long>>()
+
+        fun captureHomeAndChat(themeSuffix: String, default: Boolean = false) {
+            val launch = Intent(context, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+            val started = SystemClock.elapsedRealtime()
+            ActivityScenario.launch<MainActivity>(launch).use { app ->
+                appLaunchMeasurements += themeSuffix.ifBlank { "default" } to (SystemClock.elapsedRealtime() - started)
+                val suffix = if (themeSuffix.isBlank()) "" else "-$themeSuffix"
+                frame("home$suffix", settleMillis = 2_500)
+                app.onActivity { it.selectTab(MainActivity.TAB_CHAT) }
+                frame("chat$suffix")
+                if (default) {
+                    app.onActivity { it.selectTab(MainActivity.TAB_CODING) }
+                    frame("coding")
+                    app.onActivity { it.selectTab(MainActivity.TAB_SETTINGS) }
+                    frame("settings")
+                    var openedGuide = false
+                    app.onActivity { activity ->
+                        val entry = activity.findViewById<View>(R.id.btnSetupGuide)
+                        if (entry != null) {
+                            assertTrue("Setup guide could not be opened", entry.performClick())
+                            val manager = activity.supportFragmentManager.fragments
+                                .filterIsInstance<SettingsFragment>().single().childFragmentManager
+                            val guide = manager.findFragmentByTag(SetupGuideBottomSheet.TAG)
+                            assertTrue("Setup guide is not rendered", guide?.view?.findViewById<View>(R.id.setupTitle) != null)
+                            openedGuide = true
+                        }
+                    }
+                    if (openedGuide) frame("setup")
+                }
+            }
         }
+
+        val previousTheme = prefs.appTheme
+        val previousNightMode = AppCompatDelegate.getDefaultNightMode()
+        captureHomeAndChat("", default = true)
+        try {
+            for (theme in listOf("light", "amoled")) {
+                instrumentation.runOnMainSync {
+                    prefs.appTheme = theme
+                    ThemeManager.applyNightPreference(theme)
+                }
+                captureHomeAndChat(theme)
+            }
+        } finally {
+            instrumentation.runOnMainSync {
+                prefs.appTheme = previousTheme
+                AppCompatDelegate.setDefaultNightMode(previousNightMode)
+            }
+        }
+        File(dir, "emulator-launch-observations.txt").writeText(buildString {
+            appendLine("Android SDK: ${Build.VERSION.SDK_INT}; emulator hardware: ${Build.HARDWARE}")
+            appendLine("Font scale: ${context.resources.configuration.fontScale}; default emulator viewport")
+            appendLine("Wall-clock duration of ActivityScenario.launch(MainActivity), milliseconds")
+            appendLine("Disposable emulator, one observation per theme; includes instrumentation/activity lifecycle overhead.")
+            appendLine("Process is already instrumented; these are not cold startup, FPS, jank or device benchmarks.")
+            appLaunchMeasurements.forEach { (theme, millis) -> appendLine("$theme=$millis") }
+        })
+
         val voice = Intent(context, VoiceModeActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
         // The existing Voice screen requests a session on first resume. With permissions settled

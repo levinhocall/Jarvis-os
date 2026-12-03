@@ -101,6 +101,19 @@
             android:orientation="vertical"
             android:paddingBottom="32dp">
 
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnSetupGuide"
+                app:backgroundTint="?attr/themeSurface"
+                app:strokeWidth="1dp"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="16dp"
+                android:minHeight="48dp"
+                android:text="@string/phase2_setup_entry"
+                android:textAllCaps="false"
+                android:textColor="?attr/themeTextPrimary"
+                app:strokeColor="?attr/themeCardBorder" />
+
             <!-- Executive VIP Profile & Identity Card -->
             <LinearLayout
                 android:id="@+id/cardProfile"

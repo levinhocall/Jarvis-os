@@ -10,3 +10,7 @@ Part 7 is the active Android application. Parts 1–6 are independent tutorial s
 | Local data | Room schema v9 and SQLCipher support on-device storage. MemoryDatabase registers migrations from v1 through v9. Historical exports and instrumentation fixtures have distinct consumers even where their contents match. |
 | Optional backend | The Part 7 Gradle build sets the memory-sync endpoint to empty. Independently, FastAPI serves embeddings and scoped memory over HTTP. Sentence Transformers supplies vectors. SQLite stores content, embeddings, timestamps and tombstones. BEGIN IMMEDIATE serializes conditional writes. List synchronization uses timestamp and ID cursors. Search scores active rows within one scope in process. |
 | Build and distribution | Part 7 uses compile/target SDK 36, min SDK 26, Gradle 8.11.1, NDK 28.2.13676358 and CMake 3.22.1. Verification, emulator testing and optional APK publication have separate workflows. |
+
+## Phase 2 presentation
+
+See [UI architecture](UI_ARCHITECTURE.md) and [design system](DESIGN_SYSTEM.md). Part 7 retains its existing runtime boundaries. Shared resource palettes serve XML and the Compose bridge; reusable read-only workspace components do not activate agents or remote operations.

@@ -39,11 +39,25 @@ class FeatureHubActivity : AppCompatActivity() {
                 com.jarvis.assistant.JarvisApp.instance.preferences.customThemeColor
             ))
         }
-        root.addView(TextView(this).apply {
-            setText(R.string.workspace_title)
-            textSize = 22f
-            typeface = android.graphics.Typeface.DEFAULT_BOLD
-            setTextColor(themeColor(R.attr.themeTextPrimary))
+        root.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+            addView(android.widget.ImageButton(this@FeatureHubActivity).apply {
+                setImageResource(R.drawable.ic_close)
+                imageTintList = android.content.res.ColorStateList.valueOf(themeColor(R.attr.themeTextPrimary))
+                contentDescription = getString(R.string.phase2_home_close_workspace)
+                val backgroundValue = android.util.TypedValue()
+                theme.resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, backgroundValue, true)
+                if (backgroundValue.resourceId != 0) setBackgroundResource(backgroundValue.resourceId)
+                setOnClickListener { finish() }
+            }, LinearLayout.LayoutParams(dp(48), dp(48)))
+            addView(TextView(this@FeatureHubActivity).apply {
+                setText(R.string.workspace_title)
+                textSize = 24f
+                typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+                setTextColor(themeColor(R.attr.themeTextPrimary))
+                androidx.core.view.ViewCompat.setAccessibilityHeading(this, true)
+            }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(12) })
         })
         root.addView(TextView(this).apply {
             setText(R.string.workspace_subtitle)
@@ -56,6 +70,9 @@ class FeatureHubActivity : AppCompatActivity() {
             id = R.id.workspaceSearch
             hint = getString(R.string.workspace_search)
             setSingleLine(true)
+            minHeight = dp(48)
+            setPaddingRelative(dp(16), 0, dp(16), 0)
+            setBackgroundResource(R.drawable.bg_phase2_home_composer)
             imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
             setTextColor(themeColor(R.attr.themeTextPrimary))
             setHintTextColor(themeColor(R.attr.themeTextMuted))
@@ -255,10 +272,14 @@ class FeatureHubActivity : AppCompatActivity() {
 
     private fun entry(parent: LinearLayout, title: String, detail: String, enabled: Boolean, action: () -> Unit) {
         val card = MaterialCardView(this).apply {
-            radius = dp(18).toFloat()
-            cardElevation = dp(2).toFloat()
+            radius = dp(16).toFloat()
+            cardElevation = 0f
+            strokeWidth = dp(1)
+            setStrokeColor(themeColor(R.attr.themeCardBorder))
+            minimumHeight = dp(48)
             isClickable = enabled
             isFocusable = enabled
+            contentDescription = "$title. $detail"
             alpha = if (enabled) 1f else 0.55f
             setCardBackgroundColor(themeColor(R.attr.themeCardBg))
             setOnClickListener { if (enabled) action() }
@@ -272,12 +293,14 @@ class FeatureHubActivity : AppCompatActivity() {
             textSize = 16f
             typeface = android.graphics.Typeface.DEFAULT_BOLD
             setTextColor(themeColor(R.attr.themeTextPrimary))
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         })
         content.addView(TextView(this).apply {
             text = detail
             textSize = 12f
             setTextColor(themeColor(R.attr.themeTextMuted))
             setPadding(0, dp(5), 0, 0)
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         })
         card.addView(content)
         searchableCards.add("$title $detail" to card)

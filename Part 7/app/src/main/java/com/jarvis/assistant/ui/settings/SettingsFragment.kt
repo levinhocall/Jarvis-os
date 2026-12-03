@@ -151,6 +151,26 @@ class SettingsFragment : Fragment() {
     }
 
     private fun setupClickListeners() {
+        childFragmentManager.setFragmentResultListener(
+            SetupGuideBottomSheet.RESULT_KEY, viewLifecycleOwner
+        ) { _, result ->
+            when (result.getString(SetupGuideBottomSheet.DESTINATION)) {
+                SetupGuideBottomSheet.APPEARANCE -> binding.rowAppTheme.performClick()
+                SetupGuideBottomSheet.LANGUAGE -> binding.rowLanguage.performClick()
+                SetupGuideBottomSheet.VOICE -> binding.rowOwnerVoice.performClick()
+                SetupGuideBottomSheet.PROVIDER -> binding.rowApiConnection.performClick()
+                SetupGuideBottomSheet.PRIVACY -> binding.rowPrivacyPolicy.performClick()
+                SetupGuideBottomSheet.PERMISSIONS -> binding.rowPermissions.performClick()
+            }
+        }
+        binding.btnSetupGuide.setOnClickListener {
+            if (!childFragmentManager.isStateSaved &&
+                childFragmentManager.findFragmentByTag(SetupGuideBottomSheet.TAG) == null
+            ) {
+                SetupGuideBottomSheet().showNow(childFragmentManager, SetupGuideBottomSheet.TAG)
+            }
+        }
+
         // Profile Card -> Change Name
         binding.cardProfile.setOnClickListener {
             showEditNameDialog()

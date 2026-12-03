@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phase2_setup_entry">JARVIS setup guide</string>
+    <string name="phase2_setup_title">Welcome to JARVIS OS</string>
+    <string name="phase2_setup_intro">Personalize your assistant at your own pace. All steps are optional. This guide never asks for permissions. Choose a setup step and review what it needs before granting access.</string>
+    <string name="phase2_setup_done">Done</string>
+    <string name="phase2_setup_appearance">Appearance</string>
+    <string name="phase2_setup_appearance_detail">Choose system, Light, Obsidian or AMOLED.</string>
+    <string name="phase2_setup_language">Conversation language</string>
+    <string name="phase2_setup_language_detail">Choose how JARVIS recognizes and responds to conversation.</string>
+    <string name="phase2_setup_voice">Voice enrollment</string>
+    <string name="phase2_setup_voice_detail">Optional. Recording samples requires microphone access.</string>
+    <string name="phase2_setup_provider">AI provider</string>
+    <string name="phase2_setup_provider_detail">Enter a provider key in API settings. Connected features may send requests to that provider.</string>
+    <string name="phase2_setup_privacy">Privacy</string>
+    <string name="phase2_setup_privacy_detail">Review screen and data privacy controls.</string>
+    <string name="phase2_setup_permissions">Permissions</string>
+    <string name="phase2_setup_permissions_detail">Microphone is for voice. Accessibility is for device assistance, and Android confirms screen capture. Grant only what you use.</string>
+</resources>

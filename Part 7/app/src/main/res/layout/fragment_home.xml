@@ -1,91 +1,610 @@
 <?xml version='1.0' encoding='UTF-8'?>
-<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:layout_width="match_parent" android:layout_height="match_parent" android:background="?attr/themeBg" android:clipChildren="false" android:clipToPadding="false" android:paddingStart="24dp" android:paddingEnd="24dp" android:paddingTop="8dp" android:paddingBottom="20dp">
+<androidx.constraintlayout.widget.ConstraintLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="?attr/themeBg"
+    android:clipChildren="false"
+    android:clipToPadding="false"
+    android:paddingStart="24dp"
+    android:paddingEnd="24dp"
+    android:paddingTop="8dp"
+    android:paddingBottom="20dp">
     <!-- Ambient Liquid Glass Glow Fields (Soft luminous refractions behind glass) -->
     <!-- Top Action Bar -->
-    <ImageButton android:id="@+id/btnTopChat" android:layout_width="48dp" android:layout_height="48dp" android:background="?attr/selectableItemBackgroundBorderless" android:src="@drawable/ic_menu" app:tint="?attr/themeTextPrimary" android:contentDescription="@string/phase2_home_workspace" app:layout_constraintTop_toTopOf="parent" app:layout_constraintStart_toStartOf="parent"/>
-    <LinearLayout android:id="@+id/layoutTitle" android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center" app:layout_constraintTop_toTopOf="@id/btnTopChat" app:layout_constraintBottom_toBottomOf="@id/btnTopChat" app:layout_constraintStart_toStartOf="parent" app:layout_constraintEnd_toEndOf="parent">
-        <ImageView android:id="@+id/ivHeaderJarvisLogo" android:layout_width="21dp" android:layout_height="21dp" android:src="@drawable/ic_phase2_brand" app:tint="?attr/themeAccent" android:scaleType="fitCenter" android:importantForAccessibility="no"/>
-        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="7dp" android:text="@string/phase2_brand" android:textColor="?attr/themeTextPrimary" android:fontFamily="sans-serif-medium" android:textSize="11sp" android:letterSpacing="0.16"/>
+    <ImageButton
+        android:id="@+id/btnTopChat"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:background="?attr/selectableItemBackgroundBorderless"
+        android:src="@drawable/ic_menu"
+        app:tint="?attr/themeTextPrimary"
+        android:contentDescription="@string/phase2_home_workspace"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintStart_toStartOf="parent" />
+    <LinearLayout
+        android:id="@+id/layoutTitle"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center"
+        app:layout_constraintTop_toTopOf="@id/btnTopChat"
+        app:layout_constraintBottom_toBottomOf="@id/btnTopChat"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent">
+        <ImageView
+            android:id="@+id/ivHeaderJarvisLogo"
+            android:layout_width="21dp"
+            android:layout_height="21dp"
+            android:src="@drawable/ic_phase2_brand"
+            app:tint="?attr/themeAccent"
+            android:scaleType="fitCenter"
+            android:importantForAccessibility="no" />
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="7dp"
+            android:text="@string/phase2_brand"
+            android:textColor="?attr/themeTextPrimary"
+            android:fontFamily="sans-serif-medium"
+            android:textSize="11sp"
+            android:letterSpacing="0.16" />
     </LinearLayout>
-    <ImageButton android:id="@+id/btnTopSettings" android:layout_width="48dp" android:layout_height="48dp" android:background="?attr/selectableItemBackgroundBorderless" android:src="@drawable/ic_nav_settings" app:tint="?attr/themeTextPrimary" android:contentDescription="@string/phase2_home_open_settings" app:layout_constraintTop_toTopOf="parent" app:layout_constraintEnd_toEndOf="parent"/>
+    <ImageButton
+        android:id="@+id/btnTopSettings"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:background="?attr/selectableItemBackgroundBorderless"
+        android:src="@drawable/ic_nav_settings"
+        app:tint="?attr/themeTextPrimary"
+        android:contentDescription="@string/phase2_home_open_settings"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintEnd_toEndOf="parent" />
     <!-- Center 3D Glowing Particle Orb Stage -->
-    <FrameLayout android:id="@+id/orbContainer" android:layout_width="match_parent" android:layout_height="0dp" android:clipChildren="false" android:clipToPadding="false" app:layout_constraintTop_toBottomOf="@id/layoutTitle" app:layout_constraintBottom_toTopOf="@id/phase2HomeGreeting" app:layout_constraintStart_toStartOf="parent" app:layout_constraintEnd_toEndOf="parent" android:layout_marginTop="12dp" android:layout_marginBottom="12dp" android:foreground="?attr/selectableItemBackgroundBorderless">
-        <View android:id="@+id/orbHaloRing" android:layout_width="260dp" android:layout_height="260dp" android:layout_gravity="center" android:background="@android:color/transparent" android:visibility="gone"/>
-        <com.jarvis.assistant.ui.orb.OrbTouchWebView android:id="@+id/orbWebView" android:layout_width="match_parent" android:layout_height="match_parent" android:layout_gravity="center" android:background="@android:color/transparent"/>
+    <FrameLayout
+        android:id="@+id/orbContainer"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:clipChildren="false"
+        android:clipToPadding="false"
+        app:layout_constraintTop_toBottomOf="@id/layoutTitle"
+        app:layout_constraintBottom_toTopOf="@id/phase2HomeGreeting"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        android:layout_marginTop="12dp"
+        android:layout_marginBottom="12dp"
+        android:foreground="?attr/selectableItemBackgroundBorderless">
+        <View
+            android:id="@+id/orbHaloRing"
+            android:layout_width="260dp"
+            android:layout_height="260dp"
+            android:layout_gravity="center"
+            android:background="@drawable/bg_jarvis_orb_halo"
+            android:visibility="gone" />
+        <com.jarvis.assistant.ui.orb.OrbTouchWebView
+            android:id="@+id/orbWebView"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:layout_gravity="center"
+            android:background="@android:color/transparent" />
         <!-- Realistic AI avatar (Settings > Assistant Avatar). Hidden when Orb/Ghost is selected. -->
-        <com.jarvis.assistant.ui.avatar.RealisticAvatarView android:id="@+id/realisticAvatar" android:layout_width="match_parent" android:layout_height="match_parent" android:layout_gravity="center" android:visibility="gone" android:contentDescription="Jarvis avatar. Tap to talk, hold to power off."/>
-        <com.jarvis.assistant.ui.orb.PremiumVoiceOrbView android:id="@+id/phase2HomeOrb" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no"/>
+        <com.jarvis.assistant.ui.avatar.RealisticAvatarView
+            android:id="@+id/realisticAvatar"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:layout_gravity="center"
+            android:visibility="gone"
+            android:contentDescription="Jarvis avatar. Tap to talk, hold to power off." />
+        <com.jarvis.assistant.ui.orb.PremiumVoiceOrbView
+            android:id="@+id/phase2HomeOrb"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:importantForAccessibility="no" />
     </FrameLayout>
     <!-- Sleek Futuristic Status Pill -->
-    <LinearLayout android:id="@+id/phase2HomeGreeting" android:layout_width="0dp" android:layout_height="wrap_content" android:gravity="center" android:orientation="vertical" android:layout_marginBottom="18dp" app:layout_constraintBottom_toTopOf="@id/layoutStatusIndicator" app:layout_constraintStart_toStartOf="parent" app:layout_constraintEnd_toEndOf="parent">
-        <TextView android:id="@+id/tvGreeting" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/phase2_home_hello" android:textColor="?attr/themeTextMuted" android:textSize="14sp" android:gravity="center" android:maxLines="2"/>
-        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="7dp" android:text="@string/phase2_home_title" android:textColor="?attr/themeTextPrimary" android:textSize="30sp" android:gravity="center" android:fontFamily="sans-serif-medium" android:accessibilityHeading="true"/>
+    <LinearLayout
+        android:id="@+id/phase2HomeGreeting"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:layout_marginBottom="18dp"
+        app:layout_constraintBottom_toTopOf="@id/layoutStatusIndicator"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent">
+        <TextView
+            android:id="@+id/tvGreeting"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/phase2_home_hello"
+            android:textColor="?attr/themeTextMuted"
+            android:textSize="14sp"
+            android:gravity="center"
+            android:maxLines="2" />
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="7dp"
+            android:text="@string/phase2_home_title"
+            android:textColor="?attr/themeTextPrimary"
+            android:textSize="30sp"
+            android:gravity="center"
+            android:fontFamily="sans-serif-medium"
+            android:accessibilityHeading="true" />
     </LinearLayout>
-    <LinearLayout android:id="@+id/layoutStatusIndicator" android:layout_width="0dp" android:layout_height="wrap_content" android:orientation="vertical" android:gravity="center" android:layout_marginBottom="13dp" app:layout_constraintBottom_toTopOf="@id/layoutHomeActionBar" app:layout_constraintStart_toStartOf="parent" app:layout_constraintEnd_toEndOf="parent">
-        <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
-            <View android:id="@+id/dotStatusGlow" android:layout_width="8dp" android:layout_height="8dp" android:background="@drawable/bg_jarvis_mic_center" android:backgroundTint="?attr/themeAccent" android:visibility="gone"/>
-            <TextView android:id="@+id/tvListeningStatus" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="TAP ORB TO START" android:accessibilityLiveRegion="polite" android:textColor="?attr/themeTextPrimary" android:textSize="12sp" android:fontFamily="sans-serif-medium" android:gravity="center"/>
+    <LinearLayout
+        android:id="@+id/layoutStatusIndicator"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:gravity="center"
+        android:layout_marginBottom="13dp"
+        app:layout_constraintBottom_toTopOf="@id/layoutHomeActionBar"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent">
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
+            <View
+                android:id="@+id/dotStatusGlow"
+                android:layout_width="8dp"
+                android:layout_height="8dp"
+                android:background="@drawable/bg_jarvis_mic_center"
+                android:backgroundTint="?attr/themeAccent"
+                android:visibility="gone" />
+            <TextView
+                android:id="@+id/tvListeningStatus"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="TAP ORB TO START"
+                android:accessibilityLiveRegion="polite"
+                android:textColor="?attr/themeTextPrimary"
+                android:textSize="12sp"
+                android:fontFamily="sans-serif-medium"
+                android:gravity="center" />
         </LinearLayout>
-        <TextView android:id="@+id/tvHoldHint" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/orb_hold_to_power_off" android:textColor="?attr/themeTextMuted" android:textSize="11sp" android:fontFamily="sans-serif" android:layout_marginTop="5dp" android:visibility="gone" android:gravity="center"/>
+        <TextView
+            android:id="@+id/tvHoldHint"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/orb_hold_to_power_off"
+            android:textColor="?attr/themeTextMuted"
+            android:textSize="11sp"
+            android:fontFamily="sans-serif"
+            android:layout_marginTop="5dp"
+            android:visibility="gone"
+            android:gravity="center" />
     </LinearLayout>
     <!-- Mockup-style mic row: waveform | glowing mic ring | waveform -->
-    <LinearLayout android:id="@+id/layoutMicRow" android:visibility="gone" android:layout_width="match_parent" android:layout_height="112dp" android:orientation="horizontal" android:gravity="center_vertical" android:clipChildren="false" android:clipToPadding="false" android:layout_marginBottom="6dp" app:layout_constraintBottom_toTopOf="@id/layoutHomeActionBar" app:layout_constraintStart_toStartOf="parent" app:layout_constraintEnd_toEndOf="parent">
-        <com.jarvis.assistant.ui.home.WaveformView android:id="@+id/waveLeft" android:layout_width="0dp" android:layout_height="44dp" android:layout_weight="1" android:importantForAccessibility="no"/>
-        <com.jarvis.assistant.ui.home.MicRingView android:id="@+id/micRing" android:layout_width="112dp" android:layout_height="112dp" android:contentDescription="Microphone. Tap to talk or mute, hold to power off."/>
-        <com.jarvis.assistant.ui.home.WaveformView android:id="@+id/waveRight" android:layout_width="0dp" android:layout_height="44dp" android:layout_weight="1" android:importantForAccessibility="no"/>
+    <LinearLayout
+        android:id="@+id/layoutMicRow"
+        android:visibility="gone"
+        android:layout_width="match_parent"
+        android:layout_height="112dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:clipChildren="false"
+        android:clipToPadding="false"
+        android:layout_marginBottom="6dp"
+        app:layout_constraintBottom_toTopOf="@id/layoutHomeActionBar"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent">
+        <com.jarvis.assistant.ui.home.WaveformView
+            android:id="@+id/waveLeft"
+            android:layout_width="0dp"
+            android:layout_height="44dp"
+            android:layout_weight="1"
+            android:importantForAccessibility="no" />
+        <com.jarvis.assistant.ui.home.MicRingView
+            android:id="@+id/micRing"
+            android:layout_width="112dp"
+            android:layout_height="112dp"
+            android:contentDescription="Microphone. Tap to talk or mute, hold to power off." />
+        <com.jarvis.assistant.ui.home.WaveformView
+            android:id="@+id/waveRight"
+            android:layout_width="0dp"
+            android:layout_height="44dp"
+            android:layout_weight="1"
+            android:importantForAccessibility="no" />
     </LinearLayout>
     <!-- Mockup-style action bar: keyboard | live voice | camera/screen | features -->
-    <LinearLayout android:id="@+id/layoutHomeActionBar" android:layout_width="0dp" android:layout_height="56dp" android:orientation="horizontal" android:gravity="center_vertical" android:background="@drawable/bg_phase2_home_composer" android:paddingStart="6dp" android:paddingEnd="6dp" android:layout_marginBottom="0dp" app:layout_constraintBottom_toBottomOf="parent" app:layout_constraintStart_toStartOf="parent" app:layout_constraintEnd_toEndOf="parent">
-        <com.google.android.material.button.MaterialButton android:id="@+id/btnBarKeyboard" android:layout_width="0dp" android:layout_height="48dp" android:layout_weight="1" android:layout_margin="0dp" android:minWidth="0dp" android:padding="0dp" android:text="@string/phase2_home_ask" android:textAllCaps="false" android:textColor="?attr/themeTextMuted" android:textSize="15sp" app:cornerRadius="16dp" android:contentDescription="@string/phase2_home_open_chat" android:insetTop="0dp" android:insetBottom="0dp" app:backgroundTint="@android:color/transparent" android:gravity="center_vertical|start" android:paddingStart="13dp"/>
-        <com.google.android.material.button.MaterialButton android:id="@+id/btnBarVoice" android:layout_width="48dp" android:layout_height="48dp" android:layout_margin="0dp" android:minWidth="0dp" android:padding="0dp" android:text="" android:textAllCaps="false" android:textColor="#F5E9FF" android:textSize="12sp" app:cornerRadius="16dp" android:contentDescription="@string/phase2_home_open_voice" android:insetTop="0dp" android:insetBottom="0dp" app:backgroundTint="@android:color/transparent" app:icon="@drawable/ic_home_waveform" app:iconTint="?attr/themeAccent" app:iconGravity="textStart" app:iconSize="22dp" app:iconPadding="0dp"/>
-        <com.google.android.material.button.MaterialButton android:id="@+id/btnBarCamera" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_margin="3dp" android:minWidth="0dp" android:padding="4dp" android:text="Vision" android:textAllCaps="false" android:textColor="#F5E9FF" android:textSize="12sp" app:backgroundTint="#251339" app:cornerRadius="16dp" app:strokeWidth="1dp" app:strokeColor="#634187" app:icon="@drawable/ic_home_camera" app:iconGravity="textTop" app:iconTint="#D7A7FF" app:iconSize="22dp" android:contentDescription="Share screen or camera view" android:visibility="gone"/>
-        <com.google.android.material.button.MaterialButton android:id="@+id/btnBarGrid" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_margin="3dp" android:minWidth="0dp" android:padding="4dp" android:text="Tools" android:textAllCaps="false" android:textColor="#F5E9FF" android:textSize="12sp" app:backgroundTint="#251339" app:cornerRadius="16dp" app:strokeWidth="1dp" app:strokeColor="#634187" app:icon="@drawable/ic_home_grid" app:iconGravity="textTop" app:iconTint="#D7A7FF" app:iconSize="22dp" android:contentDescription="Feature hub" android:visibility="gone"/>
+    <LinearLayout
+        android:id="@+id/layoutHomeActionBar"
+        android:layout_width="0dp"
+        android:layout_height="56dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:background="@drawable/bg_phase2_home_composer"
+        android:paddingStart="6dp"
+        android:paddingEnd="6dp"
+        android:layout_marginBottom="0dp"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent">
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnBarKeyboard"
+            android:layout_width="0dp"
+            android:layout_height="48dp"
+            android:layout_weight="1"
+            android:layout_margin="0dp"
+            android:minWidth="0dp"
+            android:padding="0dp"
+            android:text="@string/phase2_home_ask"
+            android:textAllCaps="false"
+            android:textColor="?attr/themeTextMuted"
+            android:textSize="15sp"
+            app:cornerRadius="16dp"
+            android:contentDescription="@string/phase2_home_open_chat"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            app:backgroundTint="@android:color/transparent"
+            android:gravity="center_vertical|start"
+            android:paddingStart="13dp" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnBarVoice"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_margin="0dp"
+            android:minWidth="0dp"
+            android:padding="0dp"
+            android:text=""
+            android:textAllCaps="false"
+            android:textColor="#F5E9FF"
+            android:textSize="12sp"
+            app:cornerRadius="16dp"
+            android:contentDescription="@string/phase2_home_open_voice"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            app:backgroundTint="@android:color/transparent"
+            app:icon="@drawable/ic_home_waveform"
+            app:iconTint="?attr/themeAccent"
+            app:iconGravity="textStart"
+            app:iconSize="22dp"
+            app:iconPadding="0dp" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnBarCamera"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:layout_margin="3dp"
+            android:minWidth="0dp"
+            android:padding="4dp"
+            android:text="Vision"
+            android:textAllCaps="false"
+            android:textColor="#F5E9FF"
+            android:textSize="12sp"
+            app:backgroundTint="#251339"
+            app:cornerRadius="16dp"
+            app:strokeWidth="1dp"
+            app:strokeColor="#634187"
+            app:icon="@drawable/ic_home_camera"
+            app:iconGravity="textTop"
+            app:iconTint="#D7A7FF"
+            app:iconSize="22dp"
+            android:contentDescription="Share screen or camera view"
+            android:visibility="gone" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnBarGrid"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:layout_margin="3dp"
+            android:minWidth="0dp"
+            android:padding="4dp"
+            android:text="Tools"
+            android:textAllCaps="false"
+            android:textColor="#F5E9FF"
+            android:textSize="12sp"
+            app:backgroundTint="#251339"
+            app:cornerRadius="16dp"
+            app:strokeWidth="1dp"
+            app:strokeColor="#634187"
+            app:icon="@drawable/ic_home_grid"
+            app:iconGravity="textTop"
+            app:iconTint="#D7A7FF"
+            app:iconSize="22dp"
+            android:contentDescription="Feature hub"
+            android:visibility="gone" />
     </LinearLayout>
     <!-- Weather Widget Card (hidden in mockup layout; views kept so existing logic keeps working) -->
-    <LinearLayout android:id="@+id/cardWeather" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:background="@drawable/bg_jarvis_action_card" android:paddingStart="20dp" android:paddingEnd="20dp" android:paddingTop="16dp" android:paddingBottom="16dp" android:clickable="true" android:focusable="true" android:layout_marginBottom="24dp" android:visibility="gone" app:layout_constraintBottom_toTopOf="@id/layoutActionGrid" app:layout_constraintStart_toStartOf="parent" app:layout_constraintEnd_toEndOf="parent">
-        <TextView android:id="@+id/tvTemperature" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="--°C" android:textColor="?attr/themeTextPrimary" android:textSize="26sp" android:fontFamily="sans-serif-medium" android:textStyle="bold" android:includeFontPadding="false" android:layout_marginEnd="14dp"/>
-        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
-            <TextView android:id="@+id/tvWeatherCondition" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Detecting Location…" android:textColor="?attr/themeTextPrimary" android:textSize="14sp" android:fontFamily="sans-serif-medium" android:textStyle="bold" android:includeFontPadding="false"/>
-            <TextView android:id="@+id/tvWeatherDetails" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Tap to refresh live atmosphere" android:textColor="?attr/themeTextMuted" android:textSize="12sp" android:fontFamily="sans-serif" android:includeFontPadding="false" android:layout_marginTop="2dp"/>
+    <LinearLayout
+        android:id="@+id/cardWeather"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:background="@drawable/bg_jarvis_action_card"
+        android:paddingStart="20dp"
+        android:paddingEnd="20dp"
+        android:paddingTop="16dp"
+        android:paddingBottom="16dp"
+        android:clickable="true"
+        android:focusable="true"
+        android:layout_marginBottom="24dp"
+        android:visibility="gone"
+        app:layout_constraintBottom_toTopOf="@id/layoutActionGrid"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent">
+        <TextView
+            android:id="@+id/tvTemperature"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="--°C"
+            android:textColor="?attr/themeTextPrimary"
+            android:textSize="26sp"
+            android:fontFamily="sans-serif-medium"
+            android:textStyle="bold"
+            android:includeFontPadding="false"
+            android:layout_marginEnd="14dp" />
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+            <TextView
+                android:id="@+id/tvWeatherCondition"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Detecting Location…"
+                android:textColor="?attr/themeTextPrimary"
+                android:textSize="14sp"
+                android:fontFamily="sans-serif-medium"
+                android:textStyle="bold"
+                android:includeFontPadding="false" />
+            <TextView
+                android:id="@+id/tvWeatherDetails"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Tap to refresh live atmosphere"
+                android:textColor="?attr/themeTextMuted"
+                android:textSize="12sp"
+                android:fontFamily="sans-serif"
+                android:includeFontPadding="false"
+                android:layout_marginTop="2dp" />
         </LinearLayout>
-        <ImageView android:id="@+id/ivWeatherIcon" android:layout_width="30dp" android:layout_height="30dp" android:src="@drawable/ic_weather_sun" app:tint="?attr/themeAccent" android:contentDescription="Weather" android:layout_marginStart="8dp"/>
+        <ImageView
+            android:id="@+id/ivWeatherIcon"
+            android:layout_width="30dp"
+            android:layout_height="30dp"
+            android:src="@drawable/ic_weather_sun"
+            app:tint="?attr/themeAccent"
+            android:contentDescription="Weather"
+            android:layout_marginStart="8dp" />
     </LinearLayout>
     <!-- Quick Action Grid (3 Modern High-Tech Cards) -->
-    <LinearLayout android:id="@+id/layoutActionGrid" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layout_marginBottom="12dp" android:visibility="gone" app:layout_constraintBottom_toBottomOf="parent" app:layout_constraintStart_toStartOf="parent" app:layout_constraintEnd_toEndOf="parent">
+    <LinearLayout
+        android:id="@+id/layoutActionGrid"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:layout_marginBottom="12dp"
+        android:visibility="gone"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent">
         <!-- 1. Screen Share -->
-        <LinearLayout android:id="@+id/btnScreenShareQuick" android:layout_width="0dp" android:layout_height="66dp" android:layout_weight="1" android:layout_marginEnd="6dp" android:background="@drawable/bg_jarvis_action_card" android:orientation="horizontal" android:gravity="center_vertical" android:paddingStart="10dp" android:paddingEnd="6dp" android:clickable="true" android:focusable="true" android:contentDescription="Start or stop screen sharing">
-            <ImageView android:layout_width="24dp" android:layout_height="24dp" android:src="@drawable/ic_screen_share" app:tint="?attr/themeAccent" android:layout_marginEnd="8dp"/>
-            <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="vertical">
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Screen" android:textColor="?attr/themeTextPrimary" android:textSize="12sp" android:textStyle="bold" android:fontFamily="sans-serif-medium" android:includeFontPadding="false"/>
-                <TextView android:id="@+id/tvQuickScreenShareStatus" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Share" android:textColor="?attr/themeTextMuted" android:textSize="10sp" android:fontFamily="sans-serif" android:includeFontPadding="false" android:layout_marginTop="2dp"/>
+        <LinearLayout
+            android:id="@+id/btnScreenShareQuick"
+            android:layout_width="0dp"
+            android:layout_height="66dp"
+            android:layout_weight="1"
+            android:layout_marginEnd="6dp"
+            android:background="@drawable/bg_jarvis_action_card"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:paddingStart="10dp"
+            android:paddingEnd="6dp"
+            android:clickable="true"
+            android:focusable="true"
+            android:contentDescription="Start or stop screen sharing">
+            <ImageView
+                android:layout_width="24dp"
+                android:layout_height="24dp"
+                android:src="@drawable/ic_screen_share"
+                app:tint="?attr/themeAccent"
+                android:layout_marginEnd="8dp" />
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Screen"
+                    android:textColor="?attr/themeTextPrimary"
+                    android:textSize="12sp"
+                    android:textStyle="bold"
+                    android:fontFamily="sans-serif-medium"
+                    android:includeFontPadding="false" />
+                <TextView
+                    android:id="@+id/tvQuickScreenShareStatus"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Share"
+                    android:textColor="?attr/themeTextMuted"
+                    android:textSize="10sp"
+                    android:fontFamily="sans-serif"
+                    android:includeFontPadding="false"
+                    android:layout_marginTop="2dp" />
             </LinearLayout>
         </LinearLayout>
         <!-- 2. Saved Memories -->
-        <LinearLayout android:id="@+id/btnSavedMemories" android:layout_width="0dp" android:layout_height="66dp" android:layout_weight="1" android:layout_marginStart="6dp" android:layout_marginEnd="6dp" android:background="@drawable/bg_jarvis_action_card" android:orientation="horizontal" android:gravity="center_vertical" android:paddingStart="10dp" android:paddingEnd="6dp" android:clickable="true" android:focusable="true">
-            <ImageView android:layout_width="20dp" android:layout_height="20dp" android:src="@drawable/ic_stack_memory" app:tint="?attr/themeAccent" android:layout_marginEnd="6dp"/>
-            <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="vertical">
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Memories" android:textColor="?attr/themeTextPrimary" android:textSize="12sp" android:textStyle="bold" android:fontFamily="sans-serif-medium" android:includeFontPadding="false"/>
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Recall Core" android:textColor="?attr/themeTextMuted" android:textSize="10sp" android:fontFamily="sans-serif" android:includeFontPadding="false" android:layout_marginTop="2dp"/>
+        <LinearLayout
+            android:id="@+id/btnSavedMemories"
+            android:layout_width="0dp"
+            android:layout_height="66dp"
+            android:layout_weight="1"
+            android:layout_marginStart="6dp"
+            android:layout_marginEnd="6dp"
+            android:background="@drawable/bg_jarvis_action_card"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:paddingStart="10dp"
+            android:paddingEnd="6dp"
+            android:clickable="true"
+            android:focusable="true">
+            <ImageView
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:src="@drawable/ic_stack_memory"
+                app:tint="?attr/themeAccent"
+                android:layout_marginEnd="6dp" />
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Memories"
+                    android:textColor="?attr/themeTextPrimary"
+                    android:textSize="12sp"
+                    android:textStyle="bold"
+                    android:fontFamily="sans-serif-medium"
+                    android:includeFontPadding="false" />
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Recall Core"
+                    android:textColor="?attr/themeTextMuted"
+                    android:textSize="10sp"
+                    android:fontFamily="sans-serif"
+                    android:includeFontPadding="false"
+                    android:layout_marginTop="2dp" />
             </LinearLayout>
         </LinearLayout>
         <!-- 3. Conversation Language -->
-        <LinearLayout android:id="@+id/btnConversationLanguageQuick" android:layout_width="0dp" android:layout_height="66dp" android:layout_weight="1" android:layout_marginStart="6dp" android:background="@drawable/bg_jarvis_action_card" android:orientation="horizontal" android:gravity="center_vertical" android:paddingStart="10dp" android:paddingEnd="6dp" android:clickable="true" android:focusable="true">
-            <ImageView android:layout_width="22dp" android:layout_height="22dp" android:src="@drawable/ic_settings_language" app:tint="?attr/themeAccent" android:layout_marginEnd="6dp"/>
-            <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="vertical">
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Language" android:textColor="?attr/themeTextPrimary" android:textSize="12sp" android:textStyle="bold" android:fontFamily="sans-serif-medium" android:includeFontPadding="false"/>
-                <TextView android:id="@+id/tvQuickLanguageStatus" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Auto" android:textColor="?attr/themeTextMuted" android:textSize="10sp" android:fontFamily="sans-serif" android:singleLine="true" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" android:layout_marginTop="2dp"/>
+        <LinearLayout
+            android:id="@+id/btnConversationLanguageQuick"
+            android:layout_width="0dp"
+            android:layout_height="66dp"
+            android:layout_weight="1"
+            android:layout_marginStart="6dp"
+            android:background="@drawable/bg_jarvis_action_card"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:paddingStart="10dp"
+            android:paddingEnd="6dp"
+            android:clickable="true"
+            android:focusable="true">
+            <ImageView
+                android:layout_width="22dp"
+                android:layout_height="22dp"
+                android:src="@drawable/ic_settings_language"
+                app:tint="?attr/themeAccent"
+                android:layout_marginEnd="6dp" />
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Language"
+                    android:textColor="?attr/themeTextPrimary"
+                    android:textSize="12sp"
+                    android:textStyle="bold"
+                    android:fontFamily="sans-serif-medium"
+                    android:includeFontPadding="false" />
+                <TextView
+                    android:id="@+id/tvQuickLanguageStatus"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Auto"
+                    android:textColor="?attr/themeTextMuted"
+                    android:textSize="10sp"
+                    android:fontFamily="sans-serif"
+                    android:singleLine="true"
+                    android:maxLines="1"
+                    android:ellipsize="end"
+                    android:includeFontPadding="false"
+                    android:layout_marginTop="2dp" />
             </LinearLayout>
         </LinearLayout>
     </LinearLayout>
     <!-- Prominent Actionable Error Card Overlay (Floats Upon Orb) -->
-    <LinearLayout android:id="@+id/cardLiveError" android:layout_width="0dp" android:layout_height="wrap_content" android:orientation="vertical" android:background="@drawable/bg_jarvis_error_card" android:padding="20dp" android:layout_marginStart="24dp" android:layout_marginEnd="24dp" android:elevation="32dp" android:translationZ="32dp" android:accessibilityLiveRegion="assertive" android:clickable="true" android:focusable="true" android:visibility="gone" app:layout_constraintTop_toTopOf="@id/orbContainer" app:layout_constraintBottom_toBottomOf="@id/orbContainer" app:layout_constraintStart_toStartOf="parent" app:layout_constraintEnd_toEndOf="parent">
-        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
-            <ImageView android:id="@+id/ivLiveErrorIcon" android:layout_width="24dp" android:layout_height="24dp" android:src="@drawable/ic_warning" app:tint="#EF4444"/>
-            <TextView android:id="@+id/tvLiveErrorTitle" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="10dp" android:text="API KEY ERROR" android:textColor="#EF4444" android:textSize="14sp" android:letterSpacing="0.08" android:fontFamily="sans-serif-medium" android:textStyle="bold"/>
-            <ImageButton android:id="@+id/btnDismissLiveError" android:layout_width="36dp" android:layout_height="36dp" android:background="?attr/selectableItemBackgroundBorderless" android:src="@drawable/ic_close" app:tint="?attr/themeTextMuted" android:contentDescription="Dismiss"/>
+    <LinearLayout
+        android:id="@+id/cardLiveError"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:background="@drawable/bg_jarvis_error_card"
+        android:padding="20dp"
+        android:layout_marginStart="24dp"
+        android:layout_marginEnd="24dp"
+        android:elevation="32dp"
+        android:translationZ="32dp"
+        android:accessibilityLiveRegion="assertive"
+        android:clickable="true"
+        android:focusable="true"
+        android:visibility="gone"
+        app:layout_constraintTop_toTopOf="@id/orbContainer"
+        app:layout_constraintBottom_toBottomOf="@id/orbContainer"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent">
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
+            <ImageView
+                android:id="@+id/ivLiveErrorIcon"
+                android:layout_width="24dp"
+                android:layout_height="24dp"
+                android:src="@drawable/ic_warning"
+                app:tint="#EF4444" />
+            <TextView
+                android:id="@+id/tvLiveErrorTitle"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginStart="10dp"
+                android:text="API KEY ERROR"
+                android:textColor="#EF4444"
+                android:textSize="14sp"
+                android:letterSpacing="0.08"
+                android:fontFamily="sans-serif-medium"
+                android:textStyle="bold" />
+            <ImageButton
+                android:id="@+id/btnDismissLiveError"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:src="@drawable/ic_close"
+                app:tint="?attr/themeTextMuted"
+                android:contentDescription="Dismiss" />
         </LinearLayout>
-        <TextView android:id="@+id/tvLiveErrorMessage" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:text="Google rejected the API key: 400 Bad Request. Please update your API key in Settings." android:textColor="?attr/themeTextPrimary" android:textSize="13sp" android:lineSpacingExtra="3dp"/>
-        <Button android:id="@+id/btnFixLiveError" android:layout_width="wrap_content" android:layout_height="40dp" android:layout_marginTop="14dp" android:paddingHorizontal="20dp" android:text="OPEN API SETTINGS" android:textSize="12sp" android:textStyle="bold" android:background="@drawable/bg_jarvis_pill_button" app:backgroundTint="@null" android:textColor="#FFFFFF"/>
+        <TextView
+            android:id="@+id/tvLiveErrorMessage"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:text="Google rejected the API key: 400 Bad Request. Please update your API key in Settings."
+            android:textColor="?attr/themeTextPrimary"
+            android:textSize="13sp"
+            android:lineSpacingExtra="3dp" />
+        <Button
+            android:id="@+id/btnFixLiveError"
+            android:layout_width="wrap_content"
+            android:layout_height="40dp"
+            android:layout_marginTop="14dp"
+            android:paddingHorizontal="20dp"
+            android:text="OPEN API SETTINGS"
+            android:textSize="12sp"
+            android:textStyle="bold"
+            android:background="@drawable/bg_jarvis_pill_button"
+            app:backgroundTint="@null"
+            android:textColor="#FFFFFF" />
     </LinearLayout>
-    <View android:id="@+id/btnFeatureHub" android:layout_width="0dp" android:layout_height="0dp" android:visibility="gone" android:importantForAccessibility="no" app:layout_constraintStart_toStartOf="parent" app:layout_constraintTop_toTopOf="parent"/>
+    <View
+        android:id="@+id/btnFeatureHub"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:visibility="gone"
+        android:importantForAccessibility="no"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent" />
 </androidx.constraintlayout.widget.ConstraintLayout>

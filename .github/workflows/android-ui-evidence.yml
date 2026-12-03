@@ -66,9 +66,15 @@ jobs:
           root="$GITHUB_WORKSPACE/.ci-ui-evidence"
           mkdir -p "$root"
           git rev-parse HEAD > "$root/SOURCE_COMMIT"
-          for screen in home chat voice settings; do
+          for screen in home chat voice settings coding home-light chat-light home-amoled chat-amoled; do
             timeout 30 "$adb" exec-out run-as com.jarvis.assistant cat "cache/phase2-evidence/$screen.png" > "$root/$screen.png"
           done
+          cache="cache/phase2-evidence"
+          if "$adb" shell run-as com.jarvis.assistant test -s "$cache/setup.png"; then
+            timeout 30 "$adb" exec-out run-as com.jarvis.assistant cat "$cache/setup.png" > "$root/setup.png"
+          fi
+          timeout 30 "$adb" exec-out run-as com.jarvis.assistant cat "$cache/emulator-launch-observations.txt" > "$root/emulator-launch-observations.txt"
+          test -s "$root/emulator-launch-observations.txt"
           python3 - "$root" <<'PYPNG'
           import pathlib, struct, sys
           for image in sorted(pathlib.Path(sys.argv[1]).glob('*.png')):
