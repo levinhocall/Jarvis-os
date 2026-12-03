@@ -21,12 +21,15 @@ jobs:
       ANDROID_USER_HOME: /home/runner/.android
     steps:
       - name: Fetch source
+        env:
+          SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           git init .
           git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
-          git fetch --depth=1 --filter=blob:none origin "$GITHUB_SHA"
+          git fetch --depth=1 --filter=blob:none origin "$SOURCE_SHA"
           git sparse-checkout set --cone "Part 7" ".github"
           git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
       - name: Configure Java and Android 16 emulator
         run: |
           echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
@@ -66,11 +69,12 @@ jobs:
           apk_root="$GITHUB_WORKSPACE/Part 7/app/build/outputs/apk/debug"
           python3 "$GITHUB_WORKSPACE/Part 7/scripts/verify-debug-download.py" "$apk_root/app-debug.apk"
           npm ci --ignore-scripts --no-audit --no-fund
+          git rev-parse HEAD > "$apk_root/SOURCE_COMMIT"
           APK_ROOT="$apk_root" node --input-type=module <<'JS'
           import path from 'node:path';
           import { DefaultArtifactClient } from '@actions/artifact';
           const root = process.env.APK_ROOT;
-          const files = ['app-debug.apk', 'app-debug.apk.sha256'].map(name => path.join(root, name));
+          const files = ['app-debug.apk', 'app-debug.apk.sha256', 'SOURCE_COMMIT'].map(name => path.join(root, name));
           const result = await new DefaultArtifactClient().uploadArtifact('tested-debug-apk', files, root, { retentionDays: 3 });
           if (!result.id) throw new Error('APK artifact upload did not return an ID');
           console.log('Verified APK artifact ID', result.id);

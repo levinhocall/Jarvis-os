@@ -19,6 +19,8 @@ jobs:
   unit:
     name: JVM unit tests
     runs-on: ubuntu-latest
+    env:
+      SOURCE_SHA: ${{ contains(github.event.pull_request.labels.*.name, 'debug-apk') && github.event.pull_request.head.sha || github.sha }}
     timeout-minutes: 40
     defaults:
       run:
@@ -29,9 +31,10 @@ jobs:
         run: |
           git init .
           git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
-          git fetch --depth=1 --filter=blob:none origin "$GITHUB_SHA"
+          git fetch --depth=1 --filter=blob:none origin "$SOURCE_SHA"
           git sparse-checkout set --cone "Part 7" ".github"
           git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
       - name: Verify official Gradle wrapper checksum
         run: echo "2db75c40782f5e8ba1fc278a5574bab070adccb2d21ca5a6e5ed840888448046  gradle/wrapper/gradle-wrapper.jar" | sha256sum --check
       - name: Select JDK 17 and Android 16 SDK
@@ -84,6 +87,8 @@ jobs:
   lint:
     name: New-issue lint gate
     runs-on: ubuntu-latest
+    env:
+      SOURCE_SHA: ${{ contains(github.event.pull_request.labels.*.name, 'debug-apk') && github.event.pull_request.head.sha || github.sha }}
     timeout-minutes: 40
     defaults:
       run:
@@ -94,9 +99,10 @@ jobs:
         run: |
           git init .
           git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
-          git fetch --depth=1 --filter=blob:none origin "$GITHUB_SHA"
+          git fetch --depth=1 --filter=blob:none origin "$SOURCE_SHA"
           git sparse-checkout set --cone "Part 7" ".github"
           git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
       - name: Verify official Gradle wrapper checksum
         run: echo "2db75c40782f5e8ba1fc278a5574bab070adccb2d21ca5a6e5ed840888448046  gradle/wrapper/gradle-wrapper.jar" | sha256sum --check
       - name: Select JDK 17 and Android 16 SDK
