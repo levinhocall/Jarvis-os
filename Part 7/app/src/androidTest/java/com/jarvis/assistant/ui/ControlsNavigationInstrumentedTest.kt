@@ -1,8 +1,12 @@
 package com.jarvis.assistant.ui
 
 import android.content.Intent
+import android.os.Build
 import android.view.View
+import android.view.ViewGroup
+import android.view.inspector.WindowInspector
 import android.webkit.WebView
+import android.widget.ListView
 import android.widget.TextView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -33,19 +37,52 @@ class ControlsNavigationInstrumentedTest {
                 assertTrue(activity.findViewById<View>(R.id.btnTopChat).performClick())
             }
             val controlsLabel = context.getString(R.string.phase2_home_nav_controls)
-            var selected = false
-            repeat(30) {
-                if (!selected) {
-                    instrumentation.waitForIdleSync()
-                    val matches = instrumentation.uiAutomation.rootInActiveWindow
-                        ?.findAccessibilityNodeInfosByText(controlsLabel).orEmpty()
-                    val label = matches.firstOrNull { it.text?.toString() == controlsLabel }
-                    val clickable = label?.takeIf { it.isClickable } ?: label?.parent?.takeIf { it.isClickable }
-                    selected = clickable?.performAction(
-                        android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK
-                    ) == true
-                    if (!selected) android.os.SystemClock.sleep(100)
+            val selected = if (Build.VERSION.SDK_INT >= 29) {
+                instrumentation.waitForIdleSync()
+                var targetList: ListView? = null
+                var targetPosition = -1
+                scenario.onActivity { activity ->
+                    // AlertDialog is a separate window; its list rows may be offscreen and
+                    // absent from the accessibility tree on compact emulator displays.
+                    for (root in WindowInspector.getGlobalWindowViews().asReversed()) {
+                        if (root === activity.window.decorView) continue
+                        val list = findDialogList(root) ?: continue
+                        val position = (0 until list.count).firstOrNull {
+                            list.adapter.getItem(it)?.toString() == controlsLabel
+                        } ?: continue
+                        targetList = list
+                        targetPosition = position
+                        list.setSelection(position)
+                        break
+                    }
                 }
+                instrumentation.waitForIdleSync()
+                var clicked = false
+                scenario.onActivity {
+                    targetList?.let { list ->
+                        val row = list.getChildAt(targetPosition - list.firstVisiblePosition)
+                        clicked = row != null && row.isShown && list.performItemClick(
+                            row, targetPosition, list.adapter.getItemId(targetPosition)
+                        )
+                    }
+                }
+                clicked
+            } else {
+                var clicked = false
+                repeat(30) {
+                    if (!clicked) {
+                        instrumentation.waitForIdleSync()
+                        val matches = instrumentation.uiAutomation.rootInActiveWindow
+                            ?.findAccessibilityNodeInfosByText(controlsLabel).orEmpty()
+                        val label = matches.firstOrNull { it.text?.toString() == controlsLabel }
+                        val clickable = label?.takeIf { it.isClickable } ?: label?.parent?.takeIf { it.isClickable }
+                        clicked = clickable?.performAction(
+                            android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK
+                        ) == true
+                        if (!clicked) android.os.SystemClock.sleep(100)
+                    }
+                }
+                clicked
             }
             assertTrue("Controls must open from the visible Workspace menu", selected)
             instrumentation.waitForIdleSync()
@@ -74,5 +111,14 @@ class ControlsNavigationInstrumentedTest {
             preferences.appTheme = previousTheme
             VisualMotionSettings.setPreference(context, previousMotion)
         }
+    }
+    private fun findDialogList(view: View): ListView? {
+        if (view is ListView && view.isShown) return view
+        if (view is ViewGroup) {
+            for (index in 0 until view.childCount) {
+                findDialogList(view.getChildAt(index))?.let { return it }
+            }
+        }
+        return null
     }
 }
