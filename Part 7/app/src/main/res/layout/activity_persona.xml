@@ -205,6 +205,7 @@
                     android:minHeight="48dp"
                     android:background="@drawable/bg_phase2_home_composer"
                     android:inputType="textPersonName"
+                    android:autofillHints="personName"
                     android:paddingHorizontal="12dp"
                     android:textSize="15sp"
                     android:textColor="?attr/themeTextPrimary" />
