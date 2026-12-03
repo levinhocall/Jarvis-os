@@ -83,3 +83,9 @@ At `d17a372`, the actual Android inflation [contrast test](https://github.com/le
 ### Operational screen batch under verification
 
 The updated evidence workflow exercises denied-microphone Voice Enrollment, opted-out Notification History without Android notification listener access, and a real empty Document Studio. No audio is recorded, no notification listener is enabled, and no personal document is opened. Document Studio retains its secure window; its validation is on the actual view state rather than a screenshot. Results remain pending until the exact batch runs.
+
+## Notification, enrollment and document batch
+
+- The first batch reproduced a Notification History launch exception when its header inflated before list initialization. The follow-up orders widget initialization correctly and keeps notification access as an input to the existing lifecycle-aware flow. Never enable notification listener access during verification.
+- `100b7e3` passed [UI and adaptive checks](https://github.com/levinhocall/Jarvis-os/actions/runs/47179774886), including [26 exact-source screens](https://github.com/levinhocall/Jarvis-os/actions/runs/47179774886/artifacts/15764155084). No-access Notification History and mic-denied Voice Enrollment were visually inspected. Document Studio was checked via real view assertions with a synthetic draft including Activity recreation; its protected window was neither bypassed nor screenshotted.
+- Verified narrow follow-ups remove redundant root background painting and an unreferenced legacy drawable. The signed APK and results for this exact final batch should not be reported as green until hosted checks finish.
