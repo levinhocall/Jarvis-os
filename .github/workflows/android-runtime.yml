@@ -1,6 +1,12 @@
 name: Android 16 Runtime Verification
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'Part 7/**'
+      - '.github/actions/ci-services/**'
+      - '.github/workflows/android-runtime.yml'
   pull_request:
     paths:
       - 'Part 7/app/src/**'
@@ -63,7 +69,12 @@ jobs:
         run: ./gradlew :app:connectedDebugAndroidTest --no-daemon --stacktrace
       - name: Prepare verified debug download
         id: prepare_apk
-        if: success() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && contains(github.event.pull_request.labels.*.name, 'debug-apk')
+        if: >-
+          ${{ success() &&
+            ((github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+             (github.event_name == 'pull_request' &&
+              github.event.pull_request.head.repo.full_name == github.repository &&
+              contains(github.event.pull_request.labels.*.name, 'debug-apk'))) }}
         working-directory: .github/actions/ci-services
         run: |
           set -euo pipefail
