@@ -1,6 +1,7 @@
 package com.jarvis.assistant.automation.command
 
 import com.jarvis.assistant.automation.phone.DomainNormalizer
+import java.text.Normalizer
 import java.util.Locale
 
 data class ParsedCommandResult(
@@ -12,6 +13,35 @@ data class ParsedCommandResult(
 object CommandParser {
 
     private const val CONFIDENCE_THRESHOLD = 0.90f
+
+    // Only exact Devanagari utterances for local device controls. Route to the existing
+    // handlers so permission checks and adjustment amounts are identical to English.
+    private val HINDI_LOCAL_ALIASES = mapOf(
+        "टॉर्च चालू करो" to "turn on flashlight",
+        "टॉर्च जलाओ" to "turn on flashlight",
+        "टॉर्च बंद करो" to "turn off flashlight",
+        "टॉर्च बुझाओ" to "turn off flashlight",
+        "आवाज़ बढ़ाओ" to "volume up",
+        "आवाज बढ़ाओ" to "volume up",
+        "आवाज़ कम करो" to "volume down",
+        "आवाज कम करो" to "volume down",
+        "आवाज़ बंद करो" to "mute",
+        "आवाज बंद करो" to "mute",
+        "स्क्रीन की चमक बढ़ाओ" to "brightness up",
+        "स्क्रीन की चमक कम करो" to "brightness down",
+    ).mapKeys { (phrase, _) -> Normalizer.normalize(phrase, Normalizer.Form.NFC) }
+    private val HINDI_SPACES = Regex("[\\s\\p{Zs}]+")
+    private val HINDI_ASSISTANT_PREFIX = Regex("^(?:जार्विस|हे जार्विस)(?:[,，] *| +)")
+
+    private fun hindiLocalAlias(input: String): String? {
+        if (input.length > 120 || input.none { it in '\u0900'..'\u097F' }) return null
+        val phrase = HINDI_SPACES.replace(Normalizer.normalize(input, Normalizer.Form.NFC), " ")
+            .trim()
+            .trimEnd('।', '॥')
+            .trimEnd()
+            .replaceFirst(HINDI_ASSISTANT_PREFIX, "")
+        return HINDI_LOCAL_ALIASES[phrase]
+    }
 
     // Words/queries that are too vague to safely act on without checking with the user first.
     // If speech recognition only picks up one of these (or something this short), it usually
@@ -40,11 +70,15 @@ object CommandParser {
     }
 
     fun parse(input: String, isAwaitingConfirmation: Boolean = false, isAwaitingDisambiguation: Boolean = false): ParsedCommandResult {
-        val clean = input
+        val recognized = input
             .replace(Regex("(?i)^(hey jarvis|hi jarvis|hello jarvis|ok jarvis|jarvis|service)[,\\s]*"), "")
             .replace(Regex("[.,!?:;\"'\\s]+$"), "")
             .trim()
             .lowercase(Locale.ROOT)
+
+        val clean = if (!isAwaitingConfirmation && !isAwaitingDisambiguation) {
+            hindiLocalAlias(recognized) ?: recognized
+        } else recognized
 
         if (clean.isBlank()) {
             return ParsedCommandResult(null, 0.0f)
