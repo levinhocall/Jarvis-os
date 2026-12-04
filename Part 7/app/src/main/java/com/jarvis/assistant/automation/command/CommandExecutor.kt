@@ -18,7 +18,7 @@ class CommandExecutor(
         private const val TAG = "CommandExecutor"
     }
 
-    suspend fun execute(command: JarvisCommand): String = withContext(Dispatchers.Main) {
+    suspend fun execute(command: JarvisCommand, directUserScroll: Boolean = false): String = withContext(Dispatchers.Main) {
         // Log only the command type; command data may contain PINs, messages, or other private input.
         Log.i(TAG, "Executing command type: ${command::class.simpleName ?: "Unknown"}")
         when (command) {
@@ -85,12 +85,9 @@ class CommandExecutor(
             // Navigation & Gestures
             is JarvisCommand.ScrollScreen -> {
                 val a11y = com.jarvis.assistant.automation.accessibility.JarvisAccessibilityService.instance
-                if (a11y == null) {
-                    "Cannot scroll: Accessibility Service is not active. Please enable JARVIS in Settings."
-                } else {
-                    val scrolled = a11y.performSmartScroll(command.direction, command.distance)
-                    if (scrolled) "Scrolled ${command.direction}." else "Unable to scroll."
-                }
+                if (!directUserScroll) "A direct user request is needed for this screen action."
+                else if (a11y == null) "Cannot scroll: Accessibility Service is not active. Please enable JARVIS in Settings."
+                else a11y.scrollForegroundOnce(command.direction)
             }
             is JarvisCommand.NavigateBack -> {
                 val a11y = com.jarvis.assistant.automation.accessibility.JarvisAccessibilityService.instance

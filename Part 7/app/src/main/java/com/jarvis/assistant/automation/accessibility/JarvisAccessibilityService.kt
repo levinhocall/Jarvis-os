@@ -22,6 +22,9 @@ import java.io.ByteArrayOutputStream
 import java.util.Locale
 import java.lang.ref.WeakReference
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.Dispatchers
@@ -38,6 +41,14 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 class JarvisAccessibilityService : AccessibilityService() {
+
+    private data class PendingSemanticScroll(
+        val packageName: String,
+        val windowId: Int,
+        val startedAt: Long,
+        val observed: CompletableDeferred<Unit> = CompletableDeferred(),
+    )
+    private var pendingSemanticScroll: PendingSemanticScroll? = null
 
     data class UiChange(val revision: Long, val packageName: String, val eventType: Int, val timestamp: Long)
 
@@ -407,6 +418,15 @@ class JarvisAccessibilityService : AccessibilityService() {
 
             if (eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && pkg.isNotBlank()) {
                 FinancialScreenPolicy.observeWindow(pkg)
+            }
+
+            pendingSemanticScroll?.let { request ->
+                if (eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED &&
+                    event.windowId == request.windowId && pkg == request.packageName &&
+                    event.eventTime >= request.startedAt
+                ) {
+                    request.observed.complete(Unit)
+                }
             }
 
             // UI Change Tracking (Zero-allocation lookup)
@@ -2021,6 +2041,59 @@ class JarvisAccessibilityService : AccessibilityService() {
         }
         Log.i(TAG, "Using coordinate fallback at ($cx, $cy) [bounds: $rect]")
         return clickAt(cx, cy)
+    }
+
+    /** Direct-user command only. Dispatch acknowledgement is not reported as a completed scroll. */
+    internal suspend fun scrollForegroundOnce(direction: String): String {
+        if (pendingSemanticScroll != null) return "A screen scroll is already in progress."
+        val power = getSystemService(android.os.PowerManager::class.java)
+        val keyguard = getSystemService(android.app.KeyguardManager::class.java)
+        fun allowed() = instance === this && power?.isInteractive == true &&
+            keyguard?.isKeyguardLocked == false && !FinancialScreenPolicy.projectionBlocked
+        if (!allowed()) return "The active screen is unavailable or protected."
+        val root = getActiveRootNode() ?: return "I could not get the current screen."
+        val pkg = root.packageName?.toString().orEmpty()
+        val window = root.windowId
+        val restricted = pkg.isBlank() || pkg == packageName || pkg in setOf(
+            "android", "com.android.systemui", "com.android.settings",
+            "com.android.permissioncontroller", "com.google.android.permissioncontroller",
+            "com.android.packageinstaller", "com.google.android.packageinstaller",
+        ) || pkg.contains("keyguard", true) || pkg.contains("credentials", true)
+        val request = PendingSemanticScroll(pkg, window, android.os.SystemClock.uptimeMillis())
+        fun stillForeground(): Boolean {
+            if (!allowed() || restricted) return false
+            val current = getActiveRootNode() ?: return false
+            return try { current.windowId == window && current.packageName?.toString() == pkg }
+            finally { recycleOwnedNode(current) }
+        }
+
+        pendingSemanticScroll = request
+        try {
+            val state = try {
+                val caller = currentCoroutineContext()
+                caller.ensureActive()
+                if (restricted) BoundedSemanticScroll.Dispatch.PROTECTED
+                else BoundedSemanticScroll.dispatch(root, direction) {
+                    caller.ensureActive()
+                    stillForeground()
+                }
+            } finally {
+                recycleOwnedNode(root)
+            }
+            return when (state) {
+                BoundedSemanticScroll.Dispatch.PROTECTED -> "I will not scroll this protected screen."
+                BoundedSemanticScroll.Dispatch.CHANGED -> "The screen changed or could not be verified. No scroll was sent."
+                BoundedSemanticScroll.Dispatch.UNSUPPORTED -> "This screen does not expose one supported scroll area in that direction."
+                BoundedSemanticScroll.Dispatch.SENT -> {
+                    com.jarvis.assistant.automation.grounding.ScreenGroundingEngine.invalidate("user_scroll")
+                    val verified = withTimeoutOrNull(1_200L) { request.observed.await(); true } == true
+                    if (verified && stillForeground()) "Scrolled ${direction}."
+                    else "I sent one scroll request, but could not verify movement."
+                }
+            }
+        } finally {
+            if (pendingSemanticScroll === request) pendingSemanticScroll = null
+        }
     }
 
     fun performSmartScroll(direction: String, distance: String = "medium"): Boolean {
