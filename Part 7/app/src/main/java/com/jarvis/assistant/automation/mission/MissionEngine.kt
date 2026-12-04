@@ -1366,14 +1366,25 @@ object MissionEngine {
                 isVerified = false,
                 details = "No verifier attached."
             )
+            val registeredTool = ToolRegistry.getTool(currentStep.toolName)
+            val consequential = !currentStep.isIdempotent || registeredTool?.isIdempotent != true ||
+                currentStep.riskLevel == MissionRisk.HIGH_CONSEQUENTIAL ||
+                registeredTool?.riskLevel == MissionRisk.HIGH_CONSEQUENTIAL
+            val budget = MissionExecutionBudget.from(
+                requestedTimeoutMs = currentStep.timeoutMs,
+                requestedRetries = currentStep.maxRetries,
+                registryAllowsRetry = registeredTool?.isIdempotent == true,
+                stepAllowsRetry = currentStep.isIdempotent,
+                consequential = consequential,
+            )
             val selfHealingStep = SelfHealingAgentLoop.TaskStep(
                 stepId = currentStep.stepId,
                 title = currentStep.title,
                 toolName = ToolRegistry.resolveToolName(currentStep.toolName),
                 arguments = currentStep.parameters.filterValues { it != null }.mapValues { it.value!! },
                 expectedOutcome = currentStep.expectedEvidence,
-                isConsequential = !currentStep.isIdempotent || currentStep.riskLevel == MissionRisk.HIGH_CONSEQUENTIAL,
-                maxRetries = currentStep.maxRetries
+                isConsequential = consequential,
+                maxRetries = budget.maxRetries
             )
             val selfHealingMission = SelfHealingAgentLoop.MissionPlan(
                 missionId = mission.missionId,
@@ -1382,26 +1393,32 @@ object MissionEngine {
             )
             var lastActionEvidence = evidence
             actionAttempted = true
-            val selfHealingOutcome = withTimeoutOrNull(
-                currentStep.timeoutMs * (currentStep.maxRetries + 1L) + 2_000L
-            ) {
+            val selfHealingOutcome = withTimeoutOrNull(budget.overallTimeoutMs) {
                 SelfHealingAgentLoop.executeStepWithSelfHealing(
                     step = selfHealingStep,
                     mission = selfHealingMission,
                     isCancelled = { cancelRequestedMissions.contains(missionId) },
                     userApproved = mission.approvalState == MissionApprovalState.APPROVED,
                     executeAction = {
-                        val actionResult = executeSingleStep(
-                            currentStep,
-                            context,
-                            mission.approvalState == MissionApprovalState.APPROVED
-                        )
-                        lastActionEvidence = actionResult.second
-                        ActionOutcomeResult(
-                            isVerified = actionResult.first && actionResult.second.isVerified,
-                            stateMutated = actionResult.first,
-                            message = actionResult.second.details
-                        )
+                        val actionResult = withTimeoutOrNull(budget.attemptTimeoutMs) {
+                            executeSingleStep(currentStep, context, mission.approvalState == MissionApprovalState.APPROVED)
+                        }
+                        if (actionResult == null) {
+                            lastActionEvidence = MissionVerificationEvidence(
+                                evidenceType = EvidenceType.UNVERIFIED,
+                                isVerified = false,
+                                details = "The tool timed out after dispatch; its effect is unknown. No automatic retry.",
+                            )
+                            // Timeout is not proof that nothing happened. Fail closed against duplicate effects.
+                            ActionOutcomeResult(isVerified = false, stateMutated = true, message = lastActionEvidence.details)
+                        } else {
+                            lastActionEvidence = actionResult.second
+                            ActionOutcomeResult(
+                                isVerified = actionResult.first && actionResult.second.isVerified,
+                                stateMutated = actionResult.first,
+                                message = actionResult.second.details,
+                            )
+                        }
                     },
                     attemptRecovery = {
                         val tool = ToolRegistry.getTool(currentStep.toolName)
