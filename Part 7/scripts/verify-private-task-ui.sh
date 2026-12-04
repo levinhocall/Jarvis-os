@@ -6,6 +6,14 @@ root="$(git rev-parse --show-toplevel)"
 backend="$root/memory-backend"
 adb="${ANDROID_HOME:?Android SDK is required}/platform-tools/adb"
 [[ "$("$adb" get-serialno)" == emulator-* ]] || { echo "A disposable emulator is required."; exit 1; }
+# Gradle's connected test task may remove the test package at teardown.
+# Install this checkout's exact APK pair before invoking the runner directly.
+app_dir="$root/Part 7/app/build/outputs/apk"
+"$adb" install -r -t "$app_dir/debug/app-debug.apk"
+"$adb" install -r -t "$app_dir/androidTest/debug/app-debug-androidTest.apk"
+runner=com.jarvis.assistant.test/androidx.test.runner.AndroidJUnitRunner
+"$adb" shell pm list instrumentation com.jarvis.assistant |
+  grep -F "instrumentation:$runner (target=com.jarvis.assistant)"
 work="$(mktemp -d)"
 cleanup() {
   if [[ -n "${port:-}" ]]; then "$adb" reverse --remove "tcp:$port" >/dev/null 2>&1 || true; fi
@@ -54,6 +62,6 @@ timeout 90 "$adb" shell am instrument -w -r \
   -e class com.jarvis.assistant.ui.PrivateTaskFlowInstrumentedTest \
   -e jarvisPrivateFixture true -e jarvisPrivateOrigin "https://127.0.0.1:$port" \
   -e jarvisPrivateCertificate "$cert" -e jarvisPrivateToken "$JARVIS_MEMORY_API_TOKEN" \
-  com.jarvis.assistant.test/androidx.test.runner.AndroidJUnitRunner | tee "$work/instrumentation.txt"
+  "$runner" | tee "$work/instrumentation.txt"
 grep -Fq 'OK (1 test)' "$work/instrumentation.txt"
 ! grep -Eq 'FAILURES|INSTRUMENTATION_FAILED|AssumptionFailure|INSTRUMENTATION_STATUS_CODE: -[34]' "$work/instrumentation.txt"
