@@ -16,6 +16,11 @@ class WakeSettings(context: Context) {
     var alias: String
         get() = prefs.getString("alias","") ?: ""
         set(value) { require(value.isBlank() || WakeMatcher.validName(value)); prefs.edit().putString("alias",WakeMatcher.normalize(value)).apply() }
+    var phraseMode: WakeMatcher.PhraseMode
+        get() = WakeMatcher.PhraseMode.fromStorage(prefs.getString("phrase_mode", null))
+        set(value) { prefs.edit { putString("phrase_mode", value.name) } }
+    val neuralPhraseCompatible: Boolean
+        get() = name == "jarvis" && alias.isBlank() && phraseMode.usesNeuralHeyJarvis()
     var sensitivity: Int
         get() = prefs.getInt("sensitivity",50).coerceIn(0,100)
         set(value) { prefs.edit().putInt("sensitivity",value.coerceIn(0,100)).apply() }

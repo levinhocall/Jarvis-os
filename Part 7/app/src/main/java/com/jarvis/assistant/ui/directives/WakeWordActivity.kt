@@ -13,6 +13,7 @@ import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.widget.SwitchCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
@@ -75,11 +76,30 @@ class WakeWordActivity : DirectiveActivity() {
             })
         }
         section("Custom Wake Word") {
-            label("Enter only the name. ‘Hey’ and ‘Wake up’ are added automatically.")
+            label(getString(R.string.wake_phrase_name_help))
             val name=input("Just the name, e.g. Jarvis or Myra",1).apply { setText(settings.name) }
             val current=label("",18f)
-            fun showCurrent() { current.text="Current wake word: ${settings.name}\nSay ‘Hey ${settings.name}’ or ‘Wake up ${settings.name}’" }
+            val labelForMode = { mode: WakeMatcher.PhraseMode ->
+                if (mode.prefix == null) getString(R.string.wake_phrase_flexible)
+                else (mode.prefix + settings.name).replaceFirstChar { it.titlecase() }
+            }
+            fun showCurrent() {
+                current.text = getString(R.string.wake_phrase_current, labelForMode(settings.phraseMode))
+            }
             showCurrent()
+            secondaryAction(getString(R.string.wake_phrase_choose)) {
+                val options = WakeMatcher.PhraseMode.entries
+                AlertDialog.Builder(this)
+                    .setTitle(R.string.wake_phrase_choose)
+                    .setSingleChoiceItems(options.map(labelForMode).toTypedArray(), options.indexOf(settings.phraseMode)) { dialog, index ->
+                        settings.phraseMode = options[index]
+                        showCurrent()
+                        dialog.dismiss()
+                        notice(getString(R.string.wake_phrase_saved))
+                    }
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .show()
+            }
             val alias=input("Optional phonetic alias, e.g. Mira",1).apply { setText(settings.alias) }
             primaryAction("Save wake word", compact=true) {
                 val value=name.text.toString()
@@ -150,7 +170,7 @@ class WakeWordActivity : DirectiveActivity() {
             toggle("Smart Turn neural end-of-turn · experimental",voicePrefs.neuralTurnEnabled) { voicePrefs.neuralTurnEnabled=it }
             toggle("Silero neural speech detection in Voice Mode",voicePrefs.neuralSpeechEnabled) { voicePrefs.neuralSpeechEnabled=it }
             label("Restart Voice Mode to apply. AEC3 uses the actual accepted Gemini PCM reference plus Silero speech confirmation. Device/Bluetooth quality is unmeasured. TTS routes without PCM use guarded listening. Both options are off by default.")
-            label("Neural mode recognizes the trained phrase ‘Hey Jarvis’. Custom names and owner-voice mode use Vosk. Models run on the phone; included weights are licensed for noncommercial use.")
+            label("Neural mode recognizes the trained phrase ‘Hey Jarvis’. Other phrase patterns, aliases, custom names and owner-voice mode use Vosk. Models run on the phone; included weights are licensed for noncommercial use.")
             toggle("Allow wake while in pocket",settings.allowPocket) {settings.allowPocket=it}
             toggle("Silent wake transitions · no app chime",settings.silentWake) {settings.silentWake=it}
             label("A colored border acknowledges wake. Android microphone indicators remain visible. Pocket fabric and battery restrictions can affect detection.")
@@ -161,7 +181,7 @@ class WakeWordActivity : DirectiveActivity() {
             launch { combine(JarvisConversationService.isStandby,WakeDiagnostics.testing,WakeDiagnostics.listening) { standby,test,capture -> Triple(standby,test,capture) }.collect { (standby,test,capture) ->
                 if (standby || capture) starting=false
                 renderSwitch()
-                val selectedEngine = if(settings.neuralEngine && settings.name == "jarvis" && !(application as com.jarvis.assistant.JarvisApp).preferences.isOwnerVoiceEnabled &&
+                val selectedEngine = if(settings.neuralEngine && settings.neuralPhraseCompatible && !(application as com.jarvis.assistant.JarvisApp).preferences.isOwnerVoiceEnabled &&
                     com.jarvis.assistant.audio.wake.NeuralWakeGate.supportsRuntime(android.os.Build.SUPPORTED_ABIS.toList())) "OpenWakeWord" else "Vosk"
                 engine.text=when { capture && test -> "● Microphone test · $selectedEngine · Local only"; capture -> "● Listening · $selectedEngine offline"; standby -> "Preparing microphone…"; else -> "○ Wake microphone off" }
                 statusDot.setTextColor(if(capture) 0xff56b85a.toInt() else 0xffb6b6bb.toInt())

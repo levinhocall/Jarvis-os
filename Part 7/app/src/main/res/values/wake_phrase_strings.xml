@@ -1,0 +1,7 @@
+<resources>
+    <string name="wake_phrase_name_help">Enter just the name, then choose how you want to wake JARVIS.</string>
+    <string name="wake_phrase_flexible">Flexible: name or common greetings</string>
+    <string name="wake_phrase_choose">Choose exact wake phrase</string>
+    <string name="wake_phrase_current">Current phrase: %1$s</string>
+    <string name="wake_phrase_saved">Wake phrase saved. Restart wake listening to apply.</string>
+</resources>

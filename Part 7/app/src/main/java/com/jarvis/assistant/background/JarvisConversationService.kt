@@ -171,18 +171,10 @@ class JarvisConversationService : Service() {
 
         fun extractVoskText(json: String?): String {
             if (json.isNullOrBlank()) return ""
-            val match = Regex("\"(?:partial|text)\"\\s*:\\s*\"([^\"]*)\"").find(json)
-            if (match != null) {
-                return match.groupValues[1].trim()
-            }
             return try {
-                val obj = JSONObject(json)
-                when {
-                    obj.has("partial") -> obj.optString("partial", "").trim()
-                    obj.has("text") -> obj.optString("text", "").trim()
-                    else -> ""
-                }
-            } catch (_: Throwable) {
+                val result = JSONObject(json)
+                (result.opt("text") as? String ?: result.opt("partial") as? String).orEmpty().trim()
+            } catch (_: org.json.JSONException) {
                 ""
             }
         }
@@ -672,7 +664,7 @@ class JarvisConversationService : Service() {
     private val localTtsEpoch=java.util.concurrent.atomic.AtomicLong(0L)
     private var wakeLock: PowerManager.WakeLock? = null
     private var wifiLock: android.net.wifi.WifiManager.WifiLock? = null
-    private var standbyActivatedTime = 0L
+    private var standbyActivatedElapsedMs = 0L
     @Volatile
     private var isPendingWakeGreeting = false
     private var headsetAudioRouter: com.jarvis.assistant.audio.HeadsetAudioRouter? = null
@@ -2343,19 +2335,15 @@ class JarvisConversationService : Service() {
         val model = VoskModelManager.model ?: return ""
         var recognizer: Recognizer? = null
         return try {
-            recognizer = Recognizer(model, 16000.0f)
-            var offset = 0
-            val blockSize = 4096
-            while (offset < pcmAudio.size) {
-                val length = minOf(blockSize, pcmAudio.size - offset)
-                recognizer.acceptWaveForm(pcmAudio.copyOfRange(offset, offset + length), length)
-                offset += length
-            }
-            val trailingSilence = ByteArray(12800)
-            recognizer.acceptWaveForm(trailingSilence, trailingSilence.size)
-            extractVoskText(recognizer.finalResult).ifBlank {
-                extractVoskText(recognizer.partialResult)
-            }
+            val activeRecognizer = Recognizer(model, 16000.0f)
+            recognizer = activeRecognizer
+            // Vosk may finalize a segment before the last block; reading only finalResult loses it.
+            com.jarvis.assistant.audio.VoskSegmentCollector.decode(
+                pcmAudio,
+                accept = { block, length -> activeRecognizer.acceptWaveForm(block, length) },
+                segment = { extractVoskText(activeRecognizer.result) },
+                finish = { extractVoskText(activeRecognizer.finalResult) },
+            )
         } catch (error: Throwable) {
             Log.e("JarvisService", "Offline Vosk transcription failed", error)
             ""
@@ -4019,7 +4007,7 @@ class JarvisConversationService : Service() {
         adaptiveVad.reset()
         _isStandby.value = true
         setConversationState(ConversationState.STANDBY)
-        standbyActivatedTime = System.currentTimeMillis()
+        standbyActivatedElapsedMs = android.os.SystemClock.elapsedRealtime()
         updateNotification()
 
         serviceScope.launch(Dispatchers.Main) {
@@ -4039,6 +4027,7 @@ class JarvisConversationService : Service() {
     private var wakeOwnershipWaitJob: Job? = null
     private var wakeOwnershipWaitUsed = false
     private var wakeRecognizer: Recognizer? = null
+    private val wakeVoskGeneration = java.util.concurrent.atomic.AtomicLong()
     private var neuralWakeRecorder: AudioRecorder? = null
     private var neuralWakePipeline: com.jarvis.assistant.audio.wake.OpenWakeWordPipeline? = null
     @Volatile private var neuralWakeGeneration = 0L
@@ -4064,6 +4053,7 @@ class JarvisConversationService : Service() {
 
     private fun closeWakeCapture(): Boolean {
         neuralWakeGeneration++
+        wakeVoskGeneration.incrementAndGet()
         neuralWakeRecorder?.stop(); neuralWakeRecorder = null
         val retiringPipeline = neuralWakePipeline.also { neuralWakePipeline = null }
         if (retiringPipeline != null) serviceScope.launch(kotlinx.coroutines.NonCancellable + Dispatchers.Default) {
@@ -4087,7 +4077,7 @@ class JarvisConversationService : Service() {
         if (!_isStandby.value || wakeStopping) return
         if (voskSpeechService != null || neuralWakeRecorder != null || wakeOwnershipWaitJob?.isActive == true) return
         val wakeSettings = com.jarvis.assistant.audio.wake.WakeSettings(this)
-        if (wakeSettings.neuralEngine && wakeSettings.name == "jarvis" && !preferences.isOwnerVoiceEnabled &&
+        if (wakeSettings.neuralEngine && wakeSettings.neuralPhraseCompatible && !preferences.isOwnerVoiceEnabled &&
             com.jarvis.assistant.audio.wake.NeuralWakeGate.supportsRuntime(android.os.Build.SUPPORTED_ABIS.toList())) {
             startNeuralWakeListening()
             return
@@ -4137,7 +4127,7 @@ class JarvisConversationService : Service() {
                 return
             }
             wakeMicrophoneLease = lease
-            standbyActivatedTime = System.currentTimeMillis()
+            standbyActivatedElapsedMs = android.os.SystemClock.elapsedRealtime()
             // Full vocabulary avoids forcing ambient speech into a tiny wake grammar.
             // Names and aliases are matched against final, word-confidence-bearing results.
             val rec = Recognizer(model, 16000.0f)
@@ -4150,7 +4140,8 @@ class JarvisConversationService : Service() {
             }
             val service = SpeechService(rec, 16000.0f)
             voskSpeechService = service
-            check(service.startListening(voskListener)) { "Microphone listener could not start" }
+            val generation = wakeVoskGeneration.incrementAndGet()
+            check(service.startListening(voskListener(generation))) { "Microphone listener could not start" }
             com.jarvis.assistant.audio.wake.WakeDiagnostics.captureChanged(true)
             com.jarvis.assistant.audio.wake.WakeDiagnostics.update(if (wakeTestMode) "Microphone test listening locally" else "Offline wake listener active")
         } catch (e: Exception) {
@@ -4250,17 +4241,19 @@ class JarvisConversationService : Service() {
         }
     }
 
-    private val voskListener = object : VoskRecognitionListener {
+    private fun voskListener(generation: Long) = object : VoskRecognitionListener {
+        private fun isCurrent() = generation == wakeVoskGeneration.get() && _isStandby.value && !wakeStopping
+
         override fun onPartialResult(hypothesis: String?) {
-            if (wakeTestMode && _isStandby.value) runCatching {
+            if (isCurrent() && wakeTestMode && _isStandby.value) runCatching {
                 val text = JSONObject(hypothesis.orEmpty()).optString("partial").take(120)
                 if (text.isNotBlank()) com.jarvis.assistant.audio.wake.WakeDiagnostics.update("Local test heard: $text (partial; never triggers)")
             }
         }
-        override fun onResult(hypothesis: String?) { checkVoskHypothesis(hypothesis) }
-        override fun onFinalResult(hypothesis: String?) { checkVoskHypothesis(hypothesis) }
-        override fun onError(exception: Exception?) { recoverWakeListener(exception) }
-        override fun onTimeout() { recoverWakeListener(null) }
+        override fun onResult(hypothesis: String?) { if (isCurrent()) checkVoskHypothesis(hypothesis) }
+        override fun onFinalResult(hypothesis: String?) { if (isCurrent()) checkVoskHypothesis(hypothesis) }
+        override fun onError(exception: Exception?) { if (isCurrent()) recoverWakeListener(exception) }
+        override fun onTimeout() { if (isCurrent()) recoverWakeListener(null) }
     }
 
     private fun checkVoskHypothesis(hypothesisJson: String?) {
@@ -4270,15 +4263,20 @@ class JarvisConversationService : Service() {
             com.jarvis.assistant.audio.wake.WakeDiagnostics.update("Pocket wake is disabled in Wake Word settings")
             return
         }
-        if (System.currentTimeMillis() - standbyActivatedTime < 800L) return
+        if (android.os.SystemClock.elapsedRealtime() - standbyActivatedElapsedMs < 800L) return
         try {
             val json = JSONObject(hypothesisJson)
             val results = json.optJSONArray("result") ?: return
+            if (results.length() !in 1..6) return
             val words = (0 until results.length()).map { index ->
                 val word = results.getJSONObject(index)
-                com.jarvis.assistant.audio.wake.WakeMatcher.Word(word.optString("word"),word.optDouble("conf",0.0),word.optDouble("start",0.0),word.optDouble("end",0.0))
+                com.jarvis.assistant.audio.wake.WakeMatcher.Word(
+                    word.optString("word"), word.optDouble("conf"), word.optDouble("start"), word.optDouble("end"),
+                )
             }
-            val decision = com.jarvis.assistant.audio.wake.WakeMatcher.evaluate(words,listOf(settings.name,settings.alias),settings.sensitivity)
+            val decision = com.jarvis.assistant.audio.wake.WakeMatcher.evaluate(
+                words, listOf(settings.name, settings.alias), settings.sensitivity, settings.phraseMode,
+            )
             if (wakeTestMode) com.jarvis.assistant.audio.wake.WakeDiagnostics.update("Heard: ${words.joinToString(" ") { it.text }.take(120)} · ${decision.reason} · confidence ${(decision.confidence*100).toInt()}%")
             if (!decision.accepted) return
             if (preferences.isOwnerVoiceEnabled) {
@@ -4298,7 +4296,7 @@ class JarvisConversationService : Service() {
             if (wakeTestMode) {
                 com.jarvis.assistant.audio.wake.WakeDiagnostics.update("Wake test PASSED locally. No assistant or cloud session started.")
                 com.jarvis.assistant.ui.directives.WakeGlow.show(this)
-                standbyActivatedTime = System.currentTimeMillis()
+                standbyActivatedElapsedMs = android.os.SystemClock.elapsedRealtime()
             } else onWakeWordDetected()
         } catch (_: Exception) {
             if (wakeTestMode) com.jarvis.assistant.audio.wake.WakeDiagnostics.update("Unusable recognition result; listening continues")
