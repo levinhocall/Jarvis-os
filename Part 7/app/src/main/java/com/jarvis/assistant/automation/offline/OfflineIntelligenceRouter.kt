@@ -4,8 +4,8 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
-import android.net.NetworkRequest
 import android.util.Log
+import androidx.core.content.getSystemService
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -29,44 +29,68 @@ data class DeferredAction(
 object OfflineIntelligenceRouter {
     private const val TAG = "OfflineRouter"
 
-    private val _isOnline = MutableStateFlow(true)
+    private val _isOnline = MutableStateFlow(false)
     val isOnline: StateFlow<Boolean> = _isOnline.asStateFlow()
 
     private val deferredQueue = ConcurrentLinkedQueue<DeferredAction>()
     @Volatile private var deferredActionExecutor: ((DeferredAction) -> Boolean)? = null
     @Volatile private var isNetworkCallbackRegistered = false
 
+    @Synchronized
     fun init(context: Context) {
         if (isNetworkCallbackRegistered) return
+        val manager = context.getSystemService<ConnectivityManager>() ?: return
+        val tracker = DefaultInternetState<Network>()
         try {
-            val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return
-            val request = NetworkRequest.Builder()
-                .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-                .build()
-
-            cm.registerNetworkCallback(request, object : ConnectivityManager.NetworkCallback() {
+            // Seed before registering. Following callbacks are delivered serially by Android.
+            manager.activeNetwork?.let { existing ->
+                tracker.available(existing)
+                manager.getNetworkCapabilities(existing)?.let {
+                    tracker.capabilities(existing, it.hasValidatedInternet())
+                }
+            }
+            _isOnline.value = tracker.online
+            manager.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
                 override fun onAvailable(network: Network) {
-                    Log.i(TAG, "Network became available. Operating online.")
-                    _isOnline.value = true
-                    processDeferredQueue(context)
+                    tracker.available(network)
+                    publish()
+                }
+
+                override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
+                    tracker.capabilities(network, capabilities.hasValidatedInternet())
+                    publish()
+                }
+
+                override fun onBlockedStatusChanged(network: Network, blocked: Boolean) {
+                    tracker.blocked(network, blocked)
+                    publish()
                 }
 
                 override fun onLost(network: Network) {
-                    Log.w(TAG, "Network lost. Switching to Local Offline Mode.")
-                    _isOnline.value = false
+                    tracker.lost(network)
+                    publish()
+                }
+
+                private fun publish() {
+                    val online = tracker.online
+                    val reconnected = online && !_isOnline.value
+                    _isOnline.value = online
+                    if (reconnected) processDeferredQueue()
                 }
             })
             isNetworkCallbackRegistered = true
-
-            // Initialize active state
-            val activeNet = cm.activeNetwork
-            val caps = cm.getNetworkCapabilities(activeNet)
-            _isOnline.value = caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
-        } catch (e: Exception) {
-            Log.w(TAG, "Could not register NetworkCallback: ${e.message}")
-            _isOnline.value = true
+        } catch (_: SecurityException) {
+            Log.w(TAG, "Network state not available to JARVIS.")
+            _isOnline.value = false
+        } catch (_: RuntimeException) {
+            Log.w(TAG, "Network callback could not be registered.")
+            _isOnline.value = false
         }
     }
+
+    private fun NetworkCapabilities.hasValidatedInternet(): Boolean =
+        hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+            hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
 
     /**
      * Determines whether an intent/action can be handled completely offline.
@@ -97,9 +121,9 @@ object OfflineIntelligenceRouter {
      */
     fun getOfflineStatusMessage(userName: String = "Sir"): String {
         return if (_isOnline.value) {
-            "All systems online and operational, $userName."
+            "Internet connection available, $userName. Individual online services may still be unavailable."
         } else {
-            "Offline Mode active, $userName. Hardware controls, local notes, and saved skills are operational. Cloud reasoning and web search are paused until network returns."
+            "Internet connection not verified, $userName. JARVIS will try local features where available."
         }
     }
 
@@ -156,7 +180,7 @@ object OfflineIntelligenceRouter {
         return processed
     }
 
-    private fun processDeferredQueue(context: Context) {
+    private fun processDeferredQueue() {
         val count = deferredQueue.size
         if (count == 0) return
         val processed = processPendingDeferredActions()
