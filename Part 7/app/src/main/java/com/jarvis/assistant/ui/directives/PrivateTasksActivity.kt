@@ -1,5 +1,6 @@
 package com.jarvis.assistant.ui.directives
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.os.Bundle
 import android.text.InputType
@@ -62,9 +63,7 @@ class PrivateTasksActivity : DirectiveActivity() {
                 }
                 val key = existing ?: UUID.randomUUID().toString()
                 // An uncertain HTTP result must not create another job on the same button retry.
-                val saved = withContext(Dispatchers.IO) {
-                    state.edit().putString("pending_origin", host).putString("pending_key", key).commit()
-                }
+                val saved = savePendingRequest(host, key)
                 if (!saved) {
                     status.text = getString(R.string.private_tasks_save_failed)
                     return@execute
@@ -118,6 +117,13 @@ class PrivateTasksActivity : DirectiveActivity() {
             }
         }
     }
+
+    // A successful disk write is required before sending; KTX edit returns Unit.
+    @SuppressLint("UseKtx")
+    private suspend fun savePendingRequest(host: String, key: String): Boolean =
+        withContext(Dispatchers.IO) {
+            state.edit().putString("pending_origin", host).putString("pending_key", key).commit()
+        }
 
     private fun requireTaskOrigin(host: String, id: String) {
         if (id == state.getString("task_id", null)) {

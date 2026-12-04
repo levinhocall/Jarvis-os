@@ -6,6 +6,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.text.InputType
 import android.view.View
+import androidx.core.net.toUri
 import androidx.lifecycle.lifecycleScope
 import com.jarvis.assistant.R
 import com.jarvis.assistant.data.github.PublicRepositoryClient
@@ -90,7 +91,7 @@ class PublicRepositoryActivity : DirectiveActivity() {
                                 repo.defaultBranch,
                                 getString(if (repo.archived) R.string.public_repo_archived else R.string.public_repo_active),
                             )
-                            destination = Uri.parse(repo.webUrl).takeIf {
+                            destination = repo.webUrl.toUri().takeIf {
                                 it.scheme == "https" && it.host == "github.com" && it.userInfo == null && it.port == -1 &&
                                     it.query == null && it.fragment == null && it.path == "/${repo.fullName}"
                             }
