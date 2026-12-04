@@ -1,6 +1,6 @@
 <resources>
     <string name="public_repo_title">Public GitHub repository</string>
-    <string name="public_repo_detail">Look up a public repository on GitHub. This sends the repository name only when you tap Look up; it cannot modify repositories or open private ones.</string>
+    <string name="public_repo_detail">Look up a public repository on GitHub. Lookups contact GitHub only when you tap a button. They cannot modify repositories or open private ones.</string>
     <string name="public_repo_input">owner/repository or GitHub repository URL</string>
     <string name="public_repo_ready">No lookup yet</string>
     <string name="public_repo_fetch">Look up repository</string>
@@ -17,4 +17,6 @@ Status: %3$s</string>
     <string name="public_repo_rate_limited">GitHub rate limit reached. Try later.</string>
     <string name="public_repo_network">Could not reach GitHub. Check your connection.</string>
     <string name="public_repo_invalid_response">GitHub did not return verified repository details.</string>
+    <string name="public_repo_branch_fetch">Check latest commit on default branch</string>
+    <string name="public_repo_branch_summary">%1$s latest commit:\n%2$s</string>
 </resources>

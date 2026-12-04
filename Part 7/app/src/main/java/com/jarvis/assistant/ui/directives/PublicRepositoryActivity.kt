@@ -10,6 +10,8 @@ import androidx.lifecycle.lifecycleScope
 import com.jarvis.assistant.R
 import com.jarvis.assistant.data.github.PublicRepositoryClient
 import com.jarvis.assistant.data.github.PublicRepositoryResult
+import com.jarvis.assistant.data.github.PublicRepositoryMetadata
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /** Only user-requested public repository metadata; no credential, write, or background path. */
@@ -27,6 +29,13 @@ class PublicRepositoryActivity : DirectiveActivity() {
         val outcome = label(getString(R.string.public_repo_ready)).apply {
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         }
+        val branchOutcome = label("").apply {
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+            setTextIsSelectable(true)
+            visibility = View.GONE
+        }
+        var selected: PublicRepositoryMetadata? = null
+        var branchLookup: Job? = null
         var destination: Uri? = null
         val open = action(getString(R.string.public_repo_open)) {
             val uri = destination ?: return@action
@@ -38,9 +47,33 @@ class PublicRepositoryActivity : DirectiveActivity() {
                 notice(getString(R.string.public_repo_no_browser))
             }
         }.apply { isEnabled = false }
+        val branch = action(getString(R.string.public_repo_branch_fetch)) { button ->
+            val repo = selected ?: return@action
+            button.isEnabled = false
+            branchOutcome.visibility = View.VISIBLE
+            branchOutcome.setText(R.string.public_repo_fetching)
+            branchLookup = lifecycleScope.launch {
+                try {
+                    val result = repositoryClient.fetchDefaultBranch(repo)
+                    if (selected !== repo) return@launch
+                    when (result) {
+                        is PublicRepositoryResult.BranchFound -> branchOutcome.text =
+                            getString(R.string.public_repo_branch_summary, result.head.branch, result.head.sha)
+                        is PublicRepositoryResult.Unavailable -> branchOutcome.setText(reason(result.reason))
+                        is PublicRepositoryResult.Found -> branchOutcome.setText(R.string.public_repo_invalid_response)
+                    }
+                } finally {
+                    if (selected === repo) button.isEnabled = true
+                }
+            }
+        }.apply { isEnabled = false }
         action(getString(R.string.public_repo_fetch)) { button ->
             val input = query.text?.toString().orEmpty()
             destination = null
+            selected = null
+            branchLookup?.cancel()
+            branchOutcome.visibility = View.GONE
+            branch.isEnabled = false
             open.isEnabled = false
             button.isEnabled = false
             outcome.text = getString(R.string.public_repo_fetching)
@@ -49,6 +82,8 @@ class PublicRepositoryActivity : DirectiveActivity() {
                     when (val result = repositoryClient.fetch(input)) {
                         is PublicRepositoryResult.Found -> {
                             val repo = result.repository
+                            selected = repo
+                            branch.isEnabled = true
                             outcome.text = getString(
                                 R.string.public_repo_summary,
                                 repo.fullName,
@@ -61,20 +96,21 @@ class PublicRepositoryActivity : DirectiveActivity() {
                             }
                             open.isEnabled = destination != null
                         }
-                        is PublicRepositoryResult.Unavailable -> outcome.setText(
-                            when (result.reason.name) {
-                                "INVALID_INPUT" -> R.string.public_repo_bad_input
-                                "NOT_FOUND" -> R.string.public_repo_not_found
-                                "RATE_LIMITED" -> R.string.public_repo_rate_limited
-                                "NETWORK" -> R.string.public_repo_network
-                                else -> R.string.public_repo_invalid_response
-                            },
-                        )
+                        is PublicRepositoryResult.Unavailable -> outcome.setText(reason(result.reason))
+                        is PublicRepositoryResult.BranchFound -> outcome.setText(R.string.public_repo_invalid_response)
                     }
                 } finally {
                     button.isEnabled = true
                 }
             }
         }
+    }
+
+    private fun reason(reason: PublicRepositoryResult.Reason) = when (reason) {
+        PublicRepositoryResult.Reason.INVALID_INPUT -> R.string.public_repo_bad_input
+        PublicRepositoryResult.Reason.NOT_FOUND -> R.string.public_repo_not_found
+        PublicRepositoryResult.Reason.RATE_LIMITED -> R.string.public_repo_rate_limited
+        PublicRepositoryResult.Reason.NETWORK -> R.string.public_repo_network
+        PublicRepositoryResult.Reason.INVALID_RESPONSE -> R.string.public_repo_invalid_response
     }
 }

@@ -1,5 +1,9 @@
 package com.jarvis.assistant.data.github
 
+import com.google.gson.JsonElement
+import com.google.gson.JsonObject
+import com.google.gson.JsonParseException
+import com.google.gson.JsonParser
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.util.concurrent.TimeUnit
@@ -7,12 +11,12 @@ import kotlin.coroutines.resume
 import kotlinx.coroutines.suspendCancellableCoroutine
 import okhttp3.Call
 import okhttp3.Callback
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
 import okhttp3.ResponseBody
-import org.json.JSONException
-import org.json.JSONObject
 
 data class PublicRepositoryMetadata(
     val fullName: String,
@@ -23,16 +27,33 @@ data class PublicRepositoryMetadata(
 
 sealed interface PublicRepositoryResult {
     data class Found(val repository: PublicRepositoryMetadata) : PublicRepositoryResult
+    data class BranchFound(val head: PublicBranchHead) : PublicRepositoryResult
     data class Unavailable(val reason: Reason) : PublicRepositoryResult
     enum class Reason { INVALID_INPUT, NOT_FOUND, RATE_LIMITED, NETWORK, INVALID_RESPONSE }
 }
 
-/** A single unauthenticated GET to GitHub for one explicitly submitted public repository. */
+data class PublicBranchHead(val branch: String, val sha: String)
+
+/** One bounded, unauthenticated GitHub GET for each explicit lookup. */
 class PublicRepositoryClient {
     suspend fun fetch(input: String): PublicRepositoryResult {
         val repository = canonicalInput(input) ?: return unavailable(PublicRepositoryResult.Reason.INVALID_INPUT)
+        return request(API.newBuilder().addPathSegments("repos/$repository").build()) {
+            decodeRepository(it, repository)
+        }
+    }
+
+    suspend fun fetchDefaultBranch(repository: PublicRepositoryMetadata): PublicRepositoryResult {
+        val target = branchEndpoint(repository) ?: return unavailable(PublicRepositoryResult.Reason.INVALID_INPUT)
+        return request(target) { data ->
+            decodeBranch(data, repository)?.let { PublicRepositoryResult.BranchFound(it) }
+                ?: unavailable(PublicRepositoryResult.Reason.INVALID_RESPONSE)
+        }
+    }
+
+    private suspend fun request(url: HttpUrl, decode: (JsonObject) -> PublicRepositoryResult): PublicRepositoryResult {
         val request = Request.Builder()
-            .url("https://api.github.com/repos/$repository")
+            .url(url)
             .get()
             .header("Accept", "application/vnd.github+json")
             .header("X-GitHub-Api-Version", "2026-03-10")
@@ -51,10 +72,10 @@ class PublicRepositoryClient {
                     val result = response.use {
                         if (!continuation.isActive) return
                         try {
-                            decodeResponse(it, repository)
+                            decodeResponse(it, decode)
                         } catch (_: IOException) {
                             unavailable(PublicRepositoryResult.Reason.NETWORK)
-                        } catch (_: JSONException) {
+                        } catch (_: JsonParseException) {
                             unavailable(PublicRepositoryResult.Reason.INVALID_RESPONSE)
                         }
                     }
@@ -64,7 +85,7 @@ class PublicRepositoryClient {
         }
     }
 
-    private fun decodeResponse(response: Response, requestedName: String): PublicRepositoryResult {
+    private fun decodeResponse(response: Response, decode: (JsonObject) -> PublicRepositoryResult): PublicRepositoryResult {
         val reason = when (response.code) {
             200 -> null
             404 -> PublicRepositoryResult.Reason.NOT_FOUND
@@ -77,14 +98,18 @@ class PublicRepositoryClient {
         }
         if (reason != null) return unavailable(reason)
         val payload = response.body?.readBounded() ?: return unavailable(PublicRepositoryResult.Reason.INVALID_RESPONSE)
-        val json = JSONObject(payload)
-        val fullName = json.opt("full_name") as? String
-        val defaultBranch = json.opt("default_branch") as? String
-        val archived = json.opt("archived") as? Boolean
+        val json = JsonParser.parseString(payload)
+        return if (json.isJsonObject) decode(json.asJsonObject)
+        else unavailable(PublicRepositoryResult.Reason.INVALID_RESPONSE)
+    }
+
+    private fun decodeRepository(json: JsonObject, requestedName: String): PublicRepositoryResult {
+        val fullName = json.get("full_name").stringValue()
+        val defaultBranch = json.get("default_branch").stringValue()
+        val archived = json.get("archived").booleanValue()
         if (fullName == null || !validFullName(fullName) || !fullName.equals(requestedName, ignoreCase = true) ||
-            defaultBranch.isNullOrBlank() || defaultBranch.length > 255 ||
-            defaultBranch.any { it.isWhitespace() || Character.isISOControl(it) || Character.getType(it) == Character.FORMAT.toInt() } ||
-            archived == null || json.opt("private") != false
+            defaultBranch == null || !validBranch(defaultBranch) || archived == null ||
+            json.get("private").booleanValue() != false
         ) return unavailable(PublicRepositoryResult.Reason.INVALID_RESPONSE)
         return PublicRepositoryResult.Found(
             PublicRepositoryMetadata(fullName, defaultBranch, archived, "https://github.com/$fullName"),
@@ -105,12 +130,45 @@ class PublicRepositoryClient {
         return output.toString(Charsets.UTF_8.name())
     }
 
-    private companion object {
-        const val MAX_RESPONSE_BYTES = 256 * 1024
-        const val WEB_PREFIX = "https://github.com/"
-        val owner = Regex("[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?")
-        val name = Regex("[A-Za-z0-9_.-]{1,100}")
-        val http = OkHttpClient.Builder()
+    companion object {
+        private val API = requireNotNull("https://api.github.com/".toHttpUrlOrNull())
+        private val COMMIT_SHA = Regex("[0-9a-f]{40}")
+
+        internal fun branchEndpoint(repo: PublicRepositoryMetadata): HttpUrl? {
+            if (!validFullName(repo.fullName) || !validBranch(repo.defaultBranch)) return null
+            return API.newBuilder().addPathSegments("repos/${repo.fullName}/branches")
+                .addPathSegment(repo.defaultBranch).build()
+        }
+
+        internal fun decodeBranch(json: JsonObject, repo: PublicRepositoryMetadata): PublicBranchHead? {
+            if (branchEndpoint(repo) == null) return null
+            val name = json.get("name").stringValue() ?: return null
+            if (name != repo.defaultBranch) return null
+            val commit = json.get("commit")?.takeIf { it.isJsonObject }?.asJsonObject ?: return null
+            val sha = commit.get("sha").stringValue()?.takeIf(COMMIT_SHA::matches) ?: return null
+            val source = commit.get("url").stringValue()?.toHttpUrlOrNull() ?: return null
+            val expected = API.newBuilder().addPathSegments("repos/${repo.fullName}/commits/$sha").build()
+            if (source != expected) return null
+            return PublicBranchHead(name, sha)
+        }
+
+        private fun JsonElement?.stringValue(): String? =
+            this?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isString }?.asString
+
+        private fun JsonElement?.booleanValue(): Boolean? =
+            this?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isBoolean }?.asBoolean
+
+        private fun validBranch(branch: String): Boolean =
+            branch.isNotBlank() && branch.length <= 255 &&
+                branch.none { it.isWhitespace() || it.isISOControl() || Character.getType(it) == Character.FORMAT.toInt() } &&
+                branch.split('/').none { it.isBlank() || it == "." || it == ".." } &&
+                branch.none { it == '\\' || it == '?' || it == '#' }
+
+        private const val MAX_RESPONSE_BYTES = 256 * 1024
+        private const val WEB_PREFIX = "https://github.com/"
+        private val owner = Regex("[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?")
+        private val name = Regex("[A-Za-z0-9_.-]{1,100}")
+        private val http = OkHttpClient.Builder()
             .callTimeout(12, TimeUnit.SECONDS)
             .connectTimeout(5, TimeUnit.SECONDS)
             .readTimeout(7, TimeUnit.SECONDS)
@@ -119,9 +177,9 @@ class PublicRepositoryClient {
             .retryOnConnectionFailure(false)
             .build()
 
-        fun unavailable(reason: PublicRepositoryResult.Reason) = PublicRepositoryResult.Unavailable(reason)
+        private fun unavailable(reason: PublicRepositoryResult.Reason) = PublicRepositoryResult.Unavailable(reason)
 
-        fun canonicalInput(raw: String): String? {
+        private fun canonicalInput(raw: String): String? {
             if (raw.length > 160) return null
             val trimmed = raw.trim()
             val fullName = if (trimmed.startsWith(WEB_PREFIX, ignoreCase = true)) {
@@ -130,7 +188,7 @@ class PublicRepositoryClient {
             return fullName.takeIf(::validFullName)
         }
 
-        fun validFullName(value: String): Boolean {
+        private fun validFullName(value: String): Boolean {
             val segments = value.split('/', limit = 3)
             if (segments.size != 2) return false
             val (account, repository) = segments
