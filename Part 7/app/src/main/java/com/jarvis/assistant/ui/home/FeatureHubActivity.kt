@@ -129,6 +129,17 @@ class FeatureHubActivity : AppCompatActivity() {
         entry(root, getString(R.string.private_tasks_title), getString(R.string.private_tasks_workspace_detail), true) {
             startActivity(Intent(this, PrivateTasksActivity::class.java))
         }
+        entry(root, getString(R.string.local_stop_title), getString(R.string.local_stop_detail), true) {
+            com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.local_stop_title)
+                .setMessage(R.string.local_stop_confirmation)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(R.string.local_stop_action) { _, _ ->
+                    com.jarvis.assistant.background.JarvisConversationService.requestLocalEmergencyStop()
+                    android.widget.Toast.makeText(this, R.string.local_stop_requested, android.widget.Toast.LENGTH_LONG).show()
+                }
+                .show()
+        }
         entry(root, "Security & Permissions", "Review app permissions and access status", true) {
             startActivity(Intent(this, PermissionActivity::class.java))
         }

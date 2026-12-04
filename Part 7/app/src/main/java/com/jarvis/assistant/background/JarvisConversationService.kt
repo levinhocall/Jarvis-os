@@ -274,6 +274,20 @@ class JarvisConversationService : Service() {
             }
         }
 
+        /** Stop local activity without starting a microphone service to send a stop command. */
+        fun requestLocalEmergencyStop() {
+            val stop = Runnable {
+                com.jarvis.assistant.automation.mission.MissionEngine.requestUserCancellation()
+                com.jarvis.assistant.automation.agent.AgentTaskEngine.requestCancellation()
+                com.jarvis.assistant.automation.agent.SerializedActionExecutor.cancelAllPendingActions()
+                com.jarvis.assistant.audio.VoiceSynthesisRouter.stop()
+                if (screenBridge.isSharing.value) stopScreenCapture()
+                activeInstance?.fullStop()
+            }
+            if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) stop.run()
+            else android.os.Handler(android.os.Looper.getMainLooper()).post(stop)
+        }
+
         fun cancelActiveTaskFromOverlay() {
             com.jarvis.assistant.automation.mission.MissionEngine.requestUserCancellation()
             val service = activeInstance
@@ -961,7 +975,7 @@ class JarvisConversationService : Service() {
             ACTION_ENTER_STANDBY -> { wakeTestMode = false; enterStandby(announce = false); updateNotification() }
             ACTION_TEST_WAKE -> { exitStandbyListening(); wakeTestMode = true; enterStandby(announce = false) }
             ACTION_STOP_ALL -> {
-                fullStop()
+                requestLocalEmergencyStop()
                 return START_NOT_STICKY
             }
             else -> {

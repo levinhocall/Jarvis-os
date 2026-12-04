@@ -1,0 +1,7 @@
+<resources>
+    <string name="local_stop_title">Emergency stop</string>
+    <string name="local_stop_detail">Stop local voice and capture, and request cancellation of active tasks</string>
+    <string name="local_stop_confirmation">Stop JARVIS listening, speaking and screen sharing, and request cancellation of its local tasks? This cannot undo an action already sent or stop a task on a separate server.</string>
+    <string name="local_stop_action">Stop local activity</string>
+    <string name="local_stop_requested">Stop requested. An action already sent may not be reversible.</string>
+</resources>
