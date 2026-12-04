@@ -85,4 +85,26 @@ class TaskWorkerRestartHttpTests(unittest.IsolatedAsyncioTestCase):
                 duplicate = await client.post("/v1/tasks", headers=auth, json=payload)
                 self.assertEqual(202, duplicate.status_code)
                 self.assertEqual({"id": task_id, "status": "succeeded"}, duplicate.json())
+            # Each lifecycle represents one configured private owner over the same store.
+            foreign_token = "f" * 32
+            foreign_auth = {"Authorization": f"Bearer {foreign_token}"}
+            with patch.multiple(app, DEFAULT_SCOPE="different-owner", API_TOKEN=foreign_token):
+                async with running_asgi(app.app) as client:
+                    self.assertEqual(401, (await client.get(url, headers=auth)).status_code)
+                    for method in ("GET", "DELETE"):
+                        hidden = await client.request(method, url, headers=foreign_auth)
+                        self.assertEqual(404, hidden.status_code)
+                        self.assertEqual({"detail": "Task not found"}, hidden.json())
+                    own_task = await client.post("/v1/tasks", headers=foreign_auth, json=payload)
+                    self.assertEqual(202, own_task.status_code)
+                    self.assertNotEqual(task_id, own_task.json()["id"])
+                    own_url = f"/v1/tasks/{own_task.json()['id']}"
+                    own_read = await client.get(own_url, headers=foreign_auth)
+                    self.assertEqual(200, own_read.status_code)
+
+            async with running_asgi(app.app) as client:
+                restored = await client.get(url, headers=auth)
+                self.assertEqual(200, restored.status_code)
+                self.assertEqual(completed, restored.json())
+                self.assertEqual(404, (await client.get(own_url, headers=auth)).status_code)
             model.assert_not_called()
