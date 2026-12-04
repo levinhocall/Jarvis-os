@@ -12,7 +12,7 @@ The second hosted run passed JVM and lint and 46 of 47 Android cases. Only the m
 
 All 47 instrumentation tests, JVM tests and lint passed at 35e90a55. The APK passed package checks. The remaining upload error was isolated to a shell-step runtime context. Verified downloads now use the existing Node action and the final labeled run rebuilds from the source recorded in SOURCE_COMMIT.
 
-## Phase 2: premium Android UI (in progress)
+## Phase 2: premium Android UI (merged; historical verification notes below)
 
 Phase 1 landed in main at 62b97d5. The [exact main checks](https://github.com/levinhocall/Jarvis-os/actions/runs/47071401648) and [47 Android 16 tests, debug signer and APK checks](https://github.com/levinhocall/Jarvis-os/actions/runs/47071401660) passed. Physical-device testing and eight moderate CI SDK transitive advisories remain open.
 
@@ -30,6 +30,14 @@ At `a51312a`, [JVM/lint](https://github.com/levinhocall/Jarvis-os/actions/runs/4
 
 The refreshed Chat history at `9de3bd1` passed [JVM/lint](https://github.com/levinhocall/Jarvis-os/actions/runs/47160321238), [runtime/signature](https://github.com/levinhocall/Jarvis-os/actions/runs/47160321418) and [Android UI/adaptive](https://github.com/levinhocall/Jarvis-os/actions/runs/47160321144). The next batch groups previously identified operational screens so they can be qualified together. Phase 2 remains open pending exact batch results, remaining screen scope, and physical-device checks.
 
-## Phase 3 voice orb source pass (unverified)
+### Phase 2 handoff
 
-Development is staged separately from the Phase 2 verification branch. Added the native full-size listening visual, source-aware audio bands, procedural shading and particles, shared mini-orb foundations and appearance controls. See [architecture](VOICE_ORB_ARCHITECTURE.md) and [deferred checks](GRAPHICS_PERFORMANCE.md). This is local source progress, not a finished release, published main commit, or verified frame rate.
+[PR #18 merged](https://github.com/levinhocall/Jarvis-os/pull/18) at `4c54fe7`. Both automatic main gates passed. The signed debug APK was verified and delivered; the owner later reported two separate Chat defects. [PR #19](https://github.com/levinhocall/Jarvis-os/pull/19) tracks the fixes without changing the already-delivered APK. Formal multi-device and TalkBack certification are not established.
+
+## Phase 3 Voice Orb (source published)
+
+Main commit [`3494a70`](https://github.com/levinhocall/Jarvis-os/commit/3494a70e2f940cd8399897a436becc651b6d5a31) adds the fullscreen voice renderer, existing microphone/audio features, procedural GPU shading, Canvas fallback, quality tiers and appearance controls. [JVM/lint](https://github.com/levinhocall/Jarvis-os/actions/runs/47266672602) passed. [Android 16 runtime](https://github.com/levinhocall/Jarvis-os/actions/runs/47266672710) is tracked separately. See [architecture](VOICE_ORB_ARCHITECTURE.md) and [device checks](GRAPHICS_PERFORMANCE.md); no production frame-rate, thermal or physical-device claim.
+
+## Phase 4 Screen Intelligence (first candidate)
+
+The existing explicit semantic read now excludes locked/system/private screens, refuses stale or unavailable observations, filters editable and sensitive nodes, and no longer attempts automatic Recall Core storage. No background screen capture, new Android permissions or automated actions were added. See [screen intelligence](SCREEN_INTELLIGENCE.md). Acceptance and Android verification are still pending.

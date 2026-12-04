@@ -136,7 +136,7 @@ class NeuralLensActivity : AppCompatActivity() {
         root.addView(action("Choose image from gallery") { galleryPicker.launch(arrayOf("image/*")) })
         analyzeButton = action("Analyze selected image") { analyzeSelectedImage() }.apply { isEnabled = false }
         root.addView(analyzeButton)
-        root.addView(action("Scan current screen (OCR)") { scanCurrentScreen() })
+        root.addView(action(getString(R.string.phase4_check_readable_screen_text)) { scanCurrentScreen() })
         progress = ProgressBar(this).apply { visibility = View.GONE }
         root.addView(progress)
         status = TextView(this).apply {

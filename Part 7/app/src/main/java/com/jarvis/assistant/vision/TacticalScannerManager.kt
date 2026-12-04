@@ -1,10 +1,9 @@
 package com.jarvis.assistant.vision
 
 import android.content.Context
-import android.util.Log
-import android.view.accessibility.AccessibilityNodeInfo
+import android.app.KeyguardManager
 import com.jarvis.assistant.automation.accessibility.JarvisAccessibilityService
-import com.jarvis.assistant.data.memory.RecallCoreManager
+import com.jarvis.assistant.automation.grounding.ScreenGroundingEngine
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.Locale
@@ -19,32 +18,20 @@ data class TacticalScanResult(
 )
 
 object TacticalScannerManager {
-    private const val TAG = "TacticalScannerManager"
-
     suspend fun scanCurrentScreen(context: Context): TacticalScanResult = withContext(Dispatchers.Default) {
+        val keyguard = context.getSystemService(KeyguardManager::class.java)
+        if (keyguard == null || keyguard.isDeviceLocked || keyguard.isKeyguardLocked) {
+            return@withContext TacticalScanResult(false, "Unlock the device before reading the screen.")
+        }
         val a11y = JarvisAccessibilityService.instance
-        val rootNode = a11y?.getActiveRootNode()
-        if (rootNode == null) {
-            return@withContext TacticalScanResult(
-                success = false,
-                summary = "Screen analysis failed: accessibility tree is currently unavailable."
-            )
+            ?: return@withContext TacticalScanResult(false, "Accessibility is off. Enable it in Android settings to read a supported screen.")
+        val screen = ScreenGroundingEngine.captureScreen(a11y, forReadOnly = true)
+        val verdict = PassiveScreenRead.fromScreen(screen, context.packageName)
+        val allTexts = when (verdict) {
+            is PassiveScreenRead.Readable -> verdict.labels
+            is PassiveScreenRead.Unavailable -> return@withContext TacticalScanResult(false, verdict.reason)
         }
-
-        val allTexts = mutableListOf<String>()
-        val pkgName = rootNode.packageName?.toString()?.lowercase(Locale.ROOT) ?: ""
-        try {
-            collectAllText(rootNode, allTexts, intArrayOf(0), 0)
-        } finally {
-            // getActiveRootNode returns a live AccessibilityNodeInfo; release it after traversal.
-            rootNode.recycle()
-        }
-        if (allTexts.isEmpty()) {
-            return@withContext TacticalScanResult(
-                success = false,
-                summary = "Screen is available, but it exposes no readable text to the accessibility service."
-            )
-        }
+        val pkgName = screen.foregroundPackage.lowercase(Locale.ROOT)
         val platform = when {
             pkgName.contains("flipkart") -> "Flipkart"
             pkgName.contains("amazon") -> "Amazon"
@@ -83,67 +70,16 @@ object TacticalScannerManager {
 
         val detectedProduct = candidateTitles.firstOrNull() ?: "Item on $platform"
 
-        if (detectedPrice != null) {
-            // Product detection and persistence are separate outcomes. A database failure
-            // must not crash the scan or produce a false "logged" confirmation.
-            val saved = runCatching {
-                RecallCoreManager.logProductResearch(
-                    context = context,
-                    productName = detectedProduct,
-                    price = detectedPrice,
-                    platform = platform,
-                    extraDetails = if (detectedRating != null) "Rating: $detectedRating" else ""
-                )
-            }.onFailure { Log.w(TAG, "Product scan detected data but Recall Core persistence failed.", it) }
-                .isSuccess
-
-            val ratingText = if (detectedRating != null) " with a $detectedRating rating" else ""
-            val persistenceText = if (saved) " The result was saved to Recall Core." else " The result could not be saved to Recall Core."
-            val verdict = "Tactical scan complete: detected $detectedProduct at $detectedPrice on $platform$ratingText.$persistenceText"
-            Log.i(TAG, verdict)
-            return@withContext TacticalScanResult(
-                success = true,
-                summary = verdict,
-                detectedProduct = detectedProduct,
-                detectedPrice = detectedPrice,
-                detectedRating = detectedRating,
-                platform = platform
-            )
+        val facts = if (detectedPrice != null) {
+            val ratingText = detectedRating?.let { " (rating $it)" }.orEmpty()
+            "Visible on $platform: $detectedProduct at $detectedPrice$ratingText."
         } else {
-            val textPreview = candidateTitles.take(2).joinToString(", ")
-            val verdict = "Screen scanned on $platform. Content includes: $textPreview. No immediate price tag detected, Sir."
-            return@withContext TacticalScanResult(
-                success = true,
-                summary = verdict,
-                detectedProduct = detectedProduct,
-                platform = platform
-            )
+            "Visible on $platform: ${allTexts.take(4).joinToString(", ")}."
         }
-    }
-
-    private fun collectAllText(
-        node: AccessibilityNodeInfo,
-        collector: MutableList<String>,
-        visitedNodes: IntArray,
-        depth: Int
-    ) {
-        // Protect against unusually large or deeply nested accessibility trees.
-        if (depth > 40 || visitedNodes[0] >= 500) return
-        visitedNodes[0]++
-
-        val text = node.text?.toString()?.trim()
-        if (!text.isNullOrBlank()) collector.add(text)
-        val desc = node.contentDescription?.toString()?.trim()
-        if (!desc.isNullOrBlank() && desc != text) collector.add(desc)
-
-        for (i in 0 until node.childCount) {
-            if (visitedNodes[0] >= 500) break
-            val child = node.getChild(i) ?: continue
-            try {
-                collectAllText(child, collector, visitedNodes, depth + 1)
-            } finally {
-                child.recycle()
-            }
-        }
+        val suffix = if (screen.traversalTruncated) " Only part of the screen was read." else ""
+        TacticalScanResult(
+            success = true, summary = facts + suffix, detectedProduct = detectedProduct,
+            detectedPrice = detectedPrice, detectedRating = detectedRating, platform = platform
+        )
     }
 }
