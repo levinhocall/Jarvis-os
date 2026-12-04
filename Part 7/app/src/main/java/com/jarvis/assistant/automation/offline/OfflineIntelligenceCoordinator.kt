@@ -4,12 +4,17 @@ import android.content.Context
 import com.jarvis.assistant.JarvisApp
 import com.jarvis.assistant.BuildConfig
 import com.jarvis.assistant.automation.reflex.OfflineReflexExecutor
+import com.jarvis.assistant.data.memory.EpisodicVectorMemory
+import com.jarvis.assistant.data.memory.MemoryEntity
+import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.CancellationException
 import java.util.concurrent.ConcurrentLinkedQueue
 
 class OfflineIntelligenceCoordinator {
 
     private val localKnowledgeCache = ConcurrentHashMap<String, String>()
+    private val temporaryNotes = TemporaryOfflineNotes()
     private val syncQueue = ConcurrentLinkedQueue<SyncQueueItem>()
 
     init {
@@ -30,9 +35,10 @@ class OfflineIntelligenceCoordinator {
      */
     fun searchLocalKnowledge(query: String): List<String> {
         val lower = query.lowercase().trim()
+        if (lower.isBlank()) return emptyList()
         return localKnowledgeCache.filter { (k, v) ->
             k.contains(lower) || v.lowercase().contains(lower)
-        }.map { "${it.key}: ${it.value}" }
+        }.map { "${it.key}: ${it.value}" } + temporaryNotes.search(lower)
     }
 
     /**
@@ -44,6 +50,14 @@ class OfflineIntelligenceCoordinator {
             cacheFact("system_version", BuildConfig.VERSION_NAME)
         }
         val lower = input.lowercase().trim()
+
+        // Parse save intent before hardware words so a note cannot also change a setting.
+        when (val note = OfflineNoteCommand.parse(input)) {
+            OfflineNoteCommand.Parsed.Other -> Unit
+            OfflineNoteCommand.Parsed.Empty -> return noteRejected("Tell me what you want to save as a note.")
+            OfflineNoteCommand.Parsed.TooLong -> return noteRejected("That note is too long. Try a shorter note.")
+            is OfflineNoteCommand.Parsed.Save -> return saveNote(note.text, context)
+        }
 
         // 1. Local Device Control — only report success after a real platform action.
         if (lower.contains("torch") || lower.contains("flashlight") || lower.contains("volume") ||
@@ -60,45 +74,6 @@ class OfflineIntelligenceCoordinator {
                 unsupportedFeature = "Device hardware control",
                 userFeedback = "The device action was not executed because the Android context or a matching hardware handler is unavailable.",
                 availableOfflineAlternatives = listOf("Open JARVIS and retry the device-control command.")
-            )
-        }
-
-        // 2. Local Notes and Memory
-        if (lower.startsWith("remember") || lower.startsWith("note") || lower.contains("yaad rakhna")) {
-            val noteText = input.replace(Regex("^(remember|note|yaad rakhna)\\s*", RegexOption.IGNORE_CASE), "").trim()
-            val noteKey = "note_${System.currentTimeMillis()}"
-            cacheFact(noteKey, noteText)
-            val app = context?.applicationContext as? JarvisApp
-            if (app != null) {
-                val memoryId = runCatching {
-                    app.memoryRepository.remember(
-                        content = noteText,
-                        type = com.jarvis.assistant.data.memory.MemoryEntity.TYPE_PERSONAL_FACT,
-                        key = noteKey,
-                        importance = 0.7f,
-                        confidence = 0.9f
-                    )
-                }.getOrDefault(0L)
-                val persisted = memoryId > 0L && runCatching {
-                    app.memoryRepository.searchMemories(noteKey).any { it.id == memoryId }
-                }.getOrDefault(false)
-                if (persisted) {
-                    return OfflineExecutionResult.ExecutedLocally(
-                        actionType = "LOCAL_NOTE",
-                        userFeedback = "Note was saved to encrypted local memory and read back successfully: \"$noteText\".",
-                        outputData = mapOf("key" to noteKey, "content" to noteText, "persistent" to true, "verified" to true)
-                    )
-                }
-                return OfflineExecutionResult.DegradedExplanation(
-                    unsupportedFeature = "Persistent offline note storage",
-                    userFeedback = "The note remains only in the temporary process cache because persistent storage could not be verified. It may be lost when JARVIS stops.",
-                    availableOfflineAlternatives = listOf("Keep JARVIS running and retry saving the note.")
-                )
-            }
-            return OfflineExecutionResult.ExecutedLocally(
-                actionType = "LOCAL_NOTE",
-                userFeedback = "Note is available in this process's temporary offline cache only; it has not been saved to persistent storage.",
-                outputData = mapOf("key" to noteKey, "content" to noteText, "persistent" to false)
             )
         }
 
@@ -155,6 +130,44 @@ class OfflineIntelligenceCoordinator {
                 "Save and search local notes when persistent app storage is available",
                 "Look up previously saved local facts"
             )
+        )
+    }
+
+    private fun noteRejected(message: String) = OfflineExecutionResult.DegradedExplanation(
+        unsupportedFeature = "Offline note input",
+        userFeedback = message,
+        availableOfflineAlternatives = listOf("Open Memory to create or review your notes."),
+    )
+
+    private suspend fun saveNote(raw: String, context: Context?): OfflineExecutionResult {
+        val text = EpisodicVectorMemory.sanitizeForStorage(raw).trim()
+        if (text.isBlank() || text.length > OfflineNoteCommand.MAX_CHARS) {
+            return noteRejected("That note could not be saved. Try a shorter, non-sensitive note.")
+        }
+        val key = "note_${UUID.randomUUID()}"
+        val app = context?.applicationContext as? JarvisApp
+        if (app != null) {
+            val persisted = try {
+                val id = app.memoryRepository.remember(text, key = key, importance = 0.7f, confidence = 0.9f)
+                id > 0L && app.memoryRepository.findStoredMemory(id)?.let {
+                    it.key == key && it.status == MemoryEntity.STATUS_ACTIVE && it.value == text
+                } == true
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                false
+            }
+            if (persisted) return OfflineExecutionResult.ExecutedLocally(
+                actionType = "LOCAL_NOTE",
+                userFeedback = "Saved and verified in encrypted local memory.",
+                outputData = mapOf("key" to key, "persistent" to true, "verified" to true),
+            )
+        }
+        temporaryNotes.save(key, text)
+        return OfflineExecutionResult.ExecutedLocally(
+            actionType = "LOCAL_NOTE",
+            userFeedback = "Note is available in this process's temporary offline cache only; a persistent save was not verified.",
+            outputData = mapOf("key" to key, "persistent" to false),
         )
     }
 

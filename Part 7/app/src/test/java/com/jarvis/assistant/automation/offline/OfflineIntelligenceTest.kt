@@ -35,6 +35,16 @@ class OfflineIntelligenceTest {
     }
 
     @Test
+    fun `explicit note is not a hardware action and sanitized text stays local`() = runBlocking {
+        val result = coordinator.handleCommandOffline("note: bring a torch. password: fixture-only-value")
+        assertTrue(result is OfflineExecutionResult.ExecutedLocally)
+        assertEquals("LOCAL_NOTE", (result as OfflineExecutionResult.ExecutedLocally).actionType)
+        assertFalse(result.userFeedback.contains("fixture-only-value"))
+        assertTrue(coordinator.searchLocalKnowledge("fixture-only-value").isEmpty())
+        assertTrue(coordinator.searchLocalKnowledge("bring a torch").single().contains("[PROTECTED_CREDENTIAL]"))
+    }
+
+    @Test
     fun `non consequential search is queued without claiming automatic sync`() = runBlocking {
         val result = coordinator.handleCommandOffline("search weather in Tokyo")
         assertTrue(result is OfflineExecutionResult.QueuedForOnline)

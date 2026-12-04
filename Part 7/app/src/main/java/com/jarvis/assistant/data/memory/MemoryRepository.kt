@@ -29,6 +29,7 @@ class MemoryRepository(
     }
     fun getMemoriesByTypeFlow(type: String): Flow<List<MemoryEntity>> = readyFlow { memoryDao.getMemoriesByTypeFlow(type) }
     fun searchMemoriesFlow(query: String): Flow<List<MemoryEntity>> = readyFlow { memoryDao.searchMemoriesFlow(query) }
+    internal suspend fun findStoredMemory(id: Long): MemoryEntity? = readyDao().getMemoryById(id)
     suspend fun searchMemories(query: String): List<MemoryEntity> = readyDao().searchMemories(query)
 
     /**
