@@ -2,3 +2,5 @@
 !app.py
 !requirements.txt
 !Dockerfile
+!constraints.txt
+!task_queue.py

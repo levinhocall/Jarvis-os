@@ -1,0 +1,4 @@
+# FastAPI 0.165.1 passes positional version/schema arguments to the OpenTelemetry logger.
+# OpenTelemetry API 1.46 made those arguments keyword-only; 1.45.3 passed backend CI.
+# Revisit after upgrading FastAPI and running the HTTP protocol tests.
+opentelemetry-api<1.46
