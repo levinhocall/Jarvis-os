@@ -39,6 +39,8 @@ class AutonomousSoftwareEngineeringAgentTest {
         override fun getAllMemoriesFlow(): Flow<List<MemoryEntity>> = flowOf(memories.filter { it.status != MemoryEntity.STATUS_DELETED })
         override fun getActiveMemoriesFlow(): Flow<List<MemoryEntity>> = flowOf(memories.filter { it.status == MemoryEntity.STATUS_ACTIVE })
         override suspend fun getAllMemories(): List<MemoryEntity> = memories.filter { it.status == MemoryEntity.STATUS_ACTIVE }
+        override suspend fun getBackupCandidates(nowMs: Long, limit: Int): List<MemoryEntity> =
+            getAllMemories().filter { (it.expiryTimeMs ?: Long.MAX_VALUE) > nowMs }.take(limit)
         override suspend fun getAllMemoriesForSync(): List<MemoryEntity> = memories.toList()
         override suspend fun getMemoryBySyncId(syncId: String): MemoryEntity? = memories.firstOrNull { it.syncId == syncId }
         override suspend fun getMemoryById(id: Long): MemoryEntity? = memories.firstOrNull { it.id == id }

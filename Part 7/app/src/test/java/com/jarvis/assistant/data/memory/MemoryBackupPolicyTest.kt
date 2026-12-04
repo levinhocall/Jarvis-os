@@ -19,4 +19,29 @@ class MemoryBackupPolicyTest {
     fun `oversized backup is rejected before parsing`() {
         MemoryBackupPolicy.readBoundedJson(ByteArray(17).inputStream(), limitBytes = 16)
     }
+
+    @Test fun `valid UTF8 with a byte order mark imports cleanly`() {
+        assertEquals("[]", MemoryBackupPolicy.readBoundedJson("\uFEFF[]".byteInputStream()))
+    }
+
+    @Test(expected = java.nio.charset.CharacterCodingException::class)
+    fun `invalid encoding fails without substituting characters`() {
+        MemoryBackupPolicy.readBoundedJson(byteArrayOf(0xC3.toByte(), 0x28).inputStream())
+    }
+
+    @Test fun `expired and derived records stay outside the backup`() {
+        assertFalse(MemoryBackupPolicy.notExpired(5L, 5L))
+        assertTrue(MemoryBackupPolicy.notExpired(6L, 5L))
+        assertTrue(MemoryBackupPolicy.notExpired(null, 5L))
+        assertFalse(MemoryBackupPolicy.exportField("syncId"))
+        assertFalse(MemoryBackupPolicy.exportField("embeddingJson"))
+        assertTrue(MemoryBackupPolicy.exportField("value"))
+    }
+
+    @Test fun `export applies byte count not character count`() {
+        assertEquals("é", MemoryBackupPolicy.writeBoundedJson(2) { it.write("é") })
+        assertThrows(IllegalArgumentException::class.java) {
+            MemoryBackupPolicy.writeBoundedJson(1) { it.write("é") }
+        }
+    }
 }

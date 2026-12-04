@@ -257,33 +257,40 @@ class MemoryRepository(
         return readyDao().deleteExpiredMemories(System.currentTimeMillis())
     }
 
-    private val gson = com.google.gson.GsonBuilder().setPrettyPrinting().create()
+    private val gson = com.google.gson.GsonBuilder()
+        .addSerializationExclusionStrategy(object : com.google.gson.ExclusionStrategy {
+            override fun shouldSkipClass(clazz: Class<*>): Boolean = false
+            override fun shouldSkipField(field: com.google.gson.FieldAttributes): Boolean =
+                field.declaringClass == MemoryEntity::class.java && !MemoryBackupPolicy.exportField(field.name)
+        })
+        .create()
 
     suspend fun exportMemoriesAsJson(): String {
-        val list = readyDao().getAllMemories()
-        require(list.size <= 10_000) { "Memory backup exceeds the import record limit." }
-        val json = gson.toJson(list)
-        require(json.toByteArray(Charsets.UTF_8).size <= 5_000_000) {
-            "Memory backup exceeds the import size limit."
-        }
-        return json
+        val list = readyDao().getBackupCandidates(System.currentTimeMillis(), MemoryBackupPolicy.MAX_RECORDS + 1)
+        require(list.size <= MemoryBackupPolicy.MAX_RECORDS) { "Memory backup exceeds the import record limit." }
+        return MemoryBackupPolicy.writeBoundedJson { writer -> gson.toJson(list, writer) }
     }
 
     suspend fun importMemoriesFromJson(jsonStr: String): Int {
         // Imports are untrusted user data. Bound parsing work and restore only active
         // records: superseded/deleted rows must never be resurrected by a backup restore.
-        if (jsonStr.length > 5_000_000) return 0
+        if (jsonStr.length > MemoryBackupPolicy.MAX_BYTES ||
+            jsonStr.toByteArray(Charsets.UTF_8).size > MemoryBackupPolicy.MAX_BYTES
+        ) return 0
         val list = try {
             val type = object : com.google.gson.reflect.TypeToken<List<MemoryEntity?>>() {}.type
             gson.fromJson<List<MemoryEntity?>>(jsonStr, type) ?: emptyList()
         } catch (_: Exception) {
             return 0
         }
-        if (list.size > 10_000) return 0
+        if (list.size > MemoryBackupPolicy.MAX_RECORDS) return 0
 
+        val now = System.currentTimeMillis()
         val activeRecords = list.asSequence()
             .filterNotNull()
-            .filter { it.status == MemoryEntity.STATUS_ACTIVE && !it.key.isNullOrBlank() }
+            .filter { it.status == MemoryEntity.STATUS_ACTIVE && !it.key.isNullOrBlank() &&
+                MemoryBackupPolicy.notExpired(it.expiryTimeMs, now)
+            }
             .groupBy { it.key.trim().lowercase(Locale.ROOT) }
             .values
             .mapNotNull { versions -> versions.maxByOrNull { it.timestamp } }

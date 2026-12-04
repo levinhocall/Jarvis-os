@@ -114,6 +114,31 @@ class MemoryRepositoryTransactionInstrumentedTest {
     }
 
     @Test
+    fun backupExcludesExpiredAndDerivedMetadataAndLegacyRestoreSkipsExpired() = runBlocking {
+        val dao = MemoryDatabase.getInstance(InstrumentationRegistry.getInstrumentation().targetContext).memoryDao()
+        val repository = MemoryRepository(dao)
+        val activeKey = "portable_${UUID.randomUUID()}"
+        val expiredKey = "expired_${UUID.randomUUID()}"
+        val active = repository.remember("Portable backup value", key = activeKey)
+        val expired = repository.remember("Old value", key = expiredKey, expiryTimeMs = 1L)
+        try {
+            val records = com.google.gson.JsonParser.parseString(repository.exportMemoriesAsJson()).asJsonArray
+            val activeRecord = records.first { it.asJsonObject.get("key").asString == activeKey }.asJsonObject
+            assertEquals("Portable backup value", activeRecord.get("value").asString)
+            assertTrue(!activeRecord.has("syncId") && !activeRecord.has("embeddingJson"))
+            assertTrue(records.none { it.asJsonObject.get("key").asString == expiredKey })
+
+            val legacy = com.google.gson.Gson().toJson(listOf(dao.getMemoryById(expired)))
+            dao.permanentlyDeleteMemoryById(expired)
+            assertEquals(0, repository.importMemoriesFromJson(legacy))
+            assertTrue(dao.getMemoriesByKeyIncludingInactive(expiredKey).isEmpty())
+        } finally {
+            dao.permanentlyDeleteMemoryById(active)
+            dao.permanentlyDeleteMemoryById(expired)
+        }
+    }
+
+    @Test
     fun correctingMemoryRefreshesEmbeddingAndRejectsEmptySanitizedContent() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val dao = MemoryDatabase.getInstance(context).memoryDao()

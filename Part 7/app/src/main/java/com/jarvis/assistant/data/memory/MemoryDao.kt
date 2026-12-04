@@ -16,6 +16,11 @@ interface MemoryDao {
     @Query("SELECT * FROM memories WHERE status = 'ACTIVE' ORDER BY pinned DESC, timestamp DESC")
     suspend fun getAllMemories(): List<MemoryEntity>
 
+    @Query("""SELECT * FROM memories WHERE status = 'ACTIVE'
+        AND (expiryTimeMs IS NULL OR expiryTimeMs > :nowMs)
+        ORDER BY pinned DESC, timestamp DESC, id DESC LIMIT :limit""")
+    suspend fun getBackupCandidates(nowMs: Long, limit: Int): List<MemoryEntity>
+
     /** Includes tombstones and superseded rows so remote sync can propagate deletions. */
     @Query("SELECT * FROM memories ORDER BY timestamp ASC, id ASC")
     suspend fun getAllMemoriesForSync(): List<MemoryEntity>

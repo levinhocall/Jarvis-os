@@ -464,6 +464,8 @@ class FakeMemoryDao : MemoryDao {
 
     override suspend fun getAllMemories(): List<MemoryEntity> =
         allRawMemories.filter { it.status == MemoryEntity.STATUS_ACTIVE }
+    override suspend fun getBackupCandidates(nowMs: Long, limit: Int): List<MemoryEntity> =
+        getAllMemories().filter { (it.expiryTimeMs ?: Long.MAX_VALUE) > nowMs }.take(limit)
     override suspend fun getAllMemoriesForSync(): List<MemoryEntity> = allRawMemories.toList()
     override suspend fun getMemoryBySyncId(syncId: String): MemoryEntity? = allRawMemories.firstOrNull { it.syncId == syncId }
     override suspend fun getMemoryById(id: Long): MemoryEntity? = allRawMemories.firstOrNull { it.id == id }
