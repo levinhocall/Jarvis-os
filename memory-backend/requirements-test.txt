@@ -1,2 +1,4 @@
--r requirements.txt
+# Model inference is mocked in protocol tests. Avoid installing the production ML stack.
+fastapi>=0.115,<1.0
+numpy>=1.26,<3.0
 httpx==0.28.1

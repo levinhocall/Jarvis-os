@@ -1,0 +1,40 @@
+name: Verify private memory backend
+on:
+  push:
+    branches: [main]
+    paths: ['memory-backend/**', '.github/workflows/memory-backend-tests.yml']
+  pull_request:
+    paths: ['memory-backend/**', '.github/workflows/memory-backend-tests.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: memory-backend-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  protocol:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Fetch exact source
+        env:
+          SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          [[ "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          git init .
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          git fetch --depth=1 --filter=blob:none origin "$SOURCE_SHA"
+          git sparse-checkout set --cone memory-backend
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+      - name: Verify local auth, storage, and queue behavior
+        working-directory: memory-backend
+        env:
+          PYTHONDONTWRITEBYTECODE: '1'
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/jarvis-memory-tests"
+          py="$RUNNER_TEMP/jarvis-memory-tests/bin/python"
+          "$py" -m pip install --disable-pip-version-check --requirement requirements-test.txt
+          "$py" -m unittest discover -s tests -v
