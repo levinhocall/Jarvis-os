@@ -166,6 +166,7 @@ dependencies {
     implementation("androidx.webkit:webkit:1.12.0")
     // CameraX embedded live preview and in-app image capture.
     implementation("com.google.mlkit:object-detection:17.0.2")
+    implementation("com.google.mlkit:text-recognition:16.0.1")
     val cameraXVersion = "1.6.2"
     implementation("androidx.camera:camera-core:$cameraXVersion")
     implementation("androidx.camera:camera-camera2:$cameraXVersion")
