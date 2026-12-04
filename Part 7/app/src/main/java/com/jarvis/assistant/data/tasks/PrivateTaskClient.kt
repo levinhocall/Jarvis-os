@@ -37,6 +37,7 @@ class PrivateTaskClientException internal constructor(message: String) : IOExcep
 /** Opt-in client for the backend's single local health-check task. Construction performs no I/O. */
 class PrivateTaskClient(origin: String) {
     private val base = parseOrigin(origin)
+    internal val serverOrigin: String get() = base.toString()
 
     suspend fun submitHealthCheck(
         bearerToken: String,
@@ -161,6 +162,9 @@ class PrivateTaskClient(origin: String) {
             ) { invalid }
             return origin.toHttpUrlOrNull() ?: throw IllegalArgumentException(invalid)
         }
+
+        internal fun sameOrigin(first: String?, second: String): Boolean =
+            first != null && runCatching { parseOrigin(first) == parseOrigin(second) }.getOrDefault(false)
 
         internal fun decodeTask(json: JsonObject, expectedId: String?): PrivateTask {
             val id = json.get("id").stringValue() ?: throw invalidResponse()

@@ -11,6 +11,7 @@ import android.widget.TextView
 import androidx.core.content.edit
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.button.MaterialButton
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.jarvis.assistant.R
 import com.jarvis.assistant.data.tasks.PrivateTask
 import com.jarvis.assistant.data.tasks.PrivateTaskClient
@@ -40,7 +41,9 @@ class PrivateTasksActivity : DirectiveActivity() {
         origin = input(getString(R.string.private_tasks_origin), 1).apply {
             setSingleLine(true)
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
-            setText(state.getString("origin", null).orEmpty())
+            setText(state.getString("pending_origin", null)
+                .takeIf { state.contains("pending_key") }
+                ?: state.getString("origin", null).orEmpty())
         }
         token = input(getString(R.string.private_tasks_token), 1).apply {
             setSingleLine(true)
@@ -53,13 +56,17 @@ class PrivateTasksActivity : DirectiveActivity() {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
             setText(state.getString("task_id", null).orEmpty())
         }
-        status = label(getString(R.string.private_tasks_ready)).apply {
+        status = label(getString(
+            if (state.contains("pending_key")) R.string.private_tasks_recovery_pending else R.string.private_tasks_ready,
+        )).apply {
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         }
         buttons += action(getString(R.string.private_tasks_submit)) {
             execute { client, bearer, host, _ ->
-                val existing = state.getString("pending_key", null).takeIf {
-                    state.getString("pending_origin", null) == host
+                val existing = state.getString("pending_key", null)
+                if (existing != null && !PrivateTaskClient.sameOrigin(state.getString("pending_origin", null), host)) {
+                    status.setText(R.string.private_tasks_recovery_other_origin)
+                    return@execute
                 }
                 val key = existing ?: UUID.randomUUID().toString()
                 // An uncertain HTTP result must not create another job on the same button retry.
@@ -69,9 +76,9 @@ class PrivateTasksActivity : DirectiveActivity() {
                     return@execute
                 }
                 val task = client.submitHealthCheck(bearer, key)
-                remember(host, task)
-                state.edit { remove("pending_key"); remove("pending_origin") }
-                render(task)
+                taskId.setText(task.id)
+                if (saveAcknowledgedTask(host, task.id)) render(task)
+                else status.setText(R.string.private_tasks_ack_write_failed)
             }
         }
         buttons += action(getString(R.string.private_tasks_check)) {
@@ -93,6 +100,18 @@ class PrivateTasksActivity : DirectiveActivity() {
                 )
             }
         }
+        buttons += action(getString(R.string.private_tasks_discard_key)) {
+            if (!state.contains("pending_key")) {
+                status.setText(R.string.private_tasks_no_pending)
+                return@action
+            }
+            MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.private_tasks_discard_key)
+                .setMessage(R.string.private_tasks_discard_warning)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(R.string.private_tasks_discard_confirm) { _, _ -> discardRecoveryKey() }
+                .show()
+        }
     }
 
     private fun execute(operation: suspend (PrivateTaskClient, String, String, String) -> Unit) {
@@ -103,7 +122,8 @@ class PrivateTasksActivity : DirectiveActivity() {
             buttons.forEach { it.isEnabled = false }
             status.text = getString(R.string.private_tasks_contacting)
             try {
-                operation(PrivateTaskClient(host), bearer, host, id)
+                val client = PrivateTaskClient(host)
+                operation(client, bearer, client.serverOrigin, id)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: IllegalArgumentException) {
@@ -125,9 +145,32 @@ class PrivateTasksActivity : DirectiveActivity() {
             state.edit().putString("pending_origin", host).putString("pending_key", key).commit()
         }
 
+    // Record the acknowledged task ID and clear recovery in one durable transition.
+    @SuppressLint("UseKtx")
+    private suspend fun saveAcknowledgedTask(host: String, id: String): Boolean =
+        withContext(Dispatchers.IO) {
+            state.edit().putString("origin", host).putString("task_id", id)
+                .remove("pending_origin").remove("pending_key").commit()
+        }
+
+    @SuppressLint("UseKtx") // Report discard only if SharedPreferences confirms the disk write.
+    private fun discardRecoveryKey() {
+        lifecycleScope.launch {
+            buttons.forEach { it.isEnabled = false }
+            try {
+                val discarded = withContext(Dispatchers.IO) {
+                    state.edit().remove("pending_key").remove("pending_origin").commit()
+                }
+                status.setText(if (discarded) R.string.private_tasks_discarded else R.string.private_tasks_discard_failed)
+            } finally {
+                buttons.forEach { it.isEnabled = true }
+            }
+        }
+    }
+
     private fun requireTaskOrigin(host: String, id: String) {
         if (id == state.getString("task_id", null)) {
-            require(host == state.getString("origin", null))
+            require(PrivateTaskClient.sameOrigin(state.getString("origin", null), host))
         }
     }
 

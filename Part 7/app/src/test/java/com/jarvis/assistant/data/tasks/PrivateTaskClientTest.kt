@@ -36,6 +36,14 @@ class PrivateTaskClientTest {
         }
     }
 
+    @Test fun sameServerComparisonCanonicalizesButNeverCrossesOrigins() {
+        assertEquals(true, PrivateTaskClient.sameOrigin("https://Jarvis.example:443/", "https://jarvis.example"))
+        assertEquals(false, PrivateTaskClient.sameOrigin("https://jarvis.example:5443", "https://jarvis.example"))
+        assertEquals(false, PrivateTaskClient.sameOrigin("https://jarvis.example", "https://other.example"))
+        assertEquals(false, PrivateTaskClient.sameOrigin(null, "https://jarvis.example"))
+        assertEquals(false, PrivateTaskClient.sameOrigin("https://user@jarvis.example", "https://jarvis.example"))
+    }
+
     private fun response(state: String, result: String, kind: String = "local_health_check") =
         JsonParser.parseString(
             """{"id":"$ID","kind":"$kind","status":"$state","result":$result}""",
