@@ -30,6 +30,8 @@ class TaskQueue:
     MAX_TASKS_PER_OWNER = 2_000
     MAX_ATTEMPTS = 3
     LEASE_SECONDS = 60
+    RETENTION_SECONDS = 30 * 24 * 60 * 60
+    CLEANUP_BATCH = 64
 
     def __init__(self, path, clock=time.time):
         self.path, self.clock = path, clock
@@ -39,9 +41,19 @@ class TaskQueue:
                 id TEXT PRIMARY KEY, owner TEXT NOT NULL, request_key TEXT NOT NULL,
                 kind TEXT NOT NULL, status TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0,
                 token TEXT, expiry REAL, created REAL NOT NULL, database_reachable INTEGER,
+                terminal_at REAL,
                 UNIQUE(owner, request_key))""")
-            if "database_reachable" not in {row[1] for row in db.execute("PRAGMA table_info(local_task_queue)")}:
+            columns = {row[1] for row in db.execute("PRAGMA table_info(local_task_queue)")}
+            if "database_reachable" not in columns:
                 db.execute("ALTER TABLE local_task_queue ADD COLUMN database_reachable INTEGER")
+            if "terminal_at" not in columns:
+                db.execute("ALTER TABLE local_task_queue ADD COLUMN terminal_at REAL")
+                # Legacy completions have no terminal date: give them the full window after migration.
+                db.execute("""UPDATE local_task_queue SET terminal_at=?
+                              WHERE status IN ('succeeded','failed','cancelled')""", (self.clock(),))
+            db.execute("""CREATE INDEX IF NOT EXISTS local_task_queue_retention
+                       ON local_task_queue(owner,terminal_at,id)
+                       WHERE status IN ('succeeded','failed','cancelled')""")
             db.execute("""CREATE INDEX IF NOT EXISTS local_task_queue_owner_status
                        ON local_task_queue(owner, status, created, id)""")
 
@@ -59,6 +71,14 @@ class TaskQueue:
         if not isinstance(value, str) or not re.fullmatch(r"[A-Za-z0-9_.:-]{1,128}", value):
             raise ValueError("Invalid owner or request key")
 
+    def _purge_expired(self, db, owner, now):
+        """Keep keys for 30 days after completion; prune at most 64 on owner activity."""
+        db.execute("""DELETE FROM local_task_queue WHERE owner=? AND id IN (
+                        SELECT id FROM local_task_queue WHERE owner=? AND terminal_at<=?
+                        AND status IN ('succeeded','failed','cancelled')
+                        ORDER BY terminal_at,id LIMIT ?
+                      )""", (owner, owner, now - self.RETENTION_SECONDS, self.CLEANUP_BATCH))
+
     def enqueue(self, owner, key, kind):
         self._label(owner)
         self._label(key)
@@ -66,6 +86,8 @@ class TaskQueue:
             raise ValueError("Unsupported task kind")
         with self._db() as db:
             db.execute("BEGIN IMMEDIATE")
+            now = self.clock()
+            self._purge_expired(db, owner, now)
             existing = db.execute(
                 "SELECT id,kind FROM local_task_queue WHERE owner=? AND request_key=?", (owner, key)
             ).fetchone()
@@ -80,7 +102,7 @@ class TaskQueue:
             job_id = uuid.uuid4().hex
             db.execute("""INSERT INTO local_task_queue(id,owner,request_key,kind,status,created)
                           VALUES (?,?,?,?,'queued',?)""",
-                       (job_id, owner, key, kind.value, self.clock()))
+                       (job_id, owner, key, kind.value, now))
             return job_id
 
     def claim(self, owner):
@@ -90,9 +112,10 @@ class TaskQueue:
             now = self.clock()
             # Reconcile expired leases before selecting the next task.
             db.execute("""UPDATE local_task_queue SET status=CASE WHEN attempts>=? THEN 'failed'
-                          ELSE 'queued' END,token=NULL,expiry=NULL
+                          ELSE 'queued' END,token=NULL,expiry=NULL,
+                          terminal_at=CASE WHEN attempts>=? THEN ? ELSE NULL END
                           WHERE owner=? AND status='running' AND expiry<=?""",
-                       (self.MAX_ATTEMPTS, owner, now))
+                       (self.MAX_ATTEMPTS, self.MAX_ATTEMPTS, now, owner, now))
             row = db.execute("""SELECT id,kind,attempts FROM local_task_queue
                                  WHERE owner=? AND status='queued' ORDER BY created,id LIMIT 1""",
                              (owner,)).fetchone()
@@ -117,20 +140,24 @@ class TaskQueue:
         with self._db() as db:
             db.execute("BEGIN IMMEDIATE")
             # Only a current, unexpired lease may finish; cancellation fences old workers.
+            now = self.clock()
             return db.execute("""UPDATE local_task_queue SET status=CASE WHEN ? THEN 'succeeded'
                           WHEN ? AND attempts<? THEN 'queued' ELSE 'failed' END,token=NULL,expiry=NULL,
-                          database_reachable=?
+                          database_reachable=?,
+                          terminal_at=CASE WHEN NOT ? AND ? AND attempts<? THEN NULL ELSE ? END
                           WHERE owner=? AND id=? AND kind=? AND status='running' AND token=? AND expiry>?""",
                        (ok, retryable, self.MAX_ATTEMPTS, 1 if database_reachable else None,
-                        owner, lease.job_id, lease.kind.value, lease.token, self.clock())
+                        ok, retryable, self.MAX_ATTEMPTS, now, owner, lease.job_id,
+                        lease.kind.value, lease.token, now)
                               ).rowcount == 1
 
     def cancel(self, owner, job_id):
         self._label(owner)
         with self._db() as db:
-            return db.execute("""UPDATE local_task_queue SET status='cancelled',token=NULL,expiry=NULL
+            db.execute("BEGIN IMMEDIATE")
+            return db.execute("""UPDATE local_task_queue SET status='cancelled',token=NULL,expiry=NULL,terminal_at=?
                          WHERE owner=? AND id=? AND status IN ('queued','running')""",
-                              (owner, job_id)).rowcount == 1
+                              (self.clock(), owner, job_id)).rowcount == 1
 
     def snapshot(self, owner, job_id):
         self._label(owner)

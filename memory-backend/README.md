@@ -112,3 +112,18 @@ A token authorizes one configured owner scope (`JARVIS_MEMORY_SCOPE`), not clien
 ## Durable local task foundation
 
 With owner authentication configured, POST `/v1/tasks` with `kind: "local_health_check"` and a caller-generated `request_key`. The server returns a durable identifier; GET or DELETE `/v1/tasks/{id}` checks status or requests cancellation. A successful GET also reports the fixed result `database_reachable: true` after the worker reads the actual memory table. The worker currently runs only the built-in database health check. No arbitrary commands, uploaded code or network work is exposed. The Android workspace has an opt-in private-server diagnostic for this one job kind; full Dots integration and a deployed server are not yet verified. Queue leases survive process restart and fence stale results. Local ASGI tests are not evidence of a deployed backend.
+
+### Local, verified database snapshots
+
+Run `python3 deploy/backup_sqlite.py memory --data-dir /path/to/data --output /private/backups/memory-date.sqlite3`
+as the local operator with database access. Use `tasks` instead of `memory` for the separate task database.
+The destination directory must already exist, be owner-private (for example, mode 0700), and support
+hard links. The script uses SQLite's online snapshot API, verifies integrity, and will not replace
+an existing backup. The result is a private, unencrypted local file; protect it like the live data.
+If backing up both files, run them separately; the files are not an atomic cross-database snapshot.
+This script does not upload, schedule, or restore backups.
+
+The task queue keeps completed, failed and cancelled jobs and their idempotency keys for at least
+30 days after termination. Submitting a task may then prune up to 64 expired records for that owner.
+Active jobs and personal memory records are not pruned. A pruned task no longer has a status and
+reusing its key may create a new check.
