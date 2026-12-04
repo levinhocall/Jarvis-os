@@ -208,7 +208,11 @@ class ChatFragment : Fragment() {
             return
         }
         val payload = attachment?.let { "[FILE: ${it.fileName}]\n${it.summary}\n\n$text".trim() } ?: text
-        JarvisConversationService.sendTextMessage(payload)
+        val label = text.ifEmpty { getString(R.string.phase2_chat_attachment_name, checkNotNull(attachment).fileName) }
+        if (!JarvisConversationService.sendTextMessage(payload, label)) {
+            Toast.makeText(requireContext(), R.string.phase2_chat_send_unavailable, Toast.LENGTH_SHORT).show()
+            return
+        }
         pendingAttachment = null
         b.etMessageInput.text?.clear()
         renderAttachment()

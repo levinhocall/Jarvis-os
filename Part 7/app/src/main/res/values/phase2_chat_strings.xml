@@ -13,6 +13,7 @@
     <string name="phase2_chat_connect">Open Voice</string>
     <string name="phase2_chat_voice">Open Voice mode</string>
     <string name="phase2_chat_send">Send message</string>
+    <string name="phase2_chat_send_unavailable">Message not sent. Try again when Voice is ready. Your draft is still here.</string>
     <string name="phase2_chat_edit">Copy message into composer</string>
     <string name="phase2_chat_copy">Copy message</string>
     <string name="phase2_chat_attach_error">Could not open that attachment.</string>
