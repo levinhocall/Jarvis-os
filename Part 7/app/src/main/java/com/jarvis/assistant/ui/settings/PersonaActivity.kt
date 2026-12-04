@@ -3,6 +3,10 @@ package com.jarvis.assistant.ui.settings
 import android.os.Bundle
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import com.jarvis.assistant.R
 import android.text.Editable
 import android.text.TextWatcher
 import com.jarvis.assistant.JarvisApp
@@ -22,21 +26,42 @@ class PersonaActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityPersonaBinding.inflate(layoutInflater)
         setContentView(binding.root)
-        ThemeManager.applyDynamicBackground(binding.root)
-
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        ViewCompat.setOnApplyWindowInsetsListener(binding.root) { view, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            val keyboard = insets.getInsets(WindowInsetsCompat.Type.ime())
+            view.setPadding(bars.left, bars.top, bars.right, maxOf(bars.bottom, keyboard.bottom))
+            WindowInsetsCompat.CONSUMED
+        }
+        ViewCompat.requestApplyInsets(binding.root)
         setupUI()
-        loadInitialState()
+        loadInitialState(savedInstanceState)
         setupListeners()
     }
 
     private fun setupUI() {
+        listOf(binding.personaTitle, binding.personaPreviewTitle, binding.personaPresetsTitle,
+            binding.personaNameTitle, binding.personaVoiceTitle).forEach { ViewCompat.setAccessibilityHeading(it, true) }
+        listOf(
+            Triple(binding.cardPersonaJarvis, R.string.phase2_persona_assistant, R.string.phase2_persona_assistant_detail),
+            Triple(binding.cardPersonaGirlfriend, R.string.phase2_persona_pari, R.string.phase2_persona_pari_detail),
+            Triple(binding.cardPersonaBoyfriend, R.string.phase2_persona_kabir, R.string.phase2_persona_kabir_detail),
+            Triple(binding.cardPersonaTechGpt, R.string.phase2_persona_tech, R.string.phase2_persona_tech_detail)
+        ).forEach { (row, label, detail) ->
+            row.contentDescription = getString(R.string.phase2_persona_row, getString(label), getString(detail))
+        }
         binding.btnBack.setOnClickListener {
             finish()
         }
     }
 
-    private fun loadInitialState() {
-        val current = preferences.personality
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString("phase2-persona-draft", currentSelectedPersona)
+    }
+
+    private fun loadInitialState(state: Bundle?) {
+        val current = state?.getString("phase2-persona-draft") ?: preferences.personality
         val initialPersona = when (current) {
             GeminiConstants.PERSONALITY_GIRLFRIEND -> GeminiConstants.PERSONALITY_GIRLFRIEND
             GeminiConstants.PERSONALITY_BOYFRIEND -> GeminiConstants.PERSONALITY_BOYFRIEND
@@ -45,11 +70,11 @@ class PersonaActivity : AppCompatActivity() {
         }
         selectPersona(initialPersona, updateVoiceDefault = false)
 
-        binding.etUserName.setText(preferences.userName.ifBlank { "NAZIB" })
+        binding.etUserName.setText(preferences.configuredDisplayName.orEmpty())
 
         selectVoice(preferences.voice)
         updatePersonaPreview()
-        binding.scrollPersona.post { binding.scrollPersona.scrollTo(0, 0) }
+        if (state == null) binding.scrollPersona.post { binding.scrollPersona.scrollTo(0, 0) }
     }
 
     private fun setupListeners() {
@@ -57,11 +82,11 @@ class PersonaActivity : AppCompatActivity() {
             val choices = com.jarvis.assistant.data.personalization.AssistantPersonality.entries
             val selected = choices.indexOf(com.jarvis.assistant.data.personalization.AssistantPersonality.resolve(currentSelectedPersona))
             com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
-                .setTitle("Conversation personality")
+                .setTitle(R.string.phase2_persona_presets)
                 .setSingleChoiceItems(choices.map { it.displayName }.toTypedArray(), selected) { dialog, index ->
                     selectPersona(choices[index].name, updateVoiceDefault = false)
                     dialog.dismiss()
-                }.setNegativeButton("Cancel", null).show()
+                }.setNegativeButton(android.R.string.cancel, null).show()
         }
         binding.etUserName.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
@@ -84,6 +109,8 @@ class PersonaActivity : AppCompatActivity() {
             selectPersona(GeminiConstants.PERSONALITY_TECHGPT_X, updateVoiceDefault = true)
         }
 
+        binding.rgVoiceGroup.setOnCheckedChangeListener { _, _ -> updatePersonaPreview() }
+
         binding.btnActivatePersona.setOnClickListener {
             saveAndActivate()
         }
@@ -96,6 +123,15 @@ class PersonaActivity : AppCompatActivity() {
         binding.rbSelectGirlfriend.isChecked = (personaKey == GeminiConstants.PERSONALITY_GIRLFRIEND)
         binding.rbSelectBoyfriend.isChecked = (personaKey == GeminiConstants.PERSONALITY_BOYFRIEND)
         binding.rbSelectTechGpt.isChecked = (personaKey == GeminiConstants.PERSONALITY_TECHGPT_X)
+        listOf(
+            binding.cardPersonaJarvis to binding.rbSelectJarvis.isChecked,
+            binding.cardPersonaGirlfriend to binding.rbSelectGirlfriend.isChecked,
+            binding.cardPersonaBoyfriend to binding.rbSelectBoyfriend.isChecked,
+            binding.cardPersonaTechGpt to binding.rbSelectTechGpt.isChecked
+        ).forEach { (row, selected) ->
+            ViewCompat.setStateDescription(row, getString(
+                if (selected) R.string.phase2_persona_selected else R.string.phase2_persona_not_selected))
+        }
 
         if (updateVoiceDefault) {
             when (personaKey) {
@@ -111,14 +147,16 @@ class PersonaActivity : AppCompatActivity() {
     private fun updatePersonaPreview() {
         if (!::binding.isInitialized) return
         val persona = when (currentSelectedPersona) {
+            GeminiConstants.PERSONALITY_ASSISTANT -> getString(R.string.phase2_persona_assistant)
             GeminiConstants.PERSONALITY_GIRLFRIEND -> "Pari"
             GeminiConstants.PERSONALITY_BOYFRIEND -> "Kabir"
-            GeminiConstants.PERSONALITY_TECHGPT_X -> "NAZIB"
+            GeminiConstants.PERSONALITY_TECHGPT_X -> getString(R.string.phase2_persona_tech)
             else -> com.jarvis.assistant.data.personalization.AssistantPersonality.resolve(currentSelectedPersona).displayName
         }
-        val operator = binding.etUserName.text?.toString()?.trim().takeUnless { it.isNullOrBlank() } ?: "NAZIB"
-        binding.tvPersonaPreview.text = "$persona · ${getSelectedVoice()}"
-        binding.tvPersonaGreeting.text = "Ready to help, $operator."
+        val operator = binding.etUserName.text?.toString()?.trim().orEmpty()
+        binding.tvPersonaPreview.text = getString(R.string.phase2_persona_preview, persona, getSelectedVoice())
+        binding.tvPersonaGreeting.text = if (operator.isBlank()) getString(R.string.phase2_persona_greeting_generic)
+            else getString(R.string.phase2_persona_greeting, operator)
     }
 
     private fun selectVoice(voiceName: String) {
@@ -147,7 +185,7 @@ class PersonaActivity : AppCompatActivity() {
         if (!userName.isNullOrBlank()) {
             preferences.userName = userName
         } else {
-            preferences.userName = "NAZIB"
+            preferences.userName = ""
         }
 
         val voice = getSelectedVoice()
@@ -163,7 +201,7 @@ class PersonaActivity : AppCompatActivity() {
 
         Toast.makeText(
             this,
-            "Activated: $personaDisplayName with $voice Voice",
+            getString(R.string.phase2_persona_saved, personaDisplayName, voice),
             Toast.LENGTH_LONG
         ).show()
 

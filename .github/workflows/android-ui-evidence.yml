@@ -1,0 +1,107 @@
+name: Android UI Evidence
+on:
+  workflow_dispatch:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled]
+concurrency:
+  group: android-ui-evidence-${{ github.event.pull_request.head.sha || github.sha }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  capture:
+    if: >-
+      ${{ github.event_name == 'workflow_dispatch' ||
+          (github.event.pull_request.head.repo.full_name == github.repository &&
+           contains(github.event.pull_request.labels.*.name, 'ui-evidence')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      ANDROID_AVD_HOME: /home/runner/.android/avd
+      ANDROID_USER_HOME: /home/runner/.android
+    steps:
+      - name: Fetch source
+        env:
+          SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          git init .
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          git fetch --depth=1 --filter=blob:none origin "$SOURCE_SHA"
+          git sparse-checkout set --cone "Part 7" ".github"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+      - name: Configure Java and Android 16 emulator
+        run: |
+          echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_17_X64/bin" >> "$GITHUB_PATH"
+          mkdir -p "$ANDROID_AVD_HOME"
+          sudo chmod 666 /dev/kvm
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;35.0.0" "emulator" "system-images;android-36;google_apis;x86_64"
+          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --force --name jarvis36 --path "$ANDROID_AVD_HOME/jarvis36.avd" --package "system-images;android-36;google_apis;x86_64"
+      - name: Boot emulator
+        run: |
+          "$ANDROID_HOME/emulator/emulator" -avd jarvis36 -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader -memory 2048 -cores 2 -no-metrics > /tmp/jarvis-emulator.log 2>&1 &
+          emulator_pid=$!
+          for attempt in $(seq 1 60); do
+            if ! kill -0 "$emulator_pid" 2>/dev/null; then tail -100 /tmp/jarvis-emulator.log; exit 1; fi
+            if "$ANDROID_HOME/platform-tools/adb" devices | grep -q "emulator.*device$"; then break; fi
+            sleep 3
+          done
+          for attempt in $(seq 1 120); do
+            if [ "$("$ANDROID_HOME/platform-tools/adb" shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; then exit 0; fi
+            sleep 5
+          done
+          tail -100 /tmp/jarvis-emulator.log
+          exit 1
+      - name: Capture real application screens on a fresh emulator
+        working-directory: 'Part 7'
+        run: >-
+          ./gradlew :app:connectedDebugAndroidTest --no-daemon --stacktrace
+          -Pandroid.testInstrumentationRunnerArguments.class=com.jarvis.assistant.ui.PhaseTwoEvidenceInstrumentedTest
+          -Pandroid.testInstrumentationRunnerArguments.phase2Evidence=true
+      - name: Verify and capture a wide Android viewport
+        run: bash 'Part 7/scripts/verify-phase-two-wide-emulator.sh'
+      - name: Collect and validate disposable-emulator evidence
+        run: |
+          set -euo pipefail
+          adb="$ANDROID_HOME/platform-tools/adb"
+          root="$GITHUB_WORKSPACE/.ci-ui-evidence"
+          mkdir -p "$root"
+          git rev-parse HEAD > "$root/SOURCE_COMMIT"
+          evidence="/sdcard/Download/JarvisPhase2Evidence"
+          for screen in home chat chat-history chat-history-results voice settings coding controls memory permissions hands-free privacy-shield tools tools-no-results personalization ai-providers voice-enrollment-denied notification-history-denied home-light chat-light home-amoled chat-amoled home-wide chat-wide tools-wide; do
+            timeout 30 "$adb" pull "$evidence/$screen.png" "$root/$screen.png"
+          done
+          if "$adb" shell test -s "$evidence/setup.png"; then
+            timeout 30 "$adb" pull "$evidence/setup.png" "$root/setup.png"
+          fi
+          timeout 30 "$adb" pull "$evidence/emulator-launch-observations.txt" "$root/emulator-launch-observations.txt"
+          test -s "$root/emulator-launch-observations.txt"
+          timeout 30 "$adb" pull "$evidence/emulator-window-frame-metrics.txt" "$root/emulator-window-frame-metrics.txt"
+          test -s "$root/emulator-window-frame-metrics.txt"
+          python3 - "$root" <<'PYPNG'
+          import pathlib, struct, sys
+          for image in sorted(pathlib.Path(sys.argv[1]).glob('*.png')):
+              data = image.read_bytes()
+              assert data.startswith(b"\x89PNG\r\n\x1a\n"), image.name
+              assert data.endswith(b"IEND\xaeB`\x82"), image.name
+              width, height = struct.unpack(">II", data[16:24])
+              assert width >= 300 and height >= 300, (image.name, width, height)
+              print(f"{image.name}: {width}x{height}, {len(data)} bytes")
+          PYPNG
+      - name: Install locked CI artifact SDK
+        working-directory: .github/actions/ci-services
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Upload source-linked screenshot archive
+        uses: ./.github/actions/ci-services
+        with:
+          mode: ui-screenshots
+          name: jarvis-ui-screenshots
+      - name: Verify large text, landscape and Chat IME on disposable emulator
+        run: bash 'Part 7/scripts/verify-phase-two-adaptive-emulator.sh'
+      - name: Capture failure diagnostics
+        if: failure()
+        run: |
+          tail -100 /tmp/jarvis-emulator.log || true
+          timeout 20 "$ANDROID_HOME/platform-tools/adb" logcat -d -b crash || true
+          find 'Part 7/app/build/outputs/androidTest-results' -name '*.xml' -exec cat {} \; || true

@@ -19,18 +19,23 @@ import com.jarvis.assistant.JarvisApp
 import com.jarvis.assistant.R
 import com.jarvis.assistant.data.memory.MemoryEntity
 import com.jarvis.assistant.databinding.ActivityMemoryBinding
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.activity.result.contract.ActivityResultContracts
 import com.jarvis.assistant.data.memory.MemoryBackupPolicy
-import java.util.Locale
 
 class MemoryActivity : AppCompatActivity() {
     private val storageErrors = kotlinx.coroutines.CoroutineExceptionHandler { _, error ->
-        val message = com.jarvis.assistant.core.diagnostics.StorageHealth.record(error)
-        runOnUiThread { if (::binding.isInitialized) { binding.tvNoMemories.visibility = View.VISIBLE; binding.tvNoMemories.text = message } }
+        com.jarvis.assistant.core.diagnostics.StorageHealth.record(error)
+        runOnUiThread {
+            if (!isFinishing && !isDestroyed) {
+                Toast.makeText(this, R.string.memory_workspace_write_error, Toast.LENGTH_LONG).show()
+            }
+        }
     }
 
     private lateinit var binding: ActivityMemoryBinding
@@ -40,6 +45,9 @@ class MemoryActivity : AppCompatActivity() {
     private var allMemories: List<MemoryEntity> = emptyList()
     private var selectedCategory: String = "All"
     private var searchQuery: String = ""
+    private var loadJob: Job? = null
+    private var loadState = LoadState.Loading
+    private enum class LoadState { Loading, Loaded, Failed }
 
     private val exportBackup = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) transferBackup(uri, export = true)
@@ -82,12 +90,18 @@ class MemoryActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityMemoryBinding.inflate(layoutInflater)
         setContentView(binding.root)
-        com.jarvis.assistant.util.ThemeManager.applyDynamicBackground(binding.root)
-
+        androidx.core.view.ViewCompat.setAccessibilityHeading(binding.tvMemoryTitle, true)
+        androidx.core.view.ViewCompat.setAccessibilityHeading(binding.tvMemoryCount, true)
+        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
         androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(binding.root) { view, insets ->
-            val bars = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars())
-            view.setPadding(bars.left, bars.top, bars.right, bars.bottom); insets
+            val bars = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars() or
+                androidx.core.view.WindowInsetsCompat.Type.displayCutout())
+            val ime = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.ime())
+            view.setPadding(bars.left, bars.top, bars.right, maxOf(bars.bottom, ime.bottom))
+            androidx.core.view.WindowInsetsCompat.CONSUMED
         }
+        androidx.core.view.ViewCompat.requestApplyInsets(binding.root)
+        selectedCategory = savedInstanceState?.getString(KEY_MEMORY_CATEGORY) ?: "All"
         setupToolbar()
         setupRecyclerView()
         setupCategoryChips()
@@ -95,9 +109,15 @@ class MemoryActivity : AppCompatActivity() {
         observeMemories()
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putString(KEY_MEMORY_CATEGORY, selectedCategory)
+        super.onSaveInstanceState(outState)
+    }
+
     private fun setupToolbar() {
         binding.btnBack.setOnClickListener { finish() }
         binding.btnAddMemory.setOnClickListener { showAddMemoryDialog() }
+        binding.btnRetryMemories.setOnClickListener { observeMemories() }
         binding.btnImportMemories.setOnClickListener { importBackup.launch(arrayOf("application/json", "text/plain")) }
         binding.btnExportMemories.setOnClickListener {
             MaterialAlertDialogBuilder(this)
@@ -128,6 +148,8 @@ class MemoryActivity : AppCompatActivity() {
             Pair(binding.chipCategoryNotes, MemoryEntity.CATEGORY_NOTES)
         )
 
+        updateChipStyles(chips, chips.firstOrNull { it.second == selectedCategory }?.first
+            ?: binding.chipCategoryAll)
         for ((view, category) in chips) {
             view.setOnClickListener {
                 selectedCategory = category
@@ -147,7 +169,8 @@ class MemoryActivity : AppCompatActivity() {
         val secondaryColor = if (tvSecondary.data != 0) tvSecondary.data else ContextCompat.getColor(this, R.color.text_secondary)
 
         for ((view, _) in chips) {
-            if (view == selectedView) {
+            view.isSelected = view == selectedView
+            if (view.isSelected) {
                 view.setBackgroundResource(R.drawable.bg_chip_selected)
                 view.setTextColor(accentColor)
             } else {
@@ -169,9 +192,21 @@ class MemoryActivity : AppCompatActivity() {
     }
 
     private fun observeMemories() {
-        lifecycleScope.launch(storageErrors) {
-            memoryRepo.getAllMemoriesFlow().collectLatest { memories ->
-                allMemories = memories
+        loadJob?.cancel()
+        loadState = LoadState.Loading
+        filterAndDisplay()
+        loadJob = lifecycleScope.launch {
+            try {
+                memoryRepo.getAllMemoriesFlow().collectLatest { memories ->
+                    allMemories = memories
+                    loadState = LoadState.Loaded
+                    filterAndDisplay()
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                com.jarvis.assistant.core.diagnostics.StorageHealth.record(error)
+                loadState = LoadState.Failed
                 filterAndDisplay()
             }
         }
@@ -190,14 +225,23 @@ class MemoryActivity : AppCompatActivity() {
             matchesCategory && matchesSearch
         }
 
-        binding.tvMemoryCount.text = "SAVED MEMORIES (${filtered.size})"
+        binding.tvMemoryCount.visibility = if (loadState == LoadState.Loaded) View.VISIBLE else View.GONE
+        binding.tvMemoryCount.text = resources.getQuantityString(
+            R.plurals.memory_workspace_count, filtered.size, filtered.size)
         adapter.submitList(filtered)
 
-        if (filtered.isEmpty()) {
-            binding.tvNoMemories.visibility = View.VISIBLE
-        } else {
-            binding.tvNoMemories.visibility = View.GONE
+        val status = when (loadState) {
+            LoadState.Loading -> R.string.memory_workspace_loading
+            LoadState.Failed -> R.string.memory_workspace_read_error
+            LoadState.Loaded -> when {
+                filtered.isNotEmpty() -> null
+                searchQuery.isNotBlank() || selectedCategory != "All" -> R.string.memory_workspace_no_match
+                else -> R.string.memory_workspace_empty
+            }
         }
+        binding.tvNoMemories.visibility = if (status == null) View.GONE else View.VISIBLE
+        if (status != null) binding.tvNoMemories.setText(status)
+        binding.btnRetryMemories.visibility = if (loadState == LoadState.Failed) View.VISIBLE else View.GONE
     }
 
     private fun showAddMemoryDialog() {
@@ -327,5 +371,8 @@ class MemoryActivity : AppCompatActivity() {
             }
             .setNegativeButton("CANCEL", null)
             .show()
+    }
+    private companion object {
+        const val KEY_MEMORY_CATEGORY = "memory.workspace.category"
     }
 }

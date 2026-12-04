@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phase2_privacy_title">Privacy &amp; data</string>
+    <string name="phase2_privacy_intro">See what stays on this device and what may be sent to a provider.</string>
+    <string name="phase2_privacy_local_title">On this device</string>
+    <string name="phase2_privacy_local_description">JARVIS keeps conversation history, long-term memory and mission records in its encrypted local database. API credentials use Android Keystore-backed encryption. Voice-profile matching runs on your device. This build does not require a JARVIS account.</string>
+    <string name="phase2_privacy_provider_title">When you use connected features</string>
+    <string name="phase2_privacy_provider_description">When you use cloud AI, web search or other connected features, JARVIS may send relevant prompts, files, images or action data to the selected service. That service handles the data under its own privacy policy. For Gemini Live, the provider is Google.</string>
+    <string name="phase2_privacy_links_title">Source and community</string>
+    <string name="phase2_privacy_links_description">These links open outside JARVIS.</string>
+    <string name="phase2_privacy_source">View source on GitHub</string>
+    <string name="phase2_privacy_official_telegram">Telegram: release updates</string>
+    <string name="phase2_privacy_telegram">Telegram: discussion group</string>
+    <string name="phase2_privacy_instagram">Instagram: JARVIS updates</string>
+    <string name="phase2_privacy_youtube">YouTube: tutorials and demos</string>
+    <string name="phase2_privacy_link_unavailable">No browser or app can open this link.</string>
+    <string name="phase2_privacy_back">Back</string>
+</resources>

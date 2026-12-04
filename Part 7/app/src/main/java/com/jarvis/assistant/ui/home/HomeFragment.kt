@@ -26,6 +26,7 @@ import com.jarvis.assistant.util.LocationWeatherHelper
 import com.jarvis.assistant.util.PermissionHelper
 import android.content.res.ColorStateList
 import androidx.core.content.ContextCompat
+import androidx.core.content.edit
 import com.jarvis.assistant.R
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
@@ -64,13 +65,12 @@ class HomeFragment : Fragment() {
         _binding = FragmentHomeBinding.inflate(inflater, container, false)
         val deck = android.widget.LinearLayout(requireContext()).apply {
             orientation = android.widget.LinearLayout.VERTICAL
-            addView(binding.root, android.widget.LinearLayout.LayoutParams(-1,
-                (resources.displayMetrics.heightPixels * 0.88f).toInt().coerceAtLeast((660 * resources.displayMetrics.density).toInt())))
+            addView(binding.root, android.widget.LinearLayout.LayoutParams(-1, minimumHeroHeight()))
             addView(com.jarvis.assistant.ui.directives.DirectiveGrid.create(requireContext()))
         }
         val scrollingDeck = androidx.core.widget.NestedScrollView(requireContext()).apply {
             isFillViewport = true
-            com.jarvis.assistant.util.ThemeManager.applyDynamicBackground(this)
+            setBackgroundColor(homeBackground())
             addView(deck)
             // Home fills exactly one screen; the directive grid sits below the fold instead of peeking under the dock.
             addOnLayoutChangeListener { v, _, top, _, bottom, _, _, _, _ ->
@@ -78,8 +78,9 @@ class HomeFragment : Fragment() {
                 v.post {
                     val b = _binding ?: return@post
                     val lp = b.root.layoutParams
-                    if (screenHeight > 0 && lp.height != screenHeight) {
-                        lp.height = screenHeight
+                    val heroHeight = maxOf(screenHeight, minimumHeroHeight())
+                    if (lp.height != heroHeight) {
+                        lp.height = heroHeight
                         b.root.layoutParams = lp
                     }
                 }
@@ -91,13 +92,12 @@ class HomeFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         (view as? com.jarvis.assistant.ui.wallpaper.InAppWallpaper)?.let { viewLifecycleOwner.lifecycle.addObserver(it) }
-        com.jarvis.assistant.util.ThemeManager.applyDynamicBackground(binding.root)
+        binding.root.setBackgroundColor(homeBackground())
         createTaskFallbackPanel()
+        androidx.core.view.ViewCompat.setAccessibilityHeading(binding.phase2HomeTitle, true)
 
         // Top Navigation
-        binding.btnTopChat.setOnClickListener {
-            (activity as? MainActivity)?.selectTab(MainActivity.TAB_CHAT)
-        }
+        binding.btnTopChat.setOnClickListener { openWorkspace() }
 
         binding.btnTopSettings.setOnClickListener {
             (activity as? MainActivity)?.selectTab(MainActivity.TAB_SETTINGS)
@@ -118,6 +118,7 @@ class HomeFragment : Fragment() {
             }
         }
 
+        binding.phase2HomeOrb.setHomeAccent(true)
         setupOrbWebView()
         setupRealisticAvatar()
         setupMockupControls()
@@ -178,13 +179,14 @@ class HomeFragment : Fragment() {
         binding.orbContainer.setOnClickListener { (activity as? MainActivity)?.handleMicOrOrbClick() }
         binding.orbContainer.setOnLongClickListener { (activity as? MainActivity)?.handleHoldMicOrOrb(); true }
         orbHost = com.jarvis.assistant.ui.orb.OrbWebHost(binding.orbContainer, binding.orbWebView)
+        orbitalVisibility()
         setOrbTheme(preferences.appTheme, preferences.customThemeColor)
     }
 
     private fun syncOrbMotion() {
         orbHost?.reloadIfChanged()
         val plasma = orbHost?.isPlasma == true
-        _binding?.orbHaloRing?.visibility = if (plasma) View.GONE else View.VISIBLE
+        orbitalVisibility()
         _binding?.waveLeft?.visibility = if (plasma) View.INVISIBLE else View.VISIBLE
         _binding?.waveRight?.visibility = if (plasma) View.INVISIBLE else View.VISIBLE
         renderPlasmaStatus()
@@ -210,7 +212,7 @@ class HomeFragment : Fragment() {
             (activity as? MainActivity)?.handleHoldMicOrOrb()
             true
         }
-        binding.btnBarKeyboard.setOnClickListener { (activity as? MainActivity)?.selectTab(MainActivity.TAB_CHAT) }
+        binding.btnBarKeyboard.setOnClickListener { (activity as? MainActivity)?.openChatComposer() }
         binding.btnBarVoice.setOnClickListener {
             startActivity(Intent(requireContext(), com.jarvis.assistant.ui.directives.VoiceModeActivity::class.java))
         }
@@ -242,8 +244,7 @@ class HomeFragment : Fragment() {
         val girl = false // AI girl removed from Home; Orb/Ghost stage always shown
         b.realisticAvatar.hapticsEnabled = preferences.hapticFeedbackEnabled
         b.realisticAvatar.visibility = if (girl) View.VISIBLE else View.GONE
-        b.orbHaloRing.visibility = if (girl || orbHost?.isPlasma == true) View.GONE else View.VISIBLE
-        orbHost?.setVisible(!girl && !isHidden && isResumed)
+        orbitalVisibility()
     }
 
     fun setOrbState(state: String) {
@@ -253,7 +254,7 @@ class HomeFragment : Fragment() {
 
     fun setOrbTheme(themeKey: String, customHex: String?) {
         val currentContext = context ?: return
-        val mapped = if (themeKey in setOf("system", "light", "dark"))
+        val mapped = if (themeKey == "amoled") "dark" else if (themeKey in setOf("system", "light", "dark"))
             com.jarvis.assistant.util.ThemeManager.resolveThemeKey(currentContext, themeKey)
         else when (preferences.orbPreset) { "aura" -> "dark"; "crimson" -> "red"; "midnight" -> "midnight"; else -> "light" }
         orbHost?.setTheme(mapped, if (themeKey == "custom") customHex else null)
@@ -268,14 +269,23 @@ class HomeFragment : Fragment() {
 
     private fun renderPlasmaStatus() {
         val b = _binding ?: return
-        if (orbHost?.isPlasma != true) return
+        if (orbHost?.isPlasma != true && usesConfiguredOrb()) return
         val facts = com.jarvis.assistant.background.JarvisConversationService.voicePresentation.value
         val state = com.jarvis.assistant.ui.orb.OrbPresentationMapper.map(facts, android.os.SystemClock.elapsedRealtime())
-        val label = com.jarvis.assistant.ui.orb.OrbPresentationLabels.status(requireContext(), facts)
+        val standby = !facts.active && com.jarvis.assistant.background.JarvisConversationService.isStandby.value
+        val liveError = com.jarvis.assistant.background.JarvisConversationService.liveError.value
+        val label = when {
+            liveError != null -> getString(R.string.plasma_error)
+            state.reason != null || facts.active ->
+                com.jarvis.assistant.ui.orb.OrbPresentationLabels.status(requireContext(), facts)
+            standby -> getString(R.string.phase2_home_voice_standby)
+            else -> ""
+        }
         if (b.tvListeningStatus.text.toString() != label) b.tvListeningStatus.text = label
+        b.tvListeningStatus.visibility = if (label.isBlank()) View.GONE else View.VISIBLE
         val explanation = state.reason ?: getString(if (facts.active) R.string.plasma_home_active_hint else R.string.plasma_home_idle_hint)
         if (b.tvHoldHint.text.toString() != explanation) b.tvHoldHint.text = explanation
-        b.tvHoldHint.visibility = View.VISIBLE
+        b.tvHoldHint.visibility = if (facts.active || state.reason != null) View.VISIBLE else View.GONE
         b.tvListeningStatus.setTextColor(com.google.android.material.color.MaterialColors.getColor(b.tvListeningStatus, R.attr.themeTextPrimary))
         b.micRing.setMode(when {
             !facts.active -> MicRingView.Mode.OFF
@@ -290,8 +300,7 @@ class HomeFragment : Fragment() {
     override fun onResume() {
         super.onResume()
         syncOrbMotion()
-        com.jarvis.assistant.util.ThemeManager.applyDynamicBackground(binding.root)
-        orbHost?.setVisible(!isHidden)
+        orbitalVisibility()
         applyAvatarMode()
         renderTaskFallback(com.jarvis.assistant.automation.agent.AgentTaskEngine.taskState.value)
 
@@ -332,6 +341,7 @@ class HomeFragment : Fragment() {
     override fun onPause() {
         super.onPause()
         orbHost?.setVisible(false)
+        _binding?.phase2HomeOrb?.visibility = View.INVISIBLE
     }
 
     override fun onHiddenChanged(hidden: Boolean) {
@@ -339,13 +349,11 @@ class HomeFragment : Fragment() {
         if (!hidden) syncOrbMotion()
         if (!hidden && _binding != null) {
             binding.root.visibility = View.VISIBLE
-            orbHost?.setVisible(isResumed)
             applyAvatarMode()
-            com.jarvis.assistant.util.ThemeManager.applyDynamicBackground(binding.root)
             setOrbTheme(preferences.appTheme, preferences.customThemeColor)
             updateHomeHeaderAndVoiceStatus()
         } else if (hidden && _binding != null) {
-            orbHost?.setVisible(false)
+            orbitalVisibility()
             binding.root.visibility = View.GONE
         }
     }
@@ -400,15 +408,9 @@ class HomeFragment : Fragment() {
 
     private fun updateHomeHeaderAndVoiceStatus() {
         if (_binding == null) return
-        val userName = preferences.userName.ifBlank { "NAZIB" }
-        val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
-        val timeGreeting = when (hour) {
-            in 4..11 -> "Good morning"
-            in 12..16 -> "Good afternoon"
-            in 17..21 -> "Good evening"
-            else -> "Welcome back"
-        }
-        binding.tvGreeting.text = "$timeGreeting, $userName"
+        val userName = preferences.configuredDisplayName.orEmpty()
+        binding.tvGreeting.text = if (userName.isBlank()) getString(R.string.phase2_home_hello)
+            else getString(R.string.phase2_home_hello_name, userName)
 
         val currentLang = preferences.language.ifBlank { "Auto" }
         binding.tvQuickLanguageStatus.text = if (currentLang.contains("Auto", ignoreCase = true)) "Auto" else currentLang
@@ -436,10 +438,18 @@ class HomeFragment : Fragment() {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch {
                     com.jarvis.assistant.background.JarvisConversationService.voicePresentation.collect { facts ->
-                        orbHost?.submit(facts)
+                        if (usesConfiguredOrb()) orbHost?.submit(facts)
+                        else binding.phase2HomeOrb.submit(facts)
                         val description = com.jarvis.assistant.ui.orb.OrbPresentationLabels.status(requireContext(), facts)
                         if (binding.orbContainer.contentDescription != description) binding.orbContainer.contentDescription = description
                         renderPlasmaStatus()
+                    }
+                }
+                launch {
+                    com.jarvis.assistant.automation.mission.MissionEngine.activeMission.collect { mission ->
+                        binding.phase2HomeOrb.setExecuting(
+                            mission?.status == com.jarvis.assistant.automation.mission.MissionOverallStatus.EXECUTING
+                        )
                     }
                 }
                 launch {
@@ -476,7 +486,8 @@ class HomeFragment : Fragment() {
                         HomeStatusState(isOn, isMuted, state, isStandby)
                     }.collect { status ->
                         updateMicVisuals(status)
-                        if (orbHost?.isPlasma == true) { renderPlasmaStatus(); return@collect }
+                        if (!usesConfiguredOrb() || orbHost?.isPlasma == true) { renderPlasmaStatus(); return@collect }
+                        binding.tvListeningStatus.visibility = View.VISIBLE
                         if (!status.isOn) {
                             setOrbState("sleeping")
                             binding.tvListeningStatus.text = "JARVIS OFF • TAP TO START"
@@ -683,6 +694,7 @@ class HomeFragment : Fragment() {
                 launch {
                     viewModel.connectionStatus.collect { status ->
                         if (status.startsWith("ERROR")) {
+                            binding.tvListeningStatus.visibility = View.VISIBLE
                             binding.tvListeningStatus.text = status
                             binding.dotStatusGlow.backgroundTintList = ColorStateList.valueOf(
                                 Color.parseColor("#EF4444")
@@ -800,6 +812,48 @@ class HomeFragment : Fragment() {
         }
         taskFallbackText?.text = "${snapshot.originalGoal}\n${snapshot.progressPercentage}% · ${snapshot.currentStatus.replace('_', ' ')}\nCurrent: $activeStep\n$checklist"
     }
+
+    // Appearance preferences for the configured Web renderer are left untouched.
+    private fun homeVisualSettings() = requireContext().getSharedPreferences(
+        "jarvis_home_presentation", android.content.Context.MODE_PRIVATE
+    )
+
+    private fun usesConfiguredOrb() = homeVisualSettings().getBoolean("configured_orb", false)
+
+    private fun orbitalVisibility() {
+        val b = _binding ?: return
+        val visible = !isHidden && isResumed
+        val configured = usesConfiguredOrb()
+        if (configured &&
+            com.jarvis.assistant.util.ThemeManager.resolveThemeKey(requireContext(), preferences.appTheme) == "dark"
+        ) b.orbContainer.setBackgroundResource(R.drawable.bg_premium_night)
+        else b.orbContainer.background = null
+        b.phase2HomeOrb.visibility = if (visible && !configured) View.VISIBLE else View.INVISIBLE
+        b.orbHaloRing.visibility = if (visible && configured && orbHost?.isPlasma != true) View.VISIBLE else View.GONE
+        if (visible && !configured) b.phase2HomeOrb.submit(
+            com.jarvis.assistant.background.JarvisConversationService.voicePresentation.value
+        )
+        orbHost?.setVisible(visible && configured)
+    }
+
+    private fun openWorkspace() {
+        val configured = usesConfiguredOrb()
+        (activity as? MainActivity)?.showWorkspaceMenu(
+            showVision = { binding.btnScreenShareQuick.performClick() },
+            orbLabel = if (configured) R.string.phase2_home_use_premium_orb else R.string.phase2_home_use_configured_orb,
+            toggleOrb = {
+                homeVisualSettings().edit { putBoolean("configured_orb", !configured) }
+                orbitalVisibility()
+                renderPlasmaStatus()
+            }
+        )
+    }
+
+    private fun minimumHeroHeight(): Int = dp(400 + ((resources.configuration.fontScale - 1f).coerceAtLeast(0f) * 140).toInt())
+
+    private fun homeBackground(): Int = com.jarvis.assistant.util.ThemeManager.getThemeBgColor(
+        preferences.appTheme, preferences.customThemeColor
+    )
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 

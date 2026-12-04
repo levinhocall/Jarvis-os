@@ -2,6 +2,7 @@ package com.jarvis.assistant.ui.chat
 
 import android.view.LayoutInflater
 import android.view.ViewGroup
+import androidx.core.view.isVisible
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
@@ -26,6 +27,8 @@ class ChatAdapter : ListAdapter<ChatTurn, ChatAdapter.ChatViewHolder>(DiffCallba
     class ChatViewHolder(private val binding: ItemChatTurnBinding) : RecyclerView.ViewHolder(binding.root) {
         fun bind(turn: ChatTurn) {
             binding.tvTimestamp.text = turn.formattedTime
+            binding.boxUserMessage.isVisible = turn.userTranscript.isNotBlank()
+            binding.boxJarvisMessage.isVisible = turn.jarvisResponse.isNotBlank()
             binding.tvUserTranscript.text = turn.userTranscript
             binding.tvJarvisResponse.text = turn.jarvisResponse
         }

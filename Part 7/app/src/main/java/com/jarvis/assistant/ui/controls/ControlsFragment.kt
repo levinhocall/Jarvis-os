@@ -14,11 +14,13 @@ import android.view.ViewGroup
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.jarvis.assistant.JarvisApp
+import com.jarvis.assistant.R
 import com.jarvis.assistant.audio.MicrophoneOwnership
 import com.jarvis.assistant.automation.accessibility.AccessibilityHealthModel
 import com.jarvis.assistant.automation.accessibility.JarvisAccessibilityService
@@ -26,18 +28,18 @@ import com.jarvis.assistant.background.JarvisConversationService
 import com.jarvis.assistant.databinding.FragmentControlsBinding
 import com.jarvis.assistant.ui.home.MainActivity
 import com.jarvis.assistant.ui.permission.PermissionActivity
-import com.jarvis.assistant.util.ThemeManager
 import com.jarvis.assistant.util.VisualMotionSettings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
 
 class ControlsFragment : Fragment() {
     private var binding: FragmentControlsBinding? = null
     private val app get() = requireActivity().application as JarvisApp
     private val cameraPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) toggleTorch() else notice("Camera permission is needed for the flashlight.")
+        if (granted) toggleTorch() else context?.let { notice(it.getString(R.string.controls_camera_permission)) }
     }
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, state: Bundle?): View =
@@ -45,7 +47,15 @@ class ControlsFragment : Fragment() {
 
     override fun onViewCreated(view: View, state: Bundle?) {
         val b = binding ?: return
-        ThemeManager.applyDynamicBackground(b.root)
+        listOf(
+            b.tvControlsTitle, b.tvControlsStatusTitle, b.tvControlsDeviceTitle,
+            b.tvControlsAssistantTitle, b.tvControlsWorkspacesTitle, b.tvControlsAppearanceTitle
+        ).forEach { ViewCompat.setAccessibilityHeading(it, true) }
+        val checking = getString(R.string.controls_checking)
+        b.tvControlVoice.text = getString(R.string.controls_status_voice, checking)
+        b.tvControlMic.text = getString(R.string.controls_status_mic, checking)
+        b.tvControlAccessibility.text = getString(R.string.controls_status_accessibility, checking)
+        b.btnControlsBack.setOnClickListener { (activity as? MainActivity)?.selectTab(MainActivity.TAB_HOME) }
         b.btnRefreshControls.setOnClickListener { refreshSystemStatus() }
         b.btnControlTorch.setOnClickListener {
             if (ContextCompat.checkSelfPermission(requireContext(), Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) toggleTorch()
@@ -65,14 +75,37 @@ class ControlsFragment : Fragment() {
         b.switchReducedMotion.setOnCheckedChangeListener { _, enabled -> VisualMotionSettings.setPreference(requireContext(), enabled) }
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                launch { JarvisConversationService.connectionStatus.collect { binding?.tvControlVoice?.text = "Voice connection: ${it.lowercase().replace('_', ' ')}" } }
-                launch { MicrophoneOwnership.owner.collect { binding?.tvControlMic?.text = "Microphone: ${it?.name?.lowercase()?.replace('_', ' ') ?: "idle"}" } }
+                launch {
+                    combine(
+                        JarvisConversationService.isSessionOn,
+                        JarvisConversationService.connectionStatus
+                    ) { running, status ->
+                        when {
+                            !running -> getString(R.string.controls_voice_idle)
+                            status.equals("ready", ignoreCase = true) ->
+                                getString(R.string.controls_voice_connecting)
+                            else -> status.lowercase().replace('_', ' ')
+                        }
+                    }.collect { label ->
+                        binding?.tvControlVoice?.text = getString(R.string.controls_status_voice, label)
+                    }
+                }
+                launch {
+                    MicrophoneOwnership.owner.collect { owner ->
+                        val state = owner?.name?.lowercase()?.replace('_', ' ') ?: getString(R.string.controls_mic_idle)
+                        binding?.tvControlMic?.text = getString(R.string.controls_status_mic, state)
+                    }
+                }
                 launch { AccessibilityHealthModel.state.collect { renderAccessibility() } }
                 launch { app.memoryRepository.getAllMemoriesFlow().catch { error ->
                     if (error is kotlinx.coroutines.CancellationException) throw error
                     com.jarvis.assistant.core.diagnostics.StorageHealth.record(error)
-                    binding?.tvControlMemory?.text = "Local memory unavailable · data retained · open Diagnostics"
-                }.collect { binding?.tvControlMemory?.text = "${it.size} saved memories · stored on this phone" } }
+                    binding?.tvControlMemory?.setText(R.string.controls_memory_read_error)
+                }.collect { memories ->
+                    binding?.tvControlMemory?.text = getString(
+                        R.string.controls_status_memory,
+                        resources.getQuantityString(R.plurals.controls_memory_count, memories.size, memories.size))
+                } }
             }
         }
     }
@@ -88,8 +121,12 @@ class ControlsFragment : Fragment() {
             val battery = context.getSystemService(BatteryManager::class.java)
             val level = battery?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)?.takeIf { it in 0..100 }
             val free = runCatching { StatFs(context.filesDir.path).availableBytes }.getOrNull()
-            val status = "${level?.let { "$it% battery" } ?: "Battery unavailable"} · " +
-                (free?.let { android.text.format.Formatter.formatFileSize(context, it) + " free" } ?: "Storage unavailable")
+            val batteryText = level?.let { context.getString(R.string.controls_battery_percent, it) }
+                ?: context.getString(R.string.controls_battery_unknown)
+            val storageText = free?.let {
+                context.getString(R.string.controls_storage_free, android.text.format.Formatter.formatFileSize(context, it))
+            } ?: context.getString(R.string.controls_storage_unknown)
+            val status = context.getString(R.string.controls_status_device, batteryText, storageText)
             withContext(Dispatchers.Main) { binding?.tvControlDevice?.text = status }
         }
     }
@@ -97,11 +134,12 @@ class ControlsFragment : Fragment() {
     private fun renderAccessibility() {
         val context = context ?: return
         val connected = JarvisAccessibilityService.isRunning() && AccessibilityHealthModel.isOperational()
-        binding?.tvControlAccessibility?.text = "Accessibility: " + when {
-            connected -> "connected"
-            AccessibilityHealthModel.isServiceEnabledInSettings(context) -> "enabled in Settings, waiting for Android connection"
-            else -> "off · enable for app automation"
+        val state = when {
+            connected -> R.string.controls_access_connected
+            AccessibilityHealthModel.isServiceEnabledInSettings(context) -> R.string.controls_access_waiting
+            else -> R.string.controls_access_off
         }
+        binding?.tvControlAccessibility?.text = context.getString(R.string.controls_status_accessibility, context.getString(state))
     }
 
     private fun toggleTorch() {
@@ -112,7 +150,7 @@ class ControlsFragment : Fragment() {
         }
     }
     private fun openSettings(action: String) {
-        try { startActivity(Intent(action)) } catch (_: Exception) { notice("This Settings panel is unavailable on this device.") }
+        try { startActivity(Intent(action)) } catch (_: Exception) { context?.let { notice(it.getString(R.string.controls_settings_unavailable)) } }
     }
     private fun notice(message: String) { context?.let { Toast.makeText(it, message, Toast.LENGTH_LONG).show() } }
     override fun onDestroyView() { binding = null; super.onDestroyView() }

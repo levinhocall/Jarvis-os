@@ -1,0 +1,162 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.core.widget.NestedScrollView
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="24dp">
+
+        <TextView
+            android:id="@+id/setupTitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/phase2_setup_title"
+            android:textColor="?attr/themeTextPrimary"
+            android:textSize="22sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:layout_marginBottom="16dp"
+            android:text="@string/phase2_setup_intro"
+            android:textColor="?attr/themeTextMuted"
+            android:textSize="14sp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/setupAppearance"
+            app:backgroundTint="?attr/themeSurface"
+            app:strokeWidth="1dp"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="48dp"
+            android:text="@string/phase2_setup_appearance"
+            android:textAllCaps="false"
+            android:textColor="?attr/themeTextPrimary"
+            app:strokeColor="?attr/themeCardBorder" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:layout_marginBottom="12dp"
+            android:text="@string/phase2_setup_appearance_detail"
+            android:textColor="?attr/themeTextMuted"
+            android:textSize="13sp" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/setupLanguage"
+            app:backgroundTint="?attr/themeSurface"
+            app:strokeWidth="1dp"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="48dp"
+            android:text="@string/phase2_setup_language"
+            android:textAllCaps="false"
+            android:textColor="?attr/themeTextPrimary"
+            app:strokeColor="?attr/themeCardBorder" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:layout_marginBottom="12dp"
+            android:text="@string/phase2_setup_language_detail"
+            android:textColor="?attr/themeTextMuted"
+            android:textSize="13sp" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/setupVoice"
+            app:backgroundTint="?attr/themeSurface"
+            app:strokeWidth="1dp"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="48dp"
+            android:text="@string/phase2_setup_voice"
+            android:textAllCaps="false"
+            android:textColor="?attr/themeTextPrimary"
+            app:strokeColor="?attr/themeCardBorder" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:layout_marginBottom="12dp"
+            android:text="@string/phase2_setup_voice_detail"
+            android:textColor="?attr/themeTextMuted"
+            android:textSize="13sp" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/setupProvider"
+            app:backgroundTint="?attr/themeSurface"
+            app:strokeWidth="1dp"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="48dp"
+            android:text="@string/phase2_setup_provider"
+            android:textAllCaps="false"
+            android:textColor="?attr/themeTextPrimary"
+            app:strokeColor="?attr/themeCardBorder" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:layout_marginBottom="12dp"
+            android:text="@string/phase2_setup_provider_detail"
+            android:textColor="?attr/themeTextMuted"
+            android:textSize="13sp" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/setupPrivacy"
+            app:backgroundTint="?attr/themeSurface"
+            app:strokeWidth="1dp"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="48dp"
+            android:text="@string/phase2_setup_privacy"
+            android:textAllCaps="false"
+            android:textColor="?attr/themeTextPrimary"
+            app:strokeColor="?attr/themeCardBorder" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:layout_marginBottom="12dp"
+            android:text="@string/phase2_setup_privacy_detail"
+            android:textColor="?attr/themeTextMuted"
+            android:textSize="13sp" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/setupPermissions"
+            app:backgroundTint="?attr/themeSurface"
+            app:strokeWidth="1dp"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="48dp"
+            android:text="@string/phase2_setup_permissions"
+            android:textAllCaps="false"
+            android:textColor="?attr/themeTextPrimary"
+            app:strokeColor="?attr/themeCardBorder" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:layout_marginBottom="12dp"
+            android:text="@string/phase2_setup_permissions_detail"
+            android:textColor="?attr/themeTextMuted"
+            android:textSize="13sp" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/setupDone"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="48dp"
+            android:text="@string/phase2_setup_done"
+            android:textAllCaps="false"
+            android:textColor="?attr/colorOnPrimary" />
+
+    </LinearLayout>
+</androidx.core.widget.NestedScrollView>

@@ -7,6 +7,9 @@ import android.os.Bundle
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -29,8 +32,21 @@ class HandsFreeActivity : AppCompatActivity() {
         ThemeManager.applyTheme(this)
         super.onCreate(savedInstanceState)
         binding = ActivityHandsFreeBinding.inflate(layoutInflater)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         setContentView(binding.root)
-        ThemeManager.applyDynamicBackground(binding.root)
+        ViewCompat.setOnApplyWindowInsetsListener(binding.root) { view, insets ->
+            val bands = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+            )
+            view.setPadding(bands.left, bands.top, bands.right, bands.bottom)
+            insets
+        }
+        ViewCompat.requestApplyInsets(binding.root)
+        listOf(binding.handsFreeTitle, binding.handsFreeProviderHeading, binding.handsFreeHeadsetHeading,
+            binding.handsFreeAccessibilityHeading, binding.handsFreeCommunityHeading).forEach {
+            ViewCompat.setAccessibilityHeading(it, true)
+        }
+        updateServiceStatus(AccessibilityHealthModel.state.value)
 
         setupListeners()
         observeAccessibilityHealth()
@@ -76,79 +92,23 @@ class HandsFreeActivity : AppCompatActivity() {
     }
 
     private fun updateServiceStatus(state: AccessibilityState) {
-        when (state) {
-            AccessibilityState.CONNECTED, AccessibilityState.READY, AccessibilityState.BUSY -> {
-                binding.dotAccessibilityStatus.backgroundTintList = ColorStateList.valueOf(
-                    ContextCompat.getColor(this, R.color.status_green)
-                )
-                binding.tvAccessibilityStatus.text = getString(R.string.accessibility_operational_status, state.name)
-                binding.tvAccessibilityStatus.setTextColor(
-                    ContextCompat.getColor(this, R.color.status_green)
-                )
-                binding.btnToggleAccessibility.text = "Accessibility Service is Active"
-                binding.btnToggleAccessibility.isEnabled = true
-                binding.btnToggleAccessibility.alpha = 1.0f
-            }
-            AccessibilityState.ENABLED_NOT_CONNECTED, AccessibilityState.CONNECTING -> {
-                binding.dotAccessibilityStatus.backgroundTintList = ColorStateList.valueOf(
-                    ContextCompat.getColor(this, R.color.status_amber)
-                )
-                binding.tvAccessibilityStatus.text = "SERVICE CONNECTING… PLEASE WAIT"
-                binding.tvAccessibilityStatus.setTextColor(
-                    ContextCompat.getColor(this, R.color.status_amber)
-                )
-                binding.btnToggleAccessibility.text = "Connecting… Tap to Recheck or Toggle"
-                binding.btnToggleAccessibility.isEnabled = true
-                binding.btnToggleAccessibility.alpha = 1.0f
-            }
-            AccessibilityState.DEGRADED -> {
-                binding.dotAccessibilityStatus.backgroundTintList = ColorStateList.valueOf(
-                    ContextCompat.getColor(this, R.color.status_amber)
-                )
-                binding.tvAccessibilityStatus.text = "SERVICE ACTIVE (DEGRADED)"
-                binding.tvAccessibilityStatus.setTextColor(
-                    ContextCompat.getColor(this, R.color.status_amber)
-                )
-                binding.btnToggleAccessibility.text = "Service Degraded • Tap to Check"
-                binding.btnToggleAccessibility.isEnabled = true
-                binding.btnToggleAccessibility.alpha = 1.0f
-            }
-            AccessibilityState.DISCONNECTED -> {
-                binding.dotAccessibilityStatus.backgroundTintList = ColorStateList.valueOf(
-                    ContextCompat.getColor(this, R.color.status_red)
-                )
-                binding.tvAccessibilityStatus.text = "SERVICE DISCONNECTED • TAP TO RE-ENABLE"
-                binding.tvAccessibilityStatus.setTextColor(
-                    ContextCompat.getColor(this, R.color.status_red)
-                )
-                binding.btnToggleAccessibility.text = "Reconnect Accessibility Service"
-                binding.btnToggleAccessibility.isEnabled = true
-                binding.btnToggleAccessibility.alpha = 1.0f
-            }
-            AccessibilityState.ERROR -> {
-                binding.dotAccessibilityStatus.backgroundTintList = ColorStateList.valueOf(
-                    ContextCompat.getColor(this, R.color.status_red)
-                )
-                binding.tvAccessibilityStatus.text = "SERVICE ERROR • TAP TO RESTART"
-                binding.tvAccessibilityStatus.setTextColor(
-                    ContextCompat.getColor(this, R.color.status_red)
-                )
-                binding.btnToggleAccessibility.text = "Restart Accessibility Service"
-                binding.btnToggleAccessibility.isEnabled = true
-                binding.btnToggleAccessibility.alpha = 1.0f
-            }
-            AccessibilityState.DISABLED -> {
-                binding.dotAccessibilityStatus.backgroundTintList = ColorStateList.valueOf(
-                    ContextCompat.getColor(this, R.color.status_red)
-                )
-                binding.tvAccessibilityStatus.text = "SERVICE DISABLED • TAP TO ENABLE"
-                binding.tvAccessibilityStatus.setTextColor(
-                    ContextCompat.getColor(this, R.color.status_red)
-                )
-                binding.btnToggleAccessibility.text = "Enable Accessibility Service"
-                binding.btnToggleAccessibility.isEnabled = true
-                binding.btnToggleAccessibility.alpha = 1.0f
-            }
+        val (label, color) = when (state) {
+            AccessibilityState.CONNECTED -> R.string.hands_free_accessibility_connected to R.color.status_green
+            AccessibilityState.READY -> R.string.hands_free_accessibility_ready to R.color.status_green
+            AccessibilityState.BUSY -> R.string.hands_free_accessibility_busy to R.color.status_green
+            AccessibilityState.ENABLED_NOT_CONNECTED ->
+                R.string.hands_free_accessibility_enabled_disconnected to R.color.status_amber
+            AccessibilityState.CONNECTING -> R.string.hands_free_accessibility_connecting to R.color.status_amber
+            AccessibilityState.DEGRADED -> R.string.hands_free_accessibility_degraded to R.color.status_amber
+            AccessibilityState.DISCONNECTED -> R.string.hands_free_accessibility_disconnected to R.color.status_red
+            AccessibilityState.ERROR -> R.string.hands_free_accessibility_error to R.color.status_red
+            AccessibilityState.DISABLED -> R.string.hands_free_accessibility_disabled to R.color.status_red
+        }
+        val message = getString(R.string.accessibility_operational_status, getString(label))
+        if (binding.tvAccessibilityStatus.text.toString() != message) {
+            binding.tvAccessibilityStatus.text = message
+            binding.dotAccessibilityStatus.backgroundTintList =
+                ColorStateList.valueOf(ContextCompat.getColor(this, color))
         }
     }
 
@@ -159,7 +119,7 @@ class HandsFreeActivity : AppCompatActivity() {
             appPreferences?.headsetWhisperEnabled = enabled
             Toast.makeText(
                 this,
-                if (enabled) "Headset message whisper enabled." else "Headset message whisper disabled.",
+                if (enabled) R.string.hands_free_headset_enabled else R.string.hands_free_headset_disabled,
                 Toast.LENGTH_SHORT
             ).show()
         }
@@ -169,10 +129,6 @@ class HandsFreeActivity : AppCompatActivity() {
         }
 
         binding.btnToggleAccessibility.setOnClickListener {
-            PermissionHelper.requestAccessibilityWithRestrictedGuidance(this)
-        }
-
-        binding.btnOpenAccessibilitySettings.setOnClickListener {
             PermissionHelper.requestAccessibilityWithRestrictedGuidance(this)
         }
 
@@ -195,10 +151,6 @@ class HandsFreeActivity : AppCompatActivity() {
         binding.btnHandsFreeInstagram.setOnClickListener {
             openUrl("https://www.instagram.com/techgptx.ai")
         }
-
-        binding.tvFooterHandsFree.setOnClickListener {
-            openUrl("https://t.me/+sYana61LvHdmZmE1")
-        }
     }
 
     private fun openUrl(url: String) {
@@ -206,7 +158,7 @@ class HandsFreeActivity : AppCompatActivity() {
             val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
             startActivity(intent)
         } catch (_: Exception) {
-            Toast.makeText(this, "Unable to open link", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, R.string.hands_free_link_error, Toast.LENGTH_SHORT).show()
         }
     }
 }

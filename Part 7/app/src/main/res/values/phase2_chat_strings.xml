@@ -1,0 +1,25 @@
+<resources>
+    <string name="phase2_chat_title">Chat</string>
+    <string name="phase2_chat_new">New chat</string>
+    <string name="phase2_chat_history">Chat history</string>
+    <string name="phase2_chat_greeting">How can I help you today?</string>
+    <string name="phase2_chat_input">Message JARVIS</string>
+    <string name="phase2_chat_latest">Jump to latest message</string>
+    <string name="phase2_chat_offline">Connect in Voice mode to send a message.</string>
+    <string name="phase2_chat_confirm_new">Start a new chat? Previous messages stay in history.</string>
+    <string name="phase2_chat_new_error">Could not start a new chat. Your history is still saved.</string>
+    <string name="phase2_chat_remove_attachment">Remove attachment</string>
+    <string name="phase2_chat_attach">Attach a file</string>
+    <string name="phase2_chat_voice">Open Voice mode</string>
+    <string name="phase2_chat_send">Send message</string>
+    <string name="phase2_chat_edit">Copy message into composer</string>
+    <string name="phase2_chat_copy">Copy message</string>
+    <string name="phase2_chat_attach_error">Could not open that attachment.</string>
+    <string name="phase2_chat_attachment_name">Attached: %1$s</string>
+    <string name="phase2_chat_attachment_cleaned">Attached: %1$s. Only a safety notice will be sent.</string>
+    <string name="phase2_chat_clear_title">Clear all conversation history?</string>
+    <string name="phase2_chat_clear_explainer">This permanently deletes the saved conversation history on this device.</string>
+    <string name="phase2_chat_clear_error">Could not clear conversation history. Please try again.</string>
+    <string name="phase2_chat_history_search">Search recent messages</string>
+    <string name="phase2_chat_history_no_matches">No recent messages match your search.</string>
+</resources>

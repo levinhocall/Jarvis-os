@@ -41,4 +41,6 @@
     <string name="workspace_workflows_detail">Review, edit, or run your local routines</string>
     <string name="workspace_no_results">No tools match your search.</string>
     <item name="workspaceSearch" type="id" />
+    <item name="workspaceResults" type="id" />
+    <item name="workspaceEmpty" type="id" />
 </resources>

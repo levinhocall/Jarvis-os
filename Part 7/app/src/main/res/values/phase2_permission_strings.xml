@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phase2_permission_title">Permissions</string>
+    <string name="phase2_permission_purpose">Choose what JARVIS can access. Permissions are optional and feature-specific; Android asks for confirmation when required.</string>
+    <string name="phase2_permission_checking">Checking…</string>
+    <string name="phase2_permission_choose">Choose a permission</string>
+    <string name="phase2_permission_system_settings">Open Android app settings</string>
+    <string name="phase2_permission_allow">Allow</string>
+    <string name="phase2_permission_manage">Manage</string>
+    <string name="phase2_permission_recheck">Recheck</string>
+    <string name="phase2_permission_granted">Allowed in Android</string>
+    <string name="phase2_permission_denied">Not allowed</string>
+    <string name="phase2_permission_ready">Connected. Screen assistance ready.</string>
+    <string name="phase2_permission_busy">Connected. An action is running.</string>
+    <string name="phase2_permission_connected">Connected. Checking readiness.</string>
+    <string name="phase2_permission_connecting">Enabled in Android; not connected yet.</string>
+    <string name="phase2_permission_degraded">Connected with limited availability.</string>
+    <string name="phase2_permission_disconnected">Disconnected. Review Android settings.</string>
+    <string name="phase2_permission_error">Service error. Review Android settings.</string>
+    <string name="phase2_permission_disabled">Not enabled in Android.</string>
+    <string name="phase2_permission_recheck_service">Recheck accessibility service</string>
+    <string name="phase2_permission_feature_permissions">Review feature permissions</string>
+    <string name="phase2_permission_none_to_review">No additional permissions in this list to review.</string>
+    <string name="phase2_permission_runtime_not_required">No runtime permission on this Android version</string>
+    <string name="phase2_permission_extra_title">More controls</string>
+    <string name="phase2_permission_action_label">%1$s: %2$s</string>
+    <string name="phase2_permission_screen_capture">Android asks again whenever you start sharing your screen.</string>
+    <string name="phase2_permission_back">Back</string>
+    <string name="phase2_permission_microphone_title">Microphone</string>
+    <string name="phase2_permission_microphone_description">For voice conversations, wake word and on-device speech recognition.</string>
+    <string name="phase2_permission_location_title">Location</string>
+    <string name="phase2_permission_location_description">For weather and location-based features. Choose approximate or precise access in Android.</string>
+    <string name="phase2_permission_notifications_title">Notifications</string>
+    <string name="phase2_permission_notifications_description">For reminders and voice-service notifications.</string>
+    <string name="phase2_permission_overlay_title">Display over other apps</string>
+    <string name="phase2_permission_overlay_description">Allows the optional floating assistant to appear over other apps.</string>
+    <string name="phase2_permission_accessibility_title">Accessibility service</string>
+    <string name="phase2_permission_accessibility_description">Optional. Enables screen assistance and supported actions after you enable the service in Android settings.</string>
+</resources>

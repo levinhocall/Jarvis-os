@@ -2,6 +2,12 @@
 <resources>
     <string name="studio_title">Document Studio</string>
     <string name="studio_tool_detail">Write or dictate a document and save it as a PDF</string>
+    <string name="studio_draft_heading">New document</string>
+    <string name="studio_draft_private">Your draft stays in this editor until you save a PDF.</string>
+    <string name="studio_export_preparing">Preparing your PDF…</string>
+    <string name="studio_export_writing">Saving your PDF…</string>
+    <string name="studio_export_cancelled">Save cancelled. Your draft is unchanged.</string>
+    <string name="studio_ready">Choose a location to save your document as a PDF.</string>
     <string name="studio_document_title">Title</string>
     <string name="studio_document_body">Write your document</string>
     <string name="studio_dictate">Dictate privately</string>

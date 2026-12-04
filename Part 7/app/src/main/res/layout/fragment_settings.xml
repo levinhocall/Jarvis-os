@@ -8,7 +8,7 @@
     android:paddingStart="20dp"
     android:paddingEnd="20dp"
     android:paddingTop="16dp"
-    android:paddingBottom="100dp">
+    android:paddingBottom="0dp">
 
     <!-- Ambient Liquid Glass Glow Fields (Soft luminous refractions behind glass) -->
     <View
@@ -17,6 +17,7 @@
         android:layout_height="280dp"
         android:layout_marginTop="-70dp"
         android:layout_marginEnd="-70dp"
+        android:visibility="gone"
         android:background="?attr/themeGlowBlob1"
         app:layout_constraintTop_toTopOf="parent"
         app:layout_constraintEnd_toEndOf="parent" />
@@ -26,6 +27,7 @@
         android:layout_width="260dp"
         android:layout_height="260dp"
         android:layout_marginStart="-80dp"
+        android:visibility="gone"
         android:background="?attr/themeGlowBlob2"
         app:layout_constraintTop_toTopOf="parent"
         app:layout_constraintBottom_toBottomOf="parent"
@@ -37,6 +39,7 @@
         android:layout_height="280dp"
         android:layout_marginBottom="-60dp"
         android:layout_marginEnd="-40dp"
+        android:visibility="gone"
         android:background="?attr/themeGlowBlob3"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent" />
@@ -60,7 +63,7 @@
                 android:id="@+id/tvSettingsTitle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Settings &amp; Intelligence"
+                android:text="@string/phase2_settings_title"
                 android:textColor="?attr/themeTextPrimary"
                 android:textSize="22sp"
                 android:fontFamily="sans-serif-medium"
@@ -69,7 +72,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="System preferences &amp; neural configuration"
+                android:text="@string/phase2_settings_description"
                 android:textColor="?attr/themeTextMuted"
                 android:textSize="12sp"
                 android:fontFamily="sans-serif"
@@ -81,7 +84,7 @@
             android:layout_height="28dp"
             android:src="@drawable/ic_sparkle"
             app:tint="?attr/themeAccent"
-            android:contentDescription="AI" />
+            android:importantForAccessibility="no" />
     </LinearLayout>
 
     <ScrollView
@@ -97,6 +100,19 @@
             android:layout_height="wrap_content"
             android:orientation="vertical"
             android:paddingBottom="32dp">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnSetupGuide"
+                app:backgroundTint="?attr/themeSurface"
+                app:strokeWidth="1dp"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="16dp"
+                android:minHeight="48dp"
+                android:text="@string/phase2_setup_entry"
+                android:textAllCaps="false"
+                android:textColor="?attr/themeTextPrimary"
+                app:strokeColor="?attr/themeCardBorder" />
 
             <!-- Executive VIP Profile & Identity Card -->
             <LinearLayout
@@ -150,7 +166,7 @@
                             android:id="@+id/tvProfileName"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="NAZIB"
+                            android:text="@string/settings_local_profile"
                             android:textColor="?attr/themeTextPrimary"
                             android:textSize="18sp"
                             android:fontFamily="sans-serif-medium"
@@ -160,7 +176,7 @@
                             android:id="@+id/tvProfileSubtitle"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="JARVIS OPERATOR • PRIMARY USER"
+                            android:text="@string/settings_local_profile_detail"
                             android:textColor="?attr/themeTextMuted"
                             android:textSize="11sp"
                             android:letterSpacing="0.06"
@@ -943,7 +959,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Theme &amp; 3D Orb Colors"
+                            android:text="@string/phase2_appearance_title"
                             android:textColor="?attr/themeTextPrimary"
                             android:textSize="15sp"
                             android:fontFamily="sans-serif-medium"

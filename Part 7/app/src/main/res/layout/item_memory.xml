@@ -1,14 +1,38 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginBottom="12dp"
-    android:background="@drawable/bg_card_futuristic"
+    android:layout_marginBottom="10dp"
+    android:background="@drawable/memory_workspace_item"
     android:orientation="vertical"
-    android:padding="16dp">
+    android:paddingStart="16dp"
+    android:paddingEnd="8dp"
+    android:paddingTop="12dp"
+    android:paddingBottom="8dp">
 
-    <!-- Header: Category & Date & Actions -->
+    <TextView
+        android:id="@+id/tvMemoryCategory"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingHorizontal="4dp"
+        android:textColor="?attr/themeAccent"
+        android:fontFamily="sans-serif-medium"
+        android:textSize="12sp"
+        tools:text="Preferences" />
+
+    <TextView
+        android:id="@+id/tvMemoryFact"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:lineSpacingExtra="3dp"
+        android:paddingHorizontal="4dp"
+        android:textColor="?attr/themeTextPrimary"
+        android:textSize="16sp"
+        tools:text="Favorite song" />
+
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -16,57 +40,35 @@
         android:orientation="horizontal">
 
         <TextView
-            android:id="@+id/tvMemoryCategory"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:background="@drawable/bg_badge_action"
-            android:paddingHorizontal="10dp"
-            android:paddingVertical="4dp"
-            android:text="PREFERENCES"
-            android:textColor="?attr/themeAccent"
-            android:textSize="10sp"
-            android:textStyle="bold"
-            android:letterSpacing="0.05" />
-
-        <TextView
             android:id="@+id/tvMemoryDate"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginStart="10dp"
             android:layout_weight="1"
-            android:text="Sep 12, 2026 • 15:30"
+            android:paddingHorizontal="4dp"
             android:textColor="?attr/themeTextMuted"
-            android:textSize="11sp" />
+            android:textSize="12sp"
+            tools:text="Sep 12, 2026" />
 
         <ImageButton
             android:id="@+id/btnEditMemory"
-            android:layout_width="32dp"
-            android:layout_height="32dp"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
             android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/memory_workspace_edit"
+            android:padding="12dp"
+            android:scaleType="fitCenter"
             android:src="@drawable/ic_edit"
-            app:tint="?attr/themeTextSecondary"
-            android:contentDescription="Edit" />
+            app:tint="?attr/themeTextSecondary" />
 
         <ImageButton
             android:id="@+id/btnDeleteMemory"
-            android:layout_width="32dp"
-            android:layout_height="32dp"
-            android:layout_marginStart="4dp"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
             android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/memory_workspace_delete"
+            android:padding="12dp"
+            android:scaleType="fitCenter"
             android:src="@drawable/ic_delete"
-            app:tint="@color/status_red"
-            android:contentDescription="Delete" />
+            app:tint="?attr/themeTextSecondary" />
     </LinearLayout>
-
-    <!-- Content / Fact Text -->
-    <TextView
-        android:id="@+id/tvMemoryFact"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="10dp"
-        android:text="Favorite song is Believer."
-        android:textColor="?attr/themeTextPrimary"
-        android:textSize="14sp"
-        android:lineSpacingExtra="3dp" />
-
 </LinearLayout>

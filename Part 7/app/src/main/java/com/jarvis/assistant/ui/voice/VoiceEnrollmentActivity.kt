@@ -12,6 +12,9 @@ import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.jarvis.assistant.JarvisApp
@@ -37,9 +40,9 @@ class VoiceEnrollmentActivity : AppCompatActivity() {
     private val preferences by lazy { JarvisApp.instance.preferences }
 
     private val samplePrompts = listOf(
-        "\"Hey Jarvis, wake up\"",
-        "\"Jarvis, turn on the flashlight\"",
-        "\"Jarvis, what is the weather today?\""
+        R.string.voice_enrollment_prompt_wake,
+        R.string.voice_enrollment_prompt_light,
+        R.string.voice_enrollment_prompt_weather
     )
 
     private val recordedVectors = mutableListOf<FloatArray>()
@@ -54,18 +57,26 @@ class VoiceEnrollmentActivity : AppCompatActivity() {
 
     private val requestAudioLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        if (!granted) {
-            Toast.makeText(this, "Microphone permission required for voice enrollment", Toast.LENGTH_LONG).show()
-        }
+    ) {
+        updateEnrollmentStepUI()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         com.jarvis.assistant.util.ThemeManager.applyTheme(this)
         super.onCreate(savedInstanceState)
         binding = ActivityVoiceEnrollmentBinding.inflate(layoutInflater)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         setContentView(binding.root)
-        com.jarvis.assistant.util.ThemeManager.applyDynamicBackground(binding.root)
+        ViewCompat.setOnApplyWindowInsetsListener(binding.root) { view, insets ->
+            val bars = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+            )
+            view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            insets
+        }
+        ViewCompat.requestApplyInsets(binding.root)
+        listOf(binding.tvHeaderTitle, binding.tvStepIndicator, binding.voiceEnrollmentTestHeading,
+            binding.voiceEnrollmentSensitivityHeading).forEach { ViewCompat.setAccessibilityHeading(it, true) }
 
         binding.btnBack.setOnClickListener { finish() }
 
@@ -74,11 +85,13 @@ class VoiceEnrollmentActivity : AppCompatActivity() {
 
         setupUI()
         setupListeners()
-        checkPermissions()
     }
 
+    private fun hasMicrophonePermission(): Boolean =
+        ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+
     private fun checkPermissions() {
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+        if (!hasMicrophonePermission()) {
             requestAudioLauncher.launch(Manifest.permission.RECORD_AUDIO)
         }
     }
@@ -90,16 +103,16 @@ class VoiceEnrollmentActivity : AppCompatActivity() {
         binding.switchOwnerOnly.isChecked = isEnabled
         binding.switchOwnerOnly.isEnabled = hasProfile
 
-        if (hasProfile) {
-            binding.tvEnrollmentStatus.text = if (isEnabled) "OWNER VOICE: ACTIVE" else "OWNER VOICE: PAUSED"
-            binding.tvEnrollmentStatus.setTextColor(getColor(if (isEnabled) R.color.primary_cyan else R.color.text_secondary))
-            binding.tvStatusDescription.text = "Jarvis is calibrated to your voice. Any speech or commands from other people are automatically blocked."
-            binding.viewStatusDot.setBackgroundResource(if (isEnabled) R.drawable.circle_cyan else R.drawable.circle_cyan)
-        } else {
-            binding.tvEnrollmentStatus.text = "OWNER VOICE: NOT ENROLLED"
-            binding.tvEnrollmentStatus.setTextColor(getColor(R.color.status_amber))
-            binding.tvStatusDescription.text = "Enroll 3 voice samples below. Once saved, Jarvis will respond ONLY to you and ignore anyone else."
-        }
+        binding.btnTestVoice.isEnabled = hasProfile
+        binding.tvTestRequirement.visibility = if (hasProfile) View.GONE else View.VISIBLE
+        binding.tvEnrollmentStatus.setText(when {
+            !hasProfile -> R.string.voice_enrollment_no_profile
+            isEnabled -> R.string.voice_enrollment_active
+            else -> R.string.voice_enrollment_paused
+        })
+        binding.tvStatusDescription.setText(
+            if (hasProfile) R.string.voice_enrollment_profile_saved else R.string.voice_enrollment_profile_intro
+        )
 
         // Sensitivity
         val threshold = preferences.ownerVoiceThreshold
@@ -113,32 +126,25 @@ class VoiceEnrollmentActivity : AppCompatActivity() {
     }
 
     private fun updateEnrollmentStepUI() {
-        if (currentSampleIndex < samplePrompts.size) {
-            binding.tvStepIndicator.text = "TRAIN STEP ${currentSampleIndex + 1} OF 3"
-            binding.tvPromptPhrase.text = samplePrompts[currentSampleIndex]
-            binding.btnRecordSample.text = "TAP & SPEAK PHRASE"
-            binding.tvRecordFeedback.text = "Tap to start recording sample ${currentSampleIndex + 1}"
+        val needsMicrophone = !hasMicrophonePermission()
+        val hasMoreSamples = currentSampleIndex < samplePrompts.size
+        binding.tvPromptInstruction.visibility = if (hasMoreSamples) View.VISIBLE else View.GONE
+        if (hasMoreSamples) {
+            binding.tvStepIndicator.text =
+                getString(R.string.voice_enrollment_step, currentSampleIndex + 1, samplePrompts.size)
+            binding.tvPromptPhrase.setText(samplePrompts[currentSampleIndex])
+            binding.btnRecordSample.setText(
+                if (needsMicrophone) R.string.voice_enrollment_record_access else R.string.voice_enrollment_record_sample
+            )
+            binding.tvRecordFeedback.setText(
+                if (needsMicrophone) R.string.voice_enrollment_microphone_off else R.string.voice_enrollment_record_ready
+            )
         } else {
-            binding.tvStepIndicator.text = "ENROLLMENT COMPLETE"
-            binding.tvPromptPhrase.text = "All 3 samples registered!"
-            binding.btnRecordSample.text = "RE-RECORD SAMPLES"
-            binding.tvRecordFeedback.text = "Owner voice profile is active and secured."
+            binding.tvStepIndicator.setText(R.string.voice_enrollment_complete)
+            binding.tvPromptPhrase.setText(R.string.voice_enrollment_samples_ready)
+            binding.btnRecordSample.setText(R.string.voice_enrollment_rerecord)
+            binding.tvRecordFeedback.setText(R.string.voice_enrollment_saved_feedback)
         }
-
-        // Dot indicators
-        val tvAccent = android.util.TypedValue()
-        theme.resolveAttribute(R.attr.themeAccent, tvAccent, true)
-        val accentColor = if (tvAccent.data != 0) tvAccent.data else ContextCompat.getColor(this, R.color.primary_cyan)
-
-        val tvMuted = android.util.TypedValue()
-        theme.resolveAttribute(R.attr.themeTextMuted, tvMuted, true)
-        val mutedColor = if (tvMuted.data != 0) tvMuted.data else ContextCompat.getColor(this, R.color.text_muted)
-
-        val greenColor = ContextCompat.getColor(this, R.color.status_green)
-
-        binding.tvStep1Dot.setTextColor(if (recordedVectors.size >= 1) greenColor else if (currentSampleIndex == 0) accentColor else mutedColor)
-        binding.tvStep2Dot.setTextColor(if (recordedVectors.size >= 2) greenColor else if (currentSampleIndex == 1) accentColor else mutedColor)
-        binding.tvStep3Dot.setTextColor(if (recordedVectors.size >= 3) greenColor else if (currentSampleIndex == 2) accentColor else mutedColor)
     }
 
     private fun setupListeners() {
@@ -181,7 +187,7 @@ class VoiceEnrollmentActivity : AppCompatActivity() {
         binding.btnClearProfile.setOnClickListener {
             MaterialAlertDialogBuilder(this)
                 .setTitle("Reset Voice Profile?")
-                .setMessage("This will remove your enrolled voiceprint. Jarvis will respond to all voices until you re-train.")
+                .setMessage("This removes your enrolled voice profile and turns off voice matching.")
                 .setPositiveButton("RESET") { _, _ ->
                     preferences.clearOwnerVoiceProfile()
                     recordedVectors.clear()
@@ -202,8 +208,7 @@ class VoiceEnrollmentActivity : AppCompatActivity() {
         }
 
         isRecording = true
-        binding.btnRecordSample.text = "STOP & PROCESS"
-        binding.btnRecordSample.setBackgroundColor(getColor(R.color.status_amber))
+        binding.btnRecordSample.setText(R.string.voice_enrollment_stop_record)
         binding.tvRecordFeedback.text = "Listening... Speak the phrase above now!"
 
         startAudioCapture { pcmChunk ->
@@ -220,7 +225,6 @@ class VoiceEnrollmentActivity : AppCompatActivity() {
 
         if (pcmAudio.size < 16000 * 2 * 0.4) {
             binding.btnRecordSample.isEnabled = true
-            binding.btnRecordSample.setBackgroundColor(getColor(R.color.primary_cyan))
             binding.tvRecordFeedback.text = "Recording was too short. Please speak the full phrase and tap Stop."
             binding.btnRecordSample.text = "RETRY SAMPLE ${currentSampleIndex + 1}"
             return
@@ -234,7 +238,6 @@ class VoiceEnrollmentActivity : AppCompatActivity() {
 
             withContext(Dispatchers.Main) {
                 binding.btnRecordSample.isEnabled = true
-                binding.btnRecordSample.setBackgroundColor(getColor(R.color.primary_cyan))
 
                 if (vector != null && vector.isNotEmpty()) {
                     recordedVectors.add(vector)
@@ -249,7 +252,10 @@ class VoiceEnrollmentActivity : AppCompatActivity() {
                             Toast.makeText(this@VoiceEnrollmentActivity, "Voice profile trained successfully!", Toast.LENGTH_LONG).show()
                             setupUI()
                         } else {
-                            Toast.makeText(this@VoiceEnrollmentActivity, "Failed to average voice vectors. Please retry.", Toast.LENGTH_SHORT).show()
+                            recordedVectors.removeAt(recordedVectors.lastIndex)
+                            currentSampleIndex = recordedVectors.size
+                            updateEnrollmentStepUI()
+                            binding.tvRecordFeedback.text = "Could not save the profile. Please record the last sample again."
                         }
                     } else {
                         Toast.makeText(this@VoiceEnrollmentActivity, "Sample ${currentSampleIndex} saved! Say next phrase.", Toast.LENGTH_SHORT).show()
@@ -276,10 +282,7 @@ class VoiceEnrollmentActivity : AppCompatActivity() {
         }
 
         isTesting = true
-        binding.btnTestVoice.text = "STOP & VERIFY NOW"
-        val amberColor = ContextCompat.getColor(this, R.color.status_amber)
-        binding.btnTestVoice.setTextColor(amberColor)
-        binding.btnTestVoice.strokeColor = android.content.res.ColorStateList.valueOf(amberColor)
+        binding.btnTestVoice.setText(R.string.voice_enrollment_stop_test)
         binding.layoutTestResult.visibility = View.GONE
 
         startAudioCapture { pcmChunk ->
@@ -294,17 +297,11 @@ class VoiceEnrollmentActivity : AppCompatActivity() {
         val pcmAudio = recordingBuffer.toByteArray()
         recordingBuffer.reset()
 
-        binding.btnTestVoice.text = "TEST VOICE MATCH (SPEAK NOW)"
-        val tvAccent = android.util.TypedValue()
-        theme.resolveAttribute(R.attr.themeAccent, tvAccent, true)
-        val accentColor = if (tvAccent.data != 0) tvAccent.data else ContextCompat.getColor(this, R.color.primary_cyan)
-        binding.btnTestVoice.setTextColor(accentColor)
-        binding.btnTestVoice.strokeColor = android.content.res.ColorStateList.valueOf(accentColor)
+        binding.btnTestVoice.setText(R.string.voice_enrollment_test_match)
 
         if (pcmAudio.size < 16000 * 2 * 0.4) {
             binding.layoutTestResult.visibility = View.VISIBLE
             binding.tvTestVerdict.text = "RECORDING TOO SHORT"
-            binding.tvTestVerdict.setTextColor(getColor(R.color.status_amber))
             binding.tvTestDetails.text = "Please speak a full sentence (at least 1-2 seconds) to verify voice match."
             return
         }
@@ -320,12 +317,10 @@ class VoiceEnrollmentActivity : AppCompatActivity() {
 
                 if (result.isMatch) {
                     binding.tvTestVerdict.text = "VERIFIED: OWNER (${result.similarityPercent}% MATCH)"
-                    binding.tvTestVerdict.setTextColor(getColor(R.color.status_green))
-                    binding.tvTestDetails.text = "Voice matched! Jarvis will accept commands. (Distance: ${String.format(Locale.ROOT, "%.2f", result.distance)}, Threshold: ${result.threshold})"
+                    binding.tvTestDetails.text = "This sample matched your saved profile. (Distance: ${String.format(Locale.ROOT, "%.2f", result.distance)}, Threshold: ${result.threshold})"
                 } else {
                     binding.tvTestVerdict.text = "REJECTED: UNKNOWN VOICE (${result.similarityPercent}% MATCH)"
-                    binding.tvTestVerdict.setTextColor(getColor(R.color.status_red))
-                    binding.tvTestDetails.text = "Non-owner voice detected! Jarvis will ignore. (Distance: ${String.format(Locale.ROOT, "%.2f", result.distance)}, Threshold: ${result.threshold})"
+                    binding.tvTestDetails.text = "This sample did not match your saved profile. (Distance: ${String.format(Locale.ROOT, "%.2f", result.distance)}, Threshold: ${result.threshold})"
                 }
             }
         }
@@ -389,7 +384,7 @@ class VoiceEnrollmentActivity : AppCompatActivity() {
         isRecording = false
         isTesting = false
         binding.btnRecordSample.text = "RETRY SAMPLE ${currentSampleIndex + 1}"
-        binding.btnTestVoice.text = "TEST VOICE MATCH (SPEAK NOW)"
+        binding.btnTestVoice.setText(R.string.voice_enrollment_test_match)
         binding.tvRecordFeedback.text = message
         Toast.makeText(this@VoiceEnrollmentActivity, message, Toast.LENGTH_LONG).show()
     }

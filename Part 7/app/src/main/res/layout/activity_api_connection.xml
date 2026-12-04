@@ -9,7 +9,7 @@
     <!-- Top App Bar -->
     <LinearLayout
         android:id="@+id/topBar"
-        android:layout_width="match_parent"
+        android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
         android:gravity="center_vertical"
@@ -17,16 +17,19 @@
         android:paddingEnd="16dp"
         android:paddingTop="16dp"
         android:paddingBottom="12dp"
-        app:layout_constraintTop_toTopOf="parent">
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintWidth_max="@dimen/jarvis_reading_column_max_width">
 
         <ImageButton
             android:id="@+id/btnBack"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
-            android:background="@drawable/bg_jarvis_icon_square"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="@drawable/phase2_chat_control"
             android:src="@drawable/ic_back"
             app:tint="?attr/themeTextPrimary"
-            android:contentDescription="Back" />
+            android:contentDescription="@string/desc_back" />
 
         <LinearLayout
             android:layout_width="0dp"
@@ -38,8 +41,9 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="API &amp; Connection"
-                android:textColor="@color/text_primary"
+                android:id="@+id/providerSettingsTitle"
+                android:text="@string/phase2_provider_title"
+                android:textColor="?attr/themeTextPrimary"
                 android:textSize="20sp"
                 android:fontFamily="sans-serif-medium"
                 android:textStyle="bold" />
@@ -47,15 +51,18 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Gemini Live WebSocket &amp; Engine"
-                android:textColor="@color/text_muted"
+                android:text="@string/phase2_provider_subtitle"
+                android:textColor="?attr/themeTextMuted"
                 android:textSize="12sp"
                 android:fontFamily="sans-serif" />
         </LinearLayout>
     </LinearLayout>
 
     <ScrollView
-        android:layout_width="match_parent"
+        android:layout_width="0dp"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintWidth_max="@dimen/jarvis_reading_column_max_width"
         android:layout_height="0dp"
         android:paddingStart="20dp"
         android:paddingEnd="20dp"
@@ -75,7 +82,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:background="@drawable/bg_jarvis_card"
+                android:background="@drawable/phase2_voice_surface"
                 android:padding="18dp"
                 android:layout_marginBottom="18dp">
 
@@ -90,13 +97,14 @@
                         android:layout_width="10dp"
                         android:layout_height="10dp"
                         android:background="@drawable/bg_jarvis_mic_center"
-                        android:backgroundTint="@color/status_green" />
+                        android:backgroundTint="?attr/themeTextMuted" />
 
                     <TextView
                         android:id="@+id/tvLiveStatus"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="ONLINE • READY"
+                        android:text="@string/phase2_provider_not_tested"
+                        android:accessibilityLiveRegion="polite"
                         android:textColor="?attr/themeTextPrimary"
                         android:textSize="13sp"
                         android:fontFamily="sans-serif-medium"
@@ -104,27 +112,23 @@
                         android:letterSpacing="0.06"
                         android:layout_marginStart="8dp" />
 
-                    <View
-                        android:layout_width="0dp"
-                        android:layout_height="1dp"
-                        android:layout_weight="1" />
-
-                    <TextView
-                        android:id="@+id/tvPingResult"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="Ping: -- ms"
-                        android:textColor="?attr/themeAccent"
-                        android:textSize="12sp"
-                        android:fontFamily="sans-serif-medium"
-                        android:textStyle="bold" />
                 </LinearLayout>
+
+                <TextView
+                    android:id="@+id/tvPingResult"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:text="@string/phase2_provider_not_tested"
+                    android:visibility="gone"
+                    android:textColor="?attr/themeAccent"
+                    android:textSize="13sp" />
 
                 <TextView
                     android:id="@+id/tvEndpointSummary"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="wss://generativelanguage.googleapis.com (Gemini 2.0 Live Protocol)"
+                    android:text="@string/phase2_provider_default_endpoint"
                     android:textColor="?attr/themeTextMuted"
                     android:textSize="12sp"
                     android:fontFamily="sans-serif"
@@ -134,10 +138,11 @@
                     android:id="@+id/btnTestConnection"
                     style="@style/Widget.Material3.Button.OutlinedButton"
                     android:layout_width="wrap_content"
-                    android:layout_height="40dp"
+                    android:layout_height="wrap_content"
+                    android:minHeight="48dp"
                     app:strokeColor="?attr/themeAccent"
                     app:strokeWidth="1dp"
-                    android:text="Test Connection &amp; Latency"
+                    android:text="@string/phase2_provider_check"
                     android:textColor="?attr/themeAccent"
                     android:textSize="12sp"
                     android:textAllCaps="false"
@@ -163,7 +168,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:background="@drawable/bg_jarvis_card"
+                android:background="@drawable/phase2_voice_surface"
                 android:padding="18dp"
                 android:layout_marginBottom="18dp">
 
@@ -202,7 +207,9 @@
                         android:id="@+id/etApiKey"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:hint="AIzaSy..."
+                        android:hint="@string/phase2_provider_key_hint"
+                        android:importantForAutofill="no"
+                        android:saveEnabled="false"
                         android:inputType="textPassword"
                         android:textColor="?attr/themeTextPrimary"
                         android:textSize="14sp"
@@ -212,14 +219,15 @@
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:orientation="horizontal"
+                    android:orientation="vertical"
                     android:layout_marginTop="10dp">
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnPasteKey"
                         style="@style/Widget.Material3.Button.OutlinedButton"
                         android:layout_width="wrap_content"
-                        android:layout_height="38dp"
+                        android:layout_height="wrap_content"
+                        android:minHeight="48dp"
                         app:strokeColor="?attr/themeAccent"
                         app:strokeWidth="1dp"
                         android:text="Paste Clipboard"
@@ -227,13 +235,14 @@
                         android:textSize="12sp"
                         android:textAllCaps="false"
                         android:fontFamily="sans-serif-medium"
-                        android:layout_marginEnd="8dp" />
+                        android:layout_marginBottom="4dp" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnClearKey"
                         style="@style/Widget.Material3.Button.OutlinedButton"
                         android:layout_width="wrap_content"
-                        android:layout_height="38dp"
+                        android:layout_height="wrap_content"
+                        android:minHeight="48dp"
                         app:strokeColor="?attr/themeTextMuted"
                         app:strokeWidth="1dp"
                         android:text="Clear"
@@ -259,7 +268,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:background="@drawable/bg_jarvis_card"
+                android:background="@drawable/phase2_voice_surface"
                 android:padding="18dp"
                 android:layout_marginBottom="18dp">
 
@@ -292,7 +301,8 @@
                     android:id="@+id/btnAddPoolKey"
                     style="@style/Widget.Material3.Button.OutlinedButton"
                     android:layout_width="wrap_content"
-                    android:layout_height="38dp"
+                    android:layout_height="wrap_content"
+                        android:minHeight="48dp"
                     android:layout_marginTop="10dp"
                     app:strokeColor="?attr/themeAccent"
                     app:strokeWidth="1dp"
@@ -318,7 +328,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:background="@drawable/bg_jarvis_card"
+                android:background="@drawable/phase2_voice_surface"
                 android:padding="18dp"
                 android:layout_marginBottom="18dp">
 
@@ -367,7 +377,7 @@
                 android:id="@+id/rgModelGroup"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:background="@drawable/bg_jarvis_card"
+                android:background="@drawable/phase2_voice_surface"
                 android:padding="14dp"
                 android:layout_marginBottom="18dp">
 
@@ -432,7 +442,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:background="@drawable/bg_jarvis_card"
+                android:background="@drawable/phase2_voice_surface"
                 android:padding="18dp"
                 android:layout_marginBottom="24dp">
 
@@ -469,7 +479,8 @@
                         android:id="@+id/etCustomEndpoint"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:hint="wss://your-gateway.com/live"
+                        android:hint="@string/phase2_provider_gateway_hint"
+                        android:importantForAutofill="no"
                         android:inputType="textUri"
                         android:textColor="?attr/themeTextPrimary"
                         android:textSize="14sp"
@@ -499,7 +510,10 @@
     <!-- Bottom Save Action Bar -->
     <LinearLayout
         android:id="@+id/layoutBottomBar"
-        android:layout_width="match_parent"
+        android:layout_width="0dp"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintWidth_max="@dimen/jarvis_reading_column_max_width"
         android:layout_height="wrap_content"
         android:paddingStart="20dp"
         android:paddingEnd="20dp"
@@ -508,14 +522,12 @@
         android:background="?attr/themeBg"
         app:layout_constraintBottom_toBottomOf="parent">
 
-        <com.google.android.material.button.MaterialButton
+        <androidx.appcompat.widget.AppCompatButton
             android:id="@+id/btnSaveConnection"
+            style="@style/Widget.Jarvis.Phase2Voice.PrimaryButton"
             android:layout_width="match_parent"
-            android:layout_height="54dp"
-            android:background="@drawable/bg_jarvis_pill_button"
-            app:backgroundTint="@null"
-            android:text="Save &amp; Apply Configuration"
-            android:textColor="#FFFFFF"
+            android:layout_height="wrap_content"
+            android:text="@string/phase2_provider_save"
             android:textSize="15sp"
             android:textStyle="bold"
             android:fontFamily="sans-serif-medium"

@@ -3,80 +3,110 @@
     <!-- Base App Theme -->
     <style name="Theme.JarvisAssistant" parent="Theme.JarvisAssistant.Light" />
 
-    <!-- 1. LIGHT THEME - LIQUID PEARL GLASS EDITION -->
+    <!-- Phase 2 shared palettes. Legacy modes remain available below. -->
     <style name="Theme.JarvisAssistant.Light" parent="Theme.Material3.Light.NoActionBar">
-        <item name="android:statusBarColor">#EEF2F9</item>
         <item name="android:windowLightStatusBar">true</item>
-        <item name="android:navigationBarColor">#EEF2F9</item>
-        <item name="android:windowBackground">#EEF2F9</item>
-        <item name="colorPrimary">#2F6BFF</item>
-        <item name="colorOnPrimary">#FFFFFF</item>
-        <item name="colorSurface">#B8FFFFFF</item>
-        <item name="colorOnSurface">#0F172A</item>
-
-        <item name="themeBg">#EEF2F9</item>
-        <item name="themeSurface">#B8FFFFFF</item>
-        <item name="themeCardBg">#B8FFFFFF</item>
-        <item name="themeCardBorder">#CBD5E1</item>
-        <item name="themeCardGlassStart">#F0FFFFFF</item>
-        <item name="themeCardGlassEnd">#A6FFFFFF</item>
-        <item name="themeDockBg">#CCFFFFFF</item>
-        <item name="themeDockGlassStart">#FAFFFFFF</item>
-        <item name="themeDockGlassEnd">#B8FFFFFF</item>
-        <item name="themeDockBorder">#CBD5E1</item>
-        <item name="themeGlassSpecular">#FFFFFF</item>
-        <item name="themeChipBg">#66FFFFFF</item>
-        <item name="themeInputBg">#B8FFFFFF</item>
-        <item name="themeGlowBlob1">@drawable/bg_liquid_glow_light_1</item>
-        <item name="themeGlowBlob2">@drawable/bg_liquid_glow_light_2</item>
-        <item name="themeGlowBlob3">@drawable/bg_liquid_glow_light_3</item>
-
-        <item name="themeTextPrimary">#0F172A</item>
-        <item name="themeTextSecondary">#475569</item>
-        <item name="themeTextMuted">#64748B</item>
-        <item name="themeAccent1">#2F6BFF</item>
-        <item name="themeAccent2">#8B5CF6</item>
-        <item name="themeAccent3">#06B6D4</item>
-        <item name="themeAccent">#2F6BFF</item>
-        <item name="themeAccentLight">#E0E7FF</item>
+        <item name="android:statusBarColor">@color/jarvis_light_bg</item>
+        <item name="android:navigationBarColor">@color/jarvis_light_bg</item>
+        <item name="android:windowBackground">@color/jarvis_light_bg</item>
+        <item name="colorPrimary">@color/jarvis_light_accent</item>
+        <item name="colorOnPrimary">@color/jarvis_light_on_accent</item>
+        <item name="colorSurface">@color/jarvis_light_surface</item>
+        <item name="colorOnSurface">@color/jarvis_light_primary_text</item>
+        <item name="themeBg">@color/jarvis_light_bg</item>
+        <item name="themeSurface">@color/jarvis_light_surface</item>
+        <item name="themeCardBg">@color/jarvis_light_surface</item>
+        <item name="themeCardBorder">@color/jarvis_light_border</item>
+        <item name="themeCardGlassStart">@color/jarvis_light_surface</item>
+        <item name="themeCardGlassEnd">@color/jarvis_light_surface</item>
+        <item name="themeDockBg">@color/jarvis_light_surface</item>
+        <item name="themeDockGlassStart">@color/jarvis_light_surface</item>
+        <item name="themeDockGlassEnd">@color/jarvis_light_surface</item>
+        <item name="themeDockBorder">@color/jarvis_light_border</item>
+        <item name="themeGlassSpecular">@color/jarvis_light_border</item>
+        <item name="themeChipBg">@color/jarvis_light_elevated</item>
+        <item name="themeInputBg">@color/jarvis_light_elevated</item>
+        <item name="themeTextPrimary">@color/jarvis_light_primary_text</item>
+        <item name="themeTextSecondary">@color/jarvis_light_secondary_text</item>
+        <item name="themeTextMuted">@color/jarvis_light_muted</item>
+        <item name="themeAccent1">@color/jarvis_light_accent</item>
+        <item name="themeAccent">@color/jarvis_light_accent</item>
+        <item name="themeAccentLight">@color/jarvis_light_accent_tone</item>
+        <item name="themeAccent2">#775ADB</item>
+        <item name="themeAccent3">#057887</item>
+        <item name="themeGlowBlob1">@android:color/transparent</item>
+        <item name="themeGlowBlob2">@android:color/transparent</item>
+        <item name="themeGlowBlob3">@android:color/transparent</item>
     </style>
 
-    <!-- 2. DARK THEME - LIQUID OBSIDIAN GLASS EDITION -->
     <style name="Theme.JarvisAssistant.Dark" parent="Theme.Material3.Dark.NoActionBar">
-        <item name="android:statusBarColor">#050B16</item>
         <item name="android:windowLightStatusBar">false</item>
-        <item name="android:navigationBarColor">#050B16</item>
-        <item name="android:windowBackground">#050B16</item>
-        <item name="colorPrimary">#5B8CFF</item>
-        <item name="colorOnPrimary">#FFFFFF</item>
-        <item name="colorSurface">#0E1B2E</item>
-        <item name="colorOnSurface">#F8FAFC</item>
-
-        <item name="themeBg">#050B16</item>
-        <item name="themeSurface">#0E1B2E</item>
-        <item name="themeCardBg">#0E1B2E</item>
-        <item name="themeCardBorder">#405B8CFF</item>
-        <item name="themeCardGlassStart">#4D1B2654</item>
-        <item name="themeCardGlassEnd">#1A0F1733</item>
-        <item name="themeDockBg">#660F1535</item>
-        <item name="themeDockGlassStart">#80172048</item>
-        <item name="themeDockGlassEnd">#4D0B1028</item>
-        <item name="themeDockBorder">#665B8CFF</item>
-        <item name="themeGlassSpecular">#80A5FF</item>
-        <item name="themeChipBg">#331A244E</item>
-        <item name="themeInputBg">#0E1B2E</item>
-        <item name="themeGlowBlob1">@drawable/bg_liquid_glow_dark_1</item>
-        <item name="themeGlowBlob2">@drawable/bg_liquid_glow_dark_2</item>
-        <item name="themeGlowBlob3">@drawable/bg_liquid_glow_dark_3</item>
-
-        <item name="themeTextPrimary">#F8FAFC</item>
-        <item name="themeTextSecondary">#AFBED3</item>
-        <item name="themeTextMuted">#8B9FB8</item>
-        <item name="themeAccent1">#5AE0FF</item>
+        <item name="android:statusBarColor">@color/jarvis_dark_bg</item>
+        <item name="android:navigationBarColor">@color/jarvis_dark_bg</item>
+        <item name="android:windowBackground">@color/jarvis_dark_bg</item>
+        <item name="colorPrimary">@color/jarvis_dark_accent</item>
+        <item name="colorOnPrimary">@color/jarvis_dark_on_accent</item>
+        <item name="colorSurface">@color/jarvis_dark_surface</item>
+        <item name="colorOnSurface">@color/jarvis_dark_primary_text</item>
+        <item name="themeBg">@color/jarvis_dark_bg</item>
+        <item name="themeSurface">@color/jarvis_dark_surface</item>
+        <item name="themeCardBg">@color/jarvis_dark_surface</item>
+        <item name="themeCardBorder">@color/jarvis_dark_border</item>
+        <item name="themeCardGlassStart">@color/jarvis_dark_surface</item>
+        <item name="themeCardGlassEnd">@color/jarvis_dark_surface</item>
+        <item name="themeDockBg">@color/jarvis_dark_surface</item>
+        <item name="themeDockGlassStart">@color/jarvis_dark_surface</item>
+        <item name="themeDockGlassEnd">@color/jarvis_dark_surface</item>
+        <item name="themeDockBorder">@color/jarvis_dark_border</item>
+        <item name="themeGlassSpecular">@color/jarvis_dark_border</item>
+        <item name="themeChipBg">@color/jarvis_dark_elevated</item>
+        <item name="themeInputBg">@color/jarvis_dark_elevated</item>
+        <item name="themeTextPrimary">@color/jarvis_dark_primary_text</item>
+        <item name="themeTextSecondary">@color/jarvis_dark_secondary_text</item>
+        <item name="themeTextMuted">@color/jarvis_dark_muted</item>
+        <item name="themeAccent1">@color/jarvis_dark_accent</item>
+        <item name="themeAccent">@color/jarvis_dark_accent</item>
+        <item name="themeAccentLight">@color/jarvis_dark_accent_tone</item>
         <item name="themeAccent2">#A78BFA</item>
-        <item name="themeAccent3">#22D3EE</item>
-        <item name="themeAccent">#5AE0FF</item>
-        <item name="themeAccentLight">#1E2858</item>
+        <item name="themeAccent3">#54BDCB</item>
+        <item name="themeGlowBlob1">@android:color/transparent</item>
+        <item name="themeGlowBlob2">@android:color/transparent</item>
+        <item name="themeGlowBlob3">@android:color/transparent</item>
+    </style>
+
+    <style name="Theme.JarvisAssistant.Amoled" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:statusBarColor">@color/jarvis_amoled_bg</item>
+        <item name="android:navigationBarColor">@color/jarvis_amoled_bg</item>
+        <item name="android:windowBackground">@color/jarvis_amoled_bg</item>
+        <item name="colorPrimary">@color/jarvis_amoled_accent</item>
+        <item name="colorOnPrimary">@color/jarvis_amoled_on_accent</item>
+        <item name="colorSurface">@color/jarvis_amoled_surface</item>
+        <item name="colorOnSurface">@color/jarvis_amoled_primary_text</item>
+        <item name="themeBg">@color/jarvis_amoled_bg</item>
+        <item name="themeSurface">@color/jarvis_amoled_surface</item>
+        <item name="themeCardBg">@color/jarvis_amoled_surface</item>
+        <item name="themeCardBorder">@color/jarvis_amoled_border</item>
+        <item name="themeCardGlassStart">@color/jarvis_amoled_surface</item>
+        <item name="themeCardGlassEnd">@color/jarvis_amoled_surface</item>
+        <item name="themeDockBg">@color/jarvis_amoled_surface</item>
+        <item name="themeDockGlassStart">@color/jarvis_amoled_surface</item>
+        <item name="themeDockGlassEnd">@color/jarvis_amoled_surface</item>
+        <item name="themeDockBorder">@color/jarvis_amoled_border</item>
+        <item name="themeGlassSpecular">@color/jarvis_amoled_border</item>
+        <item name="themeChipBg">@color/jarvis_amoled_elevated</item>
+        <item name="themeInputBg">@color/jarvis_amoled_elevated</item>
+        <item name="themeTextPrimary">@color/jarvis_amoled_primary_text</item>
+        <item name="themeTextSecondary">@color/jarvis_amoled_secondary_text</item>
+        <item name="themeTextMuted">@color/jarvis_amoled_muted</item>
+        <item name="themeAccent1">@color/jarvis_amoled_accent</item>
+        <item name="themeAccent">@color/jarvis_amoled_accent</item>
+        <item name="themeAccentLight">@color/jarvis_amoled_accent_tone</item>
+        <item name="themeAccent2">#A78BFA</item>
+        <item name="themeAccent3">#54BDCB</item>
+        <item name="themeGlowBlob1">@android:color/transparent</item>
+        <item name="themeGlowBlob2">@android:color/transparent</item>
+        <item name="themeGlowBlob3">@android:color/transparent</item>
     </style>
 
     <!-- 3. RED THEME - LIQUID RUBY GLASS EDITION -->

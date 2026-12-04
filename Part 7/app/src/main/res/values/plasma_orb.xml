@@ -1,20 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.JarvisAssistant.Voice" parent="Theme.JarvisAssistant.Dark">
-        <item name="android:windowBackground">@color/plasma_background</item>
-        <item name="android:statusBarColor">@color/plasma_background</item>
-        <item name="android:navigationBarColor">@color/plasma_background</item>
-    </style>
     <color name="plasma_background">#030711</color>
-    <color name="plasma_surface">#0D1829</color>
     <color name="plasma_cyan">#00E5FF</color>
     <color name="plasma_blue">#008CFF</color>
     <color name="plasma_ice">#A5F3FF</color>
-    <color name="plasma_white">#E8FCFF</color>
-    <color name="plasma_muted_text">#ACBDD2</color>
-    <color name="plasma_warning">#FFC48B</color>
     <string name="plasma_title">JARVIS</string>
-    <string name="plasma_subtitle">NEURAL VOICE INTERFACE</string>
     <string name="plasma_back">Back</string>
     <string name="plasma_settings">Voice settings</string>
     <string name="plasma_permissions_settings">Open app permissions</string>
@@ -42,7 +32,6 @@
     <string name="plasma_key_required">Add a Gemini key in Voice settings to use live conversation.</string>
     <string name="plasma_start_failed">Android could not start voice. Check permissions and try Start again.</string>
     <string name="plasma_background_hint">Back keeps your conversation running. End stops it.</string>
-    <string name="plasma_timing_state_only">This voice uses a gentle ambient animation.</string>
     <string name="plasma_mic_muted">Microphone muted</string>
     <string name="plasma_stopped">Conversation stopped</string>
     <string name="plasma_home_active_hint">Tap Voice for full-screen controls</string>

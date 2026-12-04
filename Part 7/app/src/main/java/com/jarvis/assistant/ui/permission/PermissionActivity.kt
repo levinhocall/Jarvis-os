@@ -1,7 +1,6 @@
 package com.jarvis.assistant.ui.permission
 
 import android.Manifest
-import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import android.view.View
@@ -14,7 +13,11 @@ import android.view.Gravity
 import android.view.ViewGroup
 import android.graphics.Typeface
 import androidx.core.content.ContextCompat
-import androidx.core.widget.NestedScrollView
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import com.google.android.material.button.MaterialButton
+import com.jarvis.assistant.R
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.Lifecycle
@@ -50,6 +53,7 @@ class PermissionActivity : AppCompatActivity() {
     private val bluetoothLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { updatePermissionStates() }
     private val extraStatus = mutableMapOf<String, TextView>()
     private val extraButtons = mutableMapOf<String, Button>()
+    private val extraTitles = mutableMapOf<String, String>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         ThemeManager.applyTheme(this)
@@ -57,6 +61,14 @@ class PermissionActivity : AppCompatActivity() {
         binding = ActivityPermissionBinding.inflate(layoutInflater)
         setContentView(binding.root)
         ThemeManager.applyDynamicBackground(binding.root)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        ViewCompat.setOnApplyWindowInsetsListener(binding.root) { view, windowInsets ->
+            val insets = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            view.setPadding(insets.left, insets.top, insets.right, insets.bottom)
+            windowInsets
+        }
+        ViewCompat.requestApplyInsets(binding.root)
+        ViewCompat.setAccessibilityHeading(binding.permissionHeading, true)
 
         binding.btnBack.setOnClickListener {
             finish()
@@ -91,13 +103,10 @@ class PermissionActivity : AppCompatActivity() {
         }
 
         binding.btnGrantOverlay.setOnClickListener {
-            if (!PermissionHelper.hasOverlayPermission(this)) {
-                PermissionHelper.requestOverlayPermission(this)
-            } else PermissionHelper.requestOverlayPermission(this)
+            PermissionHelper.requestOverlayPermission(this)
         }
 
         binding.btnGrantAccessibility.setOnClickListener {
-            val a11yState = AccessibilityHealthModel.state.value
             if (AccessibilityHealthModel.isOperational()) {
                 showAccessibilityDiagnosticDialog()
             } else {
@@ -166,10 +175,14 @@ class PermissionActivity : AppCompatActivity() {
         val hasOverlay = PermissionHelper.hasOverlayPermission(this)
         val a11yState = AccessibilityHealthModel.state.value
 
-        updateCardState(hasMic, binding.tvStatusMic, binding.btnGrantMic)
-        updateCardState(hasLoc, binding.tvStatusLocation, binding.btnGrantLocation)
-        updateCardState(hasNotif, binding.tvStatusNotification, binding.btnGrantNotification)
-        updateCardState(hasOverlay, binding.tvStatusOverlay, binding.btnGrantOverlay)
+        updateCardState(hasMic, binding.tvStatusMic, binding.btnGrantMic, R.string.phase2_permission_microphone_title)
+        updateCardState(hasLoc, binding.tvStatusLocation, binding.btnGrantLocation, R.string.phase2_permission_location_title)
+        updateCardState(hasNotif, binding.tvStatusNotification, binding.btnGrantNotification, R.string.phase2_permission_notifications_title)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            setStatus(binding.tvStatusNotification, R.string.phase2_permission_runtime_not_required)
+            binding.btnGrantNotification.visibility = View.GONE
+        }
+        updateCardState(hasOverlay, binding.tvStatusOverlay, binding.btnGrantOverlay, R.string.phase2_permission_overlay_title)
         updateAccessibilityCardState(a11yState, binding.tvStatusAccessibility, binding.btnGrantAccessibility)
         updateExtraPermission("contacts", PermissionHelper.hasContactsPermission(this))
         updateExtraPermission("phone", hasPermission(Manifest.permission.CALL_PHONE))
@@ -184,99 +197,57 @@ class PermissionActivity : AppCompatActivity() {
                               a11yState == AccessibilityState.DEGRADED ||
                               a11yState == AccessibilityState.ENABLED_NOT_CONNECTED
 
-        if (hasMic && hasLoc && hasNotif && isA11ySatisfied) {
-            if (AccessibilityHealthModel.isConnecting()) {
-                binding.btnGrantAll.text = "CONNECTING… TAP TO RECHECK / FINISH"
-                binding.btnGrantAll.alpha = 1.0f
-                binding.btnGrantAll.isEnabled = true
-                binding.btnGrantAll.setOnClickListener {
-                    AccessibilityHealthModel.refreshFromSystem(this@PermissionActivity)
-                    if (AccessibilityHealthModel.isOperational()) {
-                        finish()
-                    } else {
-                        pollAccessibilityState()
-                        PermissionHelper.openAccessibilitySettings(this@PermissionActivity)
-                    }
-                }
-            } else {
-                binding.btnGrantAll.text = "ALL ESSENTIAL PERMISSIONS GRANTED ✓"
-                binding.btnGrantAll.alpha = 0.7f
-                binding.btnGrantAll.isEnabled = false
-            }
-        } else {
-            binding.btnGrantAll.text = "CHOOSE A PERMISSION"
-            binding.btnGrantAll.alpha = 1.0f
-            binding.btnGrantAll.isEnabled = true
+        if (hasMic && hasLoc && hasNotif && isA11ySatisfied && AccessibilityHealthModel.isConnecting()) {
+            binding.btnGrantAll.setText(R.string.phase2_permission_recheck_service)
             binding.btnGrantAll.setOnClickListener {
-                showPermissionChoices()
+                AccessibilityHealthModel.refreshFromSystem(this@PermissionActivity)
+                if (AccessibilityHealthModel.isOperational()) {
+                    finish()
+                } else {
+                    pollAccessibilityState()
+                    PermissionHelper.openAccessibilitySettings(this@PermissionActivity)
+                }
             }
-        }
-    }
-
-    private fun updateAccessibilityCardState(
-        state: AccessibilityState,
-        statusTv: TextView,
-        button: Button
-    ) {
-        when (state) {
-            AccessibilityState.CONNECTED, AccessibilityState.READY, AccessibilityState.BUSY -> {
-                statusTv.text = when (state) { AccessibilityState.READY -> "Connected • Screen readable"; AccessibilityState.BUSY -> "Connected • Action running"; else -> "Connected • Checking screen" }
-                statusTv.setTextColor(Color.parseColor("#10B981")) // Emerald Green
-                button.text = "Manage"
-                button.alpha = 1.0f
-                button.isEnabled = true
-            }
-            AccessibilityState.ENABLED_NOT_CONNECTED, AccessibilityState.CONNECTING -> {
-                statusTv.text = "Connecting… (Enabled in Settings)"
-                statusTv.setTextColor(Color.parseColor("#F59E0B")) // Amber
-                button.text = "Recheck / Manage"
-                button.alpha = 1.0f
-                button.isEnabled = true
-            }
-            AccessibilityState.DEGRADED -> {
-                statusTv.text = "Active (Degraded) • Tap Manage"
-                statusTv.setTextColor(Color.parseColor("#F59E0B")) // Amber
-                button.text = "Manage"
-                button.alpha = 1.0f
-                button.isEnabled = true
-            }
-            AccessibilityState.DISCONNECTED -> {
-                statusTv.text = "Disconnected • Re-enable Required"
-                statusTv.setTextColor(Color.parseColor("#EF4444")) // Red
-                button.text = "Grant"
-                button.alpha = 1.0f
-                button.isEnabled = true
-            }
-            AccessibilityState.ERROR -> {
-                statusTv.text = "Service Error • Restart Required"
-                statusTv.setTextColor(Color.parseColor("#EF4444")) // Red
-                button.text = "Grant"
-                button.alpha = 1.0f
-                button.isEnabled = true
-            }
-            AccessibilityState.DISABLED -> {
-                statusTv.text = "Action Required • Tap Grant"
-                statusTv.setTextColor(Color.parseColor("#F59E0B")) // Amber
-                button.text = "Grant"
-                button.alpha = 1.0f
-                button.isEnabled = true
-            }
-        }
-    }
-
-    private fun updateCardState(granted: Boolean, statusTv: TextView, button: Button) {
-        if (granted) {
-            statusTv.text = "Active & Granted ✓"
-            statusTv.setTextColor(Color.parseColor("#10B981")) // Emerald Green
-            button.text = "Manage"
-            button.alpha = 1.0f
-            button.isEnabled = true
         } else {
-            statusTv.text = "Action Required • Tap Grant"
-            statusTv.setTextColor(Color.parseColor("#F59E0B")) // Amber
-            button.text = "Grant"
-            button.alpha = 1.0f
-            button.isEnabled = true
+            binding.btnGrantAll.setText(R.string.phase2_permission_feature_permissions)
+            binding.btnGrantAll.setOnClickListener { showPermissionChoices() }
+        }
+    }
+
+    private fun updateAccessibilityCardState(state: AccessibilityState, statusTv: TextView, button: Button) {
+        val (stateText, actionText) = when (state) {
+            AccessibilityState.READY -> R.string.phase2_permission_ready to R.string.phase2_permission_manage
+            AccessibilityState.BUSY -> R.string.phase2_permission_busy to R.string.phase2_permission_manage
+            AccessibilityState.CONNECTED -> R.string.phase2_permission_connected to R.string.phase2_permission_manage
+            AccessibilityState.ENABLED_NOT_CONNECTED, AccessibilityState.CONNECTING ->
+                R.string.phase2_permission_connecting to R.string.phase2_permission_recheck
+            AccessibilityState.DEGRADED -> R.string.phase2_permission_degraded to R.string.phase2_permission_manage
+            AccessibilityState.DISCONNECTED -> R.string.phase2_permission_disconnected to R.string.phase2_permission_manage
+            AccessibilityState.ERROR -> R.string.phase2_permission_error to R.string.phase2_permission_manage
+            AccessibilityState.DISABLED -> R.string.phase2_permission_disabled to R.string.phase2_permission_allow
+        }
+        setStatus(statusTv, stateText)
+        setButtonAction(button, getString(R.string.phase2_permission_accessibility_title), actionText)
+    }
+
+    private fun updateCardState(granted: Boolean, statusTv: TextView, button: Button, title: Int) {
+        setStatus(statusTv, if (granted) R.string.phase2_permission_granted else R.string.phase2_permission_denied)
+        setButtonAction(button, getString(title), if (granted) R.string.phase2_permission_manage else R.string.phase2_permission_allow)
+    }
+
+    private fun setStatus(status: TextView, message: Int) {
+        val label = getText(message)
+        if (status.text != label) status.text = label
+    }
+
+    private fun setButtonAction(button: Button, title: String, action: Int) {
+        val label = getString(action)
+        if (button.text != label) {
+            button.text = label
+        }
+        val fullLabel = getString(R.string.phase2_permission_action_label, title, label)
+        if (button.contentDescription != fullLabel) {
+            button.contentDescription = fullLabel
         }
     }
 
@@ -318,100 +289,135 @@ class PermissionActivity : AppCompatActivity() {
         }
 
         if (choices.isEmpty()) {
-            Toast.makeText(this, "All currently listed permissions are granted.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, R.string.phase2_permission_none_to_review, Toast.LENGTH_SHORT).show()
             return
         }
 
         com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
-            .setTitle("Choose one permission to review")
-            .setMessage("Permissions are optional and feature-specific. Select only the capability you want to enable. Android will ask for its own confirmation.")
+            .setTitle(R.string.phase2_permission_choose)
             .setItems(choices.map { it.first }.toTypedArray()) { _, index ->
                 choices.getOrNull(index)?.second?.invoke()
             }
-            .setNegativeButton("Cancel", null)
+            .setNegativeButton(android.R.string.cancel, null)
             .show()
     }
 
     private fun hasPermission(permission: String) = ContextCompat.checkSelfPermission(this, permission) == android.content.pm.PackageManager.PERMISSION_GRANTED
 
     private fun addExtraPermissionCards() {
-        val scroll = (binding.root as ViewGroup).getChildAt(0) as? NestedScrollView ?: return
-        val column = scroll.getChildAt(0) as? LinearLayout ?: return
-        val insertion = (0 until column.childCount).firstOrNull { column.getChildAt(it).id == com.jarvis.assistant.R.id.cardAccessibilityPermission }
-            ?.plus(1) ?: (column.childCount - 2).coerceAtLeast(0)
-        val section = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val section = binding.permissionExtras
+        val sectionHeading = TextView(this).apply {
+            setText(R.string.phase2_permission_extra_title)
+            setTextColor(resolveThemeColor(R.attr.themeTextPrimary))
+            textSize = 16f
+            setTypeface(typeface, Typeface.BOLD)
+            setPadding(0, dp(8), 0, dp(12))
+            ViewCompat.setAccessibilityHeading(this, true)
+        }
+        section.addView(sectionHeading)
         fun card(key: String, title: String, details: String, iconId: Int, action: () -> Unit) {
             val body = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                background = androidx.core.content.ContextCompat.getDrawable(this@PermissionActivity, com.jarvis.assistant.R.drawable.bg_jarvis_card)
-                setPadding(dp(18), dp(18), dp(18), dp(18))
-                layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) }
+                background = ContextCompat.getDrawable(this@PermissionActivity, R.drawable.bg_jarvis_card)
+                setPadding(dp(16), dp(16), dp(16), dp(16))
+                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                    bottomMargin = dp(12)
+                }
             }
             val row = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; orientation = LinearLayout.HORIZONTAL }
             val icon = ImageView(this).apply {
                 setImageResource(iconId)
-                imageTintList = android.content.res.ColorStateList.valueOf(resolveThemeColor(com.jarvis.assistant.R.attr.themeAccent))
-                background = androidx.core.content.ContextCompat.getDrawable(this@PermissionActivity, com.jarvis.assistant.R.drawable.bg_jarvis_avatar)
-                setPadding(dp(8), dp(8), dp(8), dp(8))
-                contentDescription = null
+                imageTintList = android.content.res.ColorStateList.valueOf(resolveThemeColor(R.attr.themeAccent))
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             }
-            row.addView(icon, LinearLayout.LayoutParams(dp(40), dp(40)))
-            val labels = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(14), 0, dp(8), 0) }
-            val heading = TextView(this).apply { text = title; setTextColor(resolveThemeColor(com.jarvis.assistant.R.attr.themeTextPrimary)); textSize = 15f; setTypeface(typeface, Typeface.BOLD) }
-            val status = TextView(this).apply { text = "Checking…"; setTextColor(resolveThemeColor(com.jarvis.assistant.R.attr.themeTextMuted)); textSize = 12f }
-            labels.addView(heading); labels.addView(status)
-            row.addView(labels, LinearLayout.LayoutParams(0, -2, 1f))
-            val button = Button(this).apply {
-                text = "Grant"; textSize = 12f; setTypeface(typeface, Typeface.BOLD)
-                setTextColor(Color.WHITE)
-                background = androidx.core.content.ContextCompat.getDrawable(this@PermissionActivity, com.jarvis.assistant.R.drawable.bg_jarvis_pill_button)
-                setPadding(dp(12), 0, dp(12), 0)
+            row.addView(icon, LinearLayout.LayoutParams(dp(24), dp(24)))
+            val heading = TextView(this).apply {
+                text = title
+                setTextColor(resolveThemeColor(R.attr.themeTextPrimary))
+                textSize = 16f
+                setTypeface(typeface, Typeface.BOLD)
+            }
+            row.addView(heading, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginStart = dp(12)
+            })
+            val description = TextView(this).apply {
+                text = details
+                setTextColor(resolveThemeColor(R.attr.themeTextMuted))
+                textSize = 14f
+                setPadding(0, dp(8), 0, 0)
+            }
+            val status = TextView(this).apply {
+                setText(R.string.phase2_permission_checking)
+                setTextColor(resolveThemeColor(R.attr.themeTextPrimary))
+                textSize = 14f
+                setPadding(0, dp(8), 0, 0)
+            }
+            val button = MaterialButton(this).apply {
+                setText(R.string.phase2_permission_allow)
+                setAllCaps(false)
+                minHeight = dp(48)
+                minWidth = dp(48)
+                setTextColor(resolveThemeColor(R.attr.themeTextPrimary))
+                backgroundTintList = android.content.res.ColorStateList.valueOf(resolveThemeColor(R.attr.themeSurface))
+                strokeColor = android.content.res.ColorStateList.valueOf(resolveThemeColor(R.attr.themeCardBorder))
+                strokeWidth = dp(1)
                 setOnClickListener { action() }
             }
-            row.addView(button, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(36)))
-            val description = TextView(this).apply { text = details; setTextColor(resolveThemeColor(com.jarvis.assistant.R.attr.themeTextMuted)); textSize = 12f; setPadding(0, dp(10), 0, 0) }
-            body.addView(row); body.addView(description)
+            body.addView(row)
+            body.addView(description)
+            body.addView(status)
+            body.addView(button, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                topMargin = dp(4)
+            })
             section.addView(body)
             extraStatus[key] = status
             extraButtons[key] = button
+            extraTitles[key] = title
         }
-        card("contacts", "Contacts", "Lets WhatsApp and calling features resolve saved contact names.", com.jarvis.assistant.R.drawable.ic_nav_chat) {
+        card("contacts", "Contacts", "Lets WhatsApp and calling features resolve saved contact names.", R.drawable.ic_nav_chat) {
             if (!PermissionHelper.hasContactsPermission(this)) contactsLauncher.launch(Manifest.permission.READ_CONTACTS) else PermissionHelper.openAppSettings(this)
         }
-        card("phone", "Phone calls", "Needed only when you ask JARVIS to place a normal phone call.", com.jarvis.assistant.R.drawable.ic_settings_voice) {
+        card("phone", "Phone calls", "Needed only when you ask JARVIS to place a normal phone call.", R.drawable.ic_settings_voice) {
             if (!hasPermission(Manifest.permission.CALL_PHONE)) callLauncher.launch(Manifest.permission.CALL_PHONE) else PermissionHelper.openAppSettings(this)
         }
-        card("camera", "Camera and flashlight", "Enables the embedded Neural Lens camera preview and capture; camera hardware may also support flashlight control.", com.jarvis.assistant.R.drawable.ic_settings_orb) {
+        card("camera", "Camera and flashlight", "Enables the embedded Neural Lens camera preview and capture; camera hardware may also support flashlight control.", R.drawable.ic_settings_orb) {
             if (!hasPermission(Manifest.permission.CAMERA)) cameraLauncher.launch(Manifest.permission.CAMERA) else PermissionHelper.openAppSettings(this)
         }
-        card("bluetooth", "Nearby Bluetooth devices", "Optional: allows JARVIS to detect and route audio to a connected headset.", com.jarvis.assistant.R.drawable.ic_settings_plug) {
+        card("bluetooth", "Nearby Bluetooth devices", "Optional: allows JARVIS to detect and route audio to a connected headset.", R.drawable.ic_settings_plug) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !hasPermission(Manifest.permission.BLUETOOTH_CONNECT)) bluetoothLauncher.launch(Manifest.permission.BLUETOOTH_CONNECT) else PermissionHelper.openAppSettings(this)
         }
-        card("battery", "Background battery access", "Recommended on Vivo devices so voice service and overlay can stay active in the background.", com.jarvis.assistant.R.drawable.ic_settings_silent) {
+        card("battery", "Background battery access", "Recommended on Vivo devices so voice service and overlay can stay active in the background.", R.drawable.ic_settings_silent) {
             PermissionHelper.requestBatteryOptimization(this)
         }
-        card("brightness", "Modify system settings", "Optional: lets JARVIS adjust screen brightness when you ask.", com.jarvis.assistant.R.drawable.ic_settings_palette) {
+        card("brightness", "Modify system settings", "Optional: lets JARVIS adjust screen brightness when you ask.", R.drawable.ic_settings_palette) {
             PermissionHelper.requestWriteSettings(this)
         }
-        card("assistant", "Default digital assistant", "Optional: use Android’s assistant gesture to open the existing JARVIS Voice Mode. Unlock and microphone consent are still required.", com.jarvis.assistant.R.drawable.ic_settings_voice) {
+        card("assistant", "Default digital assistant", "Optional: use Android’s assistant gesture to open the existing JARVIS Voice Mode. Unlock and microphone consent are still required.", R.drawable.ic_settings_voice) {
             val roles = if (Build.VERSION.SDK_INT >= 29) getSystemService(android.app.role.RoleManager::class.java) else null
             if (Build.VERSION.SDK_INT >= 29 && roles?.isRoleAvailable(android.app.role.RoleManager.ROLE_ASSISTANT) == true) {
                 startActivity(roles.createRequestRoleIntent(android.app.role.RoleManager.ROLE_ASSISTANT))
             } else startActivity(android.content.Intent(android.provider.Settings.ACTION_VOICE_INPUT_SETTINGS))
         }
         val note = TextView(this).apply {
-            text = "Screen sharing uses Android’s one-time screen-capture confirmation when you start sharing. Internet, network, notifications, and foreground-service access are managed by Android."
-            setTextColor(resolveThemeColor(com.jarvis.assistant.R.attr.themeTextMuted)); textSize = 11f; setPadding(dp(4), dp(4), dp(4), dp(16))
+            setText(R.string.phase2_permission_screen_capture)
+            setTextColor(resolveThemeColor(R.attr.themeTextMuted))
+            textSize = 14f
+            setPadding(0, dp(4), 0, dp(16))
         }
         section.addView(note)
-        column.addView(section, insertion)
     }
 
     private fun updateExtraPermission(key: String, granted: Boolean) {
         val status = extraStatus[key] ?: return
-        status.text = if (granted) "Granted ✓" else "Not granted"
-        status.setTextColor(if (granted) Color.parseColor("#10B981") else Color.parseColor("#F59E0B"))
-        extraButtons[key]?.text = if (granted) "Manage" else "Grant"
+        val button = extraButtons[key] ?: return
+        val title = extraTitles[key] ?: return
+        if (key == "bluetooth" && Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+            setStatus(status, R.string.phase2_permission_runtime_not_required)
+            setButtonAction(button, title, R.string.phase2_permission_manage)
+        } else {
+            setStatus(status, if (granted) R.string.phase2_permission_granted else R.string.phase2_permission_denied)
+            setButtonAction(button, title, if (granted) R.string.phase2_permission_manage else R.string.phase2_permission_allow)
+        }
     }
 
     private fun showAccessibilityDiagnosticDialog() {

@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phase2_appearance_title">Appearance</string>
+    <string name="phase2_appearance_summary">Choose the app colors that work for you.</string>
+    <string name="phase2_theme_system">Follow system</string>
+    <string name="phase2_theme_system_detail">Changes with your Android appearance</string>
+    <string name="phase2_theme_light">Light</string>
+    <string name="phase2_theme_light_detail">Clear, soft white</string>
+    <string name="phase2_theme_dark">Obsidian Dark</string>
+    <string name="phase2_theme_dark_detail">Low-glare, charcoal surfaces</string>
+    <string name="phase2_theme_amoled">Pure AMOLED</string>
+    <string name="phase2_theme_amoled_detail">True black background</string>
+    <string name="phase2_swatch_1">Custom background: black</string>
+    <string name="phase2_swatch_2">Custom background: indigo</string>
+    <string name="phase2_swatch_3">Custom background: deep teal</string>
+    <string name="phase2_swatch_4">Custom background: dark amber</string>
+    <string name="phase2_swatch_5">Custom background: light mint</string>
+    <string name="phase2_swatch_6">Custom background: light lavender</string>
+    <string name="phase2_settings_title">Settings</string>
+    <string name="phase2_settings_description">Personalize JARVIS and manage your data</string>
+    <string name="phase2_theme_custom_format">Custom (%1$s)</string>
+    <string name="settings_local_profile">Your profile</string>
+    <string name="settings_local_profile_detail">Personal settings on this device</string>
+    <string name="settings_profile_enrolled">Voice profile enrolled</string>
+    <string name="settings_profile_name">Your name</string>
+</resources>

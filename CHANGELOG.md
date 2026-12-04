@@ -10,3 +10,10 @@
 - Enabled the existing API 36 runtime workflow on relevant pull requests and added clean debug assembly and signing verification.
 - Corrected LiteRT initialization for the existing dynamic mel input. Aligned the debug serializer BOM with Room's migration bundle and updated two stale instrumented renderer assertions.
 - Added a short-lived debug download for explicitly labeled, same-repository PRs after instrumentation and package checks.
+
+## Unreleased Phase 2 candidate (in development)
+
+- Introduce minimal Home, real Chat history and composer, and the explicit-start Voice presentation, while retaining existing operational routes.
+- Add coordinated Obsidian, Light and AMOLED appearances and a dismissible setup guide with existing configuration destinations.
+- Restyle the existing Coding workspace and add passive Compose identity/status models for upcoming workspaces without presenting them as operational.
+- Add exact-source screenshot CI, Android 13+ adaptive launcher assets and Android verification coverage. See UI_TEST_REPORT.md for what has actually run.

@@ -1,0 +1,144 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingTop="8dp"
+    android:paddingBottom="8dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@drawable/phase2_chat_panel"
+        android:orientation="vertical"
+        android:padding="16dp">
+
+        <com.google.android.material.materialswitch.MaterialSwitch
+            android:id="@+id/notificationHistorySaveSwitch"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="48dp"
+            android:saveEnabled="false"
+            android:text="@string/notification_history_save"
+            android:textColor="?attr/themeTextPrimary"
+            android:textSize="16sp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:text="@string/notification_history_private"
+            android:textColor="?attr/themeTextSecondary"
+            android:textSize="14sp" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/notificationHistoryAccessStatus"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="18dp"
+        android:accessibilityLiveRegion="polite"
+        android:fontFamily="sans-serif-medium"
+        android:textColor="?attr/themeTextPrimary"
+        android:textSize="16sp" />
+
+    <TextView
+        android:id="@+id/notificationHistoryAccessExplanation"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="5dp"
+        android:text="@string/notification_history_access_explainer"
+        android:textColor="?attr/themeTextSecondary"
+        android:textSize="14sp" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/notificationHistoryAccessSettings"
+        style="@style/Widget.Material3.Button.OutlinedButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:minHeight="48dp"
+        android:layout_marginTop="8dp"
+        android:text="@string/notification_history_access_settings"
+        android:textColor="?attr/themeAccent" />
+
+    <LinearLayout
+        android:id="@+id/notificationHistoryControls"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:layout_marginTop="16dp"
+        android:visibility="gone">
+
+        <EditText
+            android:id="@+id/notificationHistorySearch"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="48dp"
+            android:background="@drawable/bg_phase2_home_composer"
+            android:hint="@string/notification_history_search"
+            android:importantForAutofill="no"
+            android:inputType="textFilter"
+            android:maxLines="1"
+            android:paddingHorizontal="14dp"
+            android:saveEnabled="false"
+            android:textColor="?attr/themeTextPrimary"
+            android:textColorHint="?attr/themeTextSecondary"
+            android:textSize="15sp" />
+
+        <RadioGroup
+            android:id="@+id/notificationHistoryFilter"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:checkedButton="@+id/notificationHistoryAll"
+            android:orientation="horizontal"
+            android:saveEnabled="false">
+            <RadioButton
+                android:id="@id/notificationHistoryAll"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:minHeight="48dp"
+                android:text="@string/notification_history_all"
+                android:textColor="?attr/themeTextPrimary" />
+            <RadioButton
+                android:id="@+id/notificationHistoryUnread"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:minHeight="48dp"
+                android:text="@string/notification_history_unread"
+                android:textColor="?attr/themeTextPrimary" />
+        </RadioGroup>
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/notificationHistoryMarkAll"
+            android:enabled="false"
+            style="@style/Widget.Material3.Button.OutlinedButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="48dp"
+            android:text="@string/notification_history_mark_all_read"
+            android:textColor="?attr/themeAccent" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/notificationHistoryClear"
+            android:enabled="false"
+            style="@style/Widget.Material3.Button.TextButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="48dp"
+            android:text="@string/notification_history_clear"
+            android:textColor="?attr/colorError" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/notificationHistoryStatus"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:accessibilityLiveRegion="polite"
+        android:textColor="?attr/themeTextSecondary"
+        android:textSize="14sp" />
+</LinearLayout>

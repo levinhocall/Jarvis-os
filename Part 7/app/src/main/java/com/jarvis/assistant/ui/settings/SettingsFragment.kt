@@ -40,6 +40,7 @@ class SettingsFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         com.jarvis.assistant.util.ThemeManager.applyDynamicBackground(binding.root)
+        androidx.core.view.ViewCompat.setAccessibilityHeading(binding.tvSettingsTitle, true)
 
         loadUserData()
         setupClickListeners()
@@ -65,9 +66,8 @@ class SettingsFragment : Fragment() {
     }
 
     private fun loadUserData() {
-        val userName = preferences.userName.ifBlank { "NAZIB" }
-        binding.tvProfileName.text = userName
-        binding.tvProfileSubtitle.text = "JARVIS OPERATOR • PRIMARY USER"
+        binding.tvProfileName.text = preferences.configuredDisplayName ?: getString(R.string.settings_local_profile)
+        binding.tvProfileSubtitle.setText(R.string.settings_local_profile_detail)
 
         // Owner Voice Profile Status
         val hasVoiceProfile = preferences.hasOwnerVoiceProfile()
@@ -75,7 +75,7 @@ class SettingsFragment : Fragment() {
             binding.tvOwnerVoiceBadge.text = "ACTIVE"
             binding.tvOwnerVoiceBadge.setTextColor(Color.parseColor("#10B981"))
             binding.tvOwnerVoiceBadge.setBackgroundResource(R.drawable.bg_jarvis_status_badge_green)
-            binding.tvOwnerVoiceSubtitle.text = "Voice Profile Active • Only you can speak"
+            binding.tvOwnerVoiceSubtitle.setText(R.string.settings_profile_enrolled)
 
             binding.tvProfileVoiceStatus.text = "VOICE ENROLLED"
             binding.tvProfileVoiceStatus.setTextColor(Color.parseColor("#10B981"))
@@ -115,11 +115,13 @@ class SettingsFragment : Fragment() {
 
         // Theme
         binding.tvCurrentTheme.text = when (preferences.appTheme) {
-            "dark" -> "Dark Theme"
+            "system" -> getString(R.string.phase2_theme_system)
+            "dark" -> getString(R.string.phase2_theme_dark)
+            "amoled" -> getString(R.string.phase2_theme_amoled)
             "red" -> "Red Theme"
             "sunset" -> "Sunset Theme"
-            "custom" -> "Custom (${preferences.customThemeColor})"
-            else -> "Light Theme"
+            "custom" -> getString(R.string.phase2_theme_custom_format, preferences.customThemeColor)
+            else -> getString(R.string.phase2_theme_light)
         }
 
         // Assistant avatar
@@ -148,6 +150,26 @@ class SettingsFragment : Fragment() {
     }
 
     private fun setupClickListeners() {
+        childFragmentManager.setFragmentResultListener(
+            SetupGuideBottomSheet.RESULT_KEY, viewLifecycleOwner
+        ) { _, result ->
+            when (result.getString(SetupGuideBottomSheet.DESTINATION)) {
+                SetupGuideBottomSheet.APPEARANCE -> binding.rowAppTheme.performClick()
+                SetupGuideBottomSheet.LANGUAGE -> binding.rowLanguage.performClick()
+                SetupGuideBottomSheet.VOICE -> binding.rowOwnerVoice.performClick()
+                SetupGuideBottomSheet.PROVIDER -> binding.rowApiConnection.performClick()
+                SetupGuideBottomSheet.PRIVACY -> binding.rowPrivacyPolicy.performClick()
+                SetupGuideBottomSheet.PERMISSIONS -> binding.rowPermissions.performClick()
+            }
+        }
+        binding.btnSetupGuide.setOnClickListener {
+            if (!childFragmentManager.isStateSaved &&
+                childFragmentManager.findFragmentByTag(SetupGuideBottomSheet.TAG) == null
+            ) {
+                SetupGuideBottomSheet().showNow(childFragmentManager, SetupGuideBottomSheet.TAG)
+            }
+        }
+
         // Profile Card -> Change Name
         binding.cardProfile.setOnClickListener {
             showEditNameDialog()
@@ -341,7 +363,8 @@ class SettingsFragment : Fragment() {
 
     private fun showEditNameDialog() {
         val input = EditText(requireContext()).apply {
-            setText(preferences.userName.ifBlank { "NAZIB" })
+            setText(preferences.configuredDisplayName.orEmpty())
+            setHint(R.string.settings_profile_name)
             setSelection(text.length)
         }
         MaterialAlertDialogBuilder(requireContext())

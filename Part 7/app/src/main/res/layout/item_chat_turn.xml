@@ -12,7 +12,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="center_horizontal"
-        android:textColor="@color/text_muted"
+        android:textColor="?attr/themeTextSecondary"
         android:textSize="11sp"
         android:layout_marginBottom="6dp"
         tools:text="19:45:10" />
@@ -23,7 +23,7 @@
         android:layout_height="wrap_content"
         android:layout_gravity="end"
         android:layout_marginStart="48dp"
-        android:background="@drawable/bg_user_bubble"
+        android:background="@drawable/phase2_chat_panel"
         android:orientation="vertical"
         android:paddingHorizontal="14dp"
         android:paddingVertical="10dp">
@@ -35,14 +35,16 @@
             android:textColor="?attr/themeTextSecondary"
             android:textSize="11sp"
             android:textStyle="bold"
-            android:letterSpacing="0.05" />
+            android:letterSpacing="0.03" />
 
         <TextView
             android:id="@+id/tvUserTranscript"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:textColor="?attr/themeTextPrimary"
-            android:textSize="14sp"
+            android:textSize="15sp"
+            android:lineSpacingExtra="2dp"
+            android:textIsSelectable="true"
             android:layout_marginTop="2dp"
             tools:text="Hello JARVIS, how are you?" />
     </LinearLayout>
@@ -54,7 +56,6 @@
         android:layout_gravity="start"
         android:layout_marginEnd="48dp"
         android:layout_marginTop="8dp"
-        android:background="@drawable/bg_jarvis_bubble"
         android:orientation="vertical"
         android:paddingHorizontal="14dp"
         android:paddingVertical="10dp">
@@ -63,17 +64,19 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="@string/chat_label_jarvis"
-            android:textColor="?attr/themeAccent"
+            android:textColor="?attr/themeTextSecondary"
             android:textSize="11sp"
             android:textStyle="bold"
-            android:letterSpacing="0.05" />
+            android:letterSpacing="0.03" />
 
         <TextView
             android:id="@+id/tvJarvisResponse"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:textColor="?attr/themeTextPrimary"
-            android:textSize="14sp"
+            android:textSize="15sp"
+            android:lineSpacingExtra="2dp"
+            android:textIsSelectable="true"
             android:layout_marginTop="2dp"
             tools:text="Online and ready. How can I assist you today, Boss?" />
     </LinearLayout>

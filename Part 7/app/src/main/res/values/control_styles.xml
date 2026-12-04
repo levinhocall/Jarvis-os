@@ -1,35 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Widget.Jarvis.ControlButton" parent="Widget.Material3.Button.OutlinedButton">
-        <item name="android:layout_width">match_parent</item>
-        <item name="android:layout_height">wrap_content</item>
-        <item name="android:layout_marginTop">8dp</item>
-        <item name="android:minHeight">56dp</item>
-        <item name="android:gravity">center_vertical|start</item>
-        <item name="android:textColor">?attr/themeTextPrimary</item>
-        <item name="android:textSize">14sp</item>
-        <item name="strokeColor">?attr/themeCardBorder</item>
-        <item name="cornerRadius">18dp</item>
-        <item name="backgroundTint">?attr/themeCardBg</item>
-        <item name="iconTint">?attr/themeAccent</item>
-    </style>
-    <style name="Widget.Jarvis.ControlStatus" parent="">
-        <item name="android:layout_width">match_parent</item>
-        <item name="android:layout_height">wrap_content</item>
-        <item name="android:layout_marginTop">12dp</item>
-        <item name="android:textColor">?attr/themeTextPrimary</item>
-        <item name="android:textSize">14sp</item>
-    </style>
-    <style name="Widget.Jarvis.ControlSection" parent="">
-        <item name="android:layout_width">match_parent</item>
-        <item name="android:layout_height">wrap_content</item>
-        <item name="android:layout_marginTop">28dp</item>
-        <item name="android:layout_marginBottom">8dp</item>
-        <item name="android:textColor">?attr/themeTextSecondary</item>
-        <item name="android:textSize">12sp</item>
-        <item name="android:textStyle">bold</item>
-        <item name="android:letterSpacing">0.12</item>
-    </style>
     <style name="Widget.Jarvis.NavGateway" parent="">
         <item name="android:layout_width">0dp</item>
         <item name="android:layout_height">match_parent</item>

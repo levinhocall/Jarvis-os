@@ -2,12 +2,15 @@ package com.jarvis.assistant.ui.home
 
 import android.content.Intent
 import android.os.Bundle
+import android.view.Gravity
 import android.view.View
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import androidx.core.widget.doAfterTextChanged
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
@@ -30,37 +33,69 @@ class FeatureHubActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         com.jarvis.assistant.util.ThemeManager.applyTheme(this)
         super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
 
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(24), dp(20), dp(24))
-            setBackgroundColor(com.jarvis.assistant.util.ThemeManager.getThemeBgColor(
-                com.jarvis.assistant.JarvisApp.instance.preferences.appTheme,
-                com.jarvis.assistant.JarvisApp.instance.preferences.customThemeColor
-            ))
+        val outer = FrameLayout(this).apply {
+            setBackgroundColor(themeColor(R.attr.themeBg))
         }
-        root.addView(TextView(this).apply {
-            setText(R.string.workspace_title)
-            textSize = 22f
-            typeface = android.graphics.Typeface.DEFAULT_BOLD
-            setTextColor(themeColor(R.attr.themeTextPrimary))
+        val shell = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(10), dp(20), 0)
+            isFocusableInTouchMode = true
+        }
+        val readableWidth = if (resources.configuration.screenWidthDp >= 720) dp(680) else -1
+        outer.addView(shell, FrameLayout.LayoutParams(readableWidth, -1, Gravity.TOP or Gravity.CENTER_HORIZONTAL))
+        shell.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+            addView(android.widget.ImageButton(this@FeatureHubActivity).apply {
+                setImageResource(R.drawable.ic_close)
+                imageTintList = android.content.res.ColorStateList.valueOf(themeColor(R.attr.themeTextPrimary))
+                contentDescription = getString(R.string.phase2_home_close_workspace)
+                val backgroundValue = android.util.TypedValue()
+                theme.resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, backgroundValue, true)
+                if (backgroundValue.resourceId != 0) setBackgroundResource(backgroundValue.resourceId)
+                setOnClickListener { finish() }
+            }, LinearLayout.LayoutParams(dp(48), dp(48)))
+            addView(TextView(this@FeatureHubActivity).apply {
+                setText(R.string.workspace_title)
+                textSize = 24f
+                typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+                setTextColor(themeColor(R.attr.themeTextPrimary))
+                androidx.core.view.ViewCompat.setAccessibilityHeading(this, true)
+            }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(12) })
         })
-        root.addView(TextView(this).apply {
-            setText(R.string.workspace_subtitle)
-            textSize = 13f
-            setTextColor(themeColor(R.attr.themeTextMuted))
-            setPadding(0, dp(6), 0, dp(18))
-        })
+        if (resources.configuration.screenHeightDp >= 440) {
+            shell.addView(TextView(this).apply {
+                setText(R.string.workspace_subtitle)
+                textSize = 14f
+                setTextColor(themeColor(R.attr.themeTextMuted))
+                setPadding(0, dp(4), 0, dp(12))
+            })
+        }
 
         val search = EditText(this).apply {
             id = R.id.workspaceSearch
             hint = getString(R.string.workspace_search)
             setSingleLine(true)
+            minHeight = dp(48)
+            setPaddingRelative(dp(16), 0, dp(16), 0)
+            setBackgroundResource(R.drawable.bg_phase2_home_composer)
             imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
             setTextColor(themeColor(R.attr.themeTextPrimary))
             setHintTextColor(themeColor(R.attr.themeTextMuted))
         }
-        root.addView(search, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
+        shell.addView(search, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4); bottomMargin = dp(10) })
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dp(4), 0, dp(16))
+        }
+        val scroll = ScrollView(this).apply {
+            id = R.id.workspaceResults
+            isFillViewport = true
+            addView(root)
+        }
+        shell.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
 
         entry(root, DirectiveId.VOICE.title, getString(R.string.workspace_voice_detail), true) {
             DirectiveGrid.open(this, DirectiveId.VOICE)
@@ -223,7 +258,10 @@ class FeatureHubActivity : AppCompatActivity() {
         }
 
         val empty = TextView(this).apply {
+            id = R.id.workspaceEmpty
             setText(R.string.workspace_no_results)
+            textSize = 14f
+            setPadding(dp(12), dp(20), dp(12), dp(20))
             setTextColor(themeColor(R.attr.themeTextMuted))
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
             visibility = View.GONE
@@ -238,27 +276,34 @@ class FeatureHubActivity : AppCompatActivity() {
                 hasMatches = hasMatches || visible
             }
             empty.visibility = if (hasMatches) View.GONE else View.VISIBLE
+            scroll.scrollTo(0, 0)
         }
-        val scroll = ScrollView(this).apply {
-            isFillViewport = true
-            isFocusableInTouchMode = true
-            addView(root)
+        search.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId != android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH) return@setOnEditorActionListener false
+            WindowCompat.getInsetsController(window, outer).hide(WindowInsetsCompat.Type.ime())
+            true
         }
-        setContentView(scroll)
-        scroll.requestFocus()
-        ViewCompat.setOnApplyWindowInsetsListener(scroll) { view, insets ->
+        setContentView(outer)
+        shell.requestFocus()
+        ViewCompat.setOnApplyWindowInsetsListener(outer) { view, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
-            view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
-            insets
+            val keyboard = insets.getInsets(WindowInsetsCompat.Type.ime())
+            view.setPadding(bars.left, bars.top, bars.right, maxOf(bars.bottom, keyboard.bottom))
+            WindowInsetsCompat.CONSUMED
         }
+        ViewCompat.requestApplyInsets(outer)
     }
 
     private fun entry(parent: LinearLayout, title: String, detail: String, enabled: Boolean, action: () -> Unit) {
         val card = MaterialCardView(this).apply {
-            radius = dp(18).toFloat()
-            cardElevation = dp(2).toFloat()
+            radius = dp(16).toFloat()
+            cardElevation = 0f
+            strokeWidth = dp(1)
+            setStrokeColor(themeColor(R.attr.themeCardBorder))
+            minimumHeight = dp(48)
             isClickable = enabled
             isFocusable = enabled
+            contentDescription = "$title. $detail"
             alpha = if (enabled) 1f else 0.55f
             setCardBackgroundColor(themeColor(R.attr.themeCardBg))
             setOnClickListener { if (enabled) action() }
@@ -272,12 +317,14 @@ class FeatureHubActivity : AppCompatActivity() {
             textSize = 16f
             typeface = android.graphics.Typeface.DEFAULT_BOLD
             setTextColor(themeColor(R.attr.themeTextPrimary))
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         })
         content.addView(TextView(this).apply {
             text = detail
             textSize = 12f
             setTextColor(themeColor(R.attr.themeTextMuted))
             setPadding(0, dp(5), 0, 0)
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         })
         card.addView(content)
         searchableCards.add("$title $detail" to card)

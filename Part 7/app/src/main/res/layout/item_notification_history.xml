@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="8dp"
+    android:minHeight="48dp"
+    android:background="@drawable/phase2_chat_panel"
+    android:foreground="?attr/selectableItemBackground"
+    android:orientation="vertical"
+    android:padding="16dp">
+
+    <TextView
+        android:id="@+id/notificationRowSender"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:fontFamily="sans-serif-medium"
+        android:textColor="?attr/themeTextPrimary"
+        android:textSize="16sp" />
+
+    <TextView
+        android:id="@+id/notificationRowBody"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:textColor="?attr/themeTextPrimary"
+        android:textSize="14sp" />
+
+    <TextView
+        android:id="@+id/notificationRowDetails"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:textColor="?attr/themeTextSecondary"
+        android:textSize="12sp" />
+
+    <TextView
+        android:id="@+id/notificationRowReadStatus"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:textColor="?attr/themeTextSecondary"
+        android:textSize="12sp" />
+</LinearLayout>
