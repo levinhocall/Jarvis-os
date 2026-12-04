@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="studio_import_text">Import UTF-8 text</string>
+    <string name="studio_import_reading">Reading selected text locally…</string>
+    <string name="studio_import_done">Text appended to your draft.</string>
+    <string name="studio_import_failed">Could not import text. Choose a non-empty UTF-8 text file that fits the 12,000-character draft limit. Your draft was not changed.</string>
+</resources>

@@ -36,11 +36,37 @@ class DocumentStudioActivity : AppCompatActivity() {
     private lateinit var draft: DraftState
     private lateinit var dictation: LocalDictation
     private var exportBusy = false
+    private var importBusy = false
     private var dictationStatus: String? = null
 
     private val microphone = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted && lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) dictation.start()
         else if (!granted) showStatus(getString(R.string.studio_microphone_denied))
+    }
+
+    private val openText = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@registerForActivityResult
+        importBusy = true
+        showStatus(getString(R.string.studio_import_reading))
+        updateActions()
+        lifecycleScope.launch {
+            try {
+                val incoming = withContext(Dispatchers.IO) {
+                    checkNotNull(contentResolver.openInputStream(uri)).use(LocalDocumentText::read)
+                }
+                val current = binding.documentBodyInput.text?.toString().orEmpty()
+                val merged = LocalDocumentText.append(current, incoming)
+                binding.documentBodyInput.setText(merged)
+                showStatus(getString(R.string.studio_import_done))
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                showStatus(getString(R.string.studio_import_failed))
+            } finally {
+                importBusy = false
+                updateActions()
+            }
+        }
     }
 
     private val createPdf = registerForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
@@ -99,25 +125,29 @@ class DocumentStudioActivity : AppCompatActivity() {
         if (savedInstanceState == null) binding.root.requestFocus()
         binding.documentTitleInput.doAfterTextChanged {
             draft.title = it?.toString().orEmpty()
-            if (!exportBusy && draft.pendingPdf == null) showDraftStatus()
+            if (!importBusy && !exportBusy && draft.pendingPdf == null) showDraftStatus()
             updateActions()
         }
         binding.documentBodyInput.doAfterTextChanged {
             draft.body = it?.toString().orEmpty()
-            if (!exportBusy && draft.pendingPdf == null) showDraftStatus()
+            if (!importBusy && !exportBusy && draft.pendingPdf == null) showDraftStatus()
             updateActions()
         }
         dictation = LocalDictation(this, { transcript ->
             binding.documentBodyInput.apply { append(if (text.isNullOrEmpty()) transcript else "\n$transcript") }
         }) { status ->
             dictationStatus = status
-            if (!exportBusy && draft.pendingPdf == null) showStatus(status)
+            if (!importBusy && !exportBusy && draft.pendingPdf == null) showStatus(status)
         }
 
         binding.documentBack.setOnClickListener { finish() }
         binding.documentDictate.setOnClickListener {
             performFeedback(it)
             microphone.launch(Manifest.permission.RECORD_AUDIO)
+        }
+        binding.documentImport.setOnClickListener {
+            performFeedback(it)
+            openText.launch(arrayOf("text/plain"))
         }
         binding.documentExport.setOnClickListener {
             performFeedback(it)
@@ -163,7 +193,8 @@ class DocumentStudioActivity : AppCompatActivity() {
     }
 
     private fun updateActions() {
-        val idle = !exportBusy && draft.pendingPdf == null
+        val idle = !importBusy && !exportBusy && draft.pendingPdf == null
+        binding.documentImport.isEnabled = idle
         binding.documentExport.isEnabled = idle && hasDraft()
         binding.documentDictate.isEnabled = idle
     }
