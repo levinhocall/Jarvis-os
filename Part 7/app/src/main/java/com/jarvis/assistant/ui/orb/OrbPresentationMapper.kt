@@ -12,12 +12,13 @@ data class PlasmaPresentation(
     val sessionId: Long,
     val interruptionGeneration: Long,
     val timing: AudioTimingConfidence,
-    val reason: String?
+    val reason: String?,
+    val micBands: VoiceBands = VoiceBands.ZERO
 )
 
 object OrbPresentationMapper {
     fun map(facts: VoicePresentationSnapshot, nowMs: Long): PlasmaPresentation {
-        val microphoneReady = facts.active && facts.capturing && !facts.muted && facts.permissionReason == null
+        val microphoneReady = facts.canVisualizeMicrophone
         val currentOutput = facts.output.generation == facts.interruptionGeneration
         val playing = facts.active && facts.playing && currentOutput && !facts.interrupted
         val state = when {
@@ -31,11 +32,15 @@ object OrbPresentationMapper {
             microphoneReady -> PlasmaVisualState.LISTENING
             else -> PlasmaVisualState.IDLE
         }
+        val usingMic = state == PlasmaVisualState.LISTENING || state == PlasmaVisualState.USER_SPEAKING
+        val hasPlaybackSamples = state == PlasmaVisualState.AI_SPEAKING &&
+            facts.playbackSource == PlaybackSource.GEMINI_PCM &&
+            (facts.timing == AudioTimingConfidence.PLAYBACK_HEAD ||
+                facts.timing == AudioTimingConfidence.HARDWARE_TIMESTAMP)
         return PlasmaPresentation(
             state,
-            if (microphoneReady) facts.microphone.fresh(nowMs, facts.interruptionGeneration) else 0f,
-            if (playing && facts.timing in setOf(AudioTimingConfidence.PLAYBACK_HEAD, AudioTimingConfidence.HARDWARE_TIMESTAMP))
-                facts.output.fresh(nowMs, facts.interruptionGeneration) else 0f,
+            if (usingMic) facts.microphone.fresh(nowMs, facts.interruptionGeneration) else 0f,
+            if (hasPlaybackSamples) facts.output.fresh(nowMs, facts.interruptionGeneration) else 0f,
             facts.sessionId, facts.interruptionGeneration, facts.timing,
             facts.permissionReason ?: facts.errorReason ?: when {
                 facts.muted -> "Microphone muted"
@@ -45,7 +50,10 @@ object OrbPresentationMapper {
                 facts.active && facts.connection == VoiceConnection.OFFLINE -> "Cloud connection unavailable"
                 facts.active && !facts.capturing -> "Microphone starting"
                 else -> null
-            }
+            },
+            micBands = if (usingMic) {
+                facts.microphoneBands.faded(facts.microphone.freshness(nowMs, facts.interruptionGeneration))
+            } else VoiceBands.ZERO
         )
     }
 }

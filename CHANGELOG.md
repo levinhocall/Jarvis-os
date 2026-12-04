@@ -17,3 +17,9 @@
 - Add coordinated Obsidian, Light and AMOLED appearances and a dismissible setup guide with existing configuration destinations.
 - Restyle the existing Coding workspace and add passive Compose identity/status models for upcoming workspaces without presenting them as operational.
 - Add exact-source screenshot CI, Android 13+ adaptive launcher assets and Android verification coverage. See UI_TEST_REPORT.md for what has actually run.
+
+### Phase 3 source work in progress
+
+- Added the native GPU and Canvas orb paths, projected particles and a miniature presentation-only orb.
+- Retained existing microphone ownership; visuals use capture-grounded bands and verified playback facts.
+- Added persisted appearance controls and adaptive quality policy. Device and final APK verification remain deferred.

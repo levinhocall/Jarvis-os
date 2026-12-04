@@ -1,10 +1,8 @@
 package com.jarvis.assistant.ui.design
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -14,9 +12,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import com.jarvis.assistant.ui.orb.MiniOrb
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 
@@ -43,18 +40,7 @@ fun DotIdentityRow(identity: DotIdentityUi, modifier: Modifier = Modifier) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(JarvisDesign.contentGap)
     ) {
-        Canvas(Modifier.size(40.dp)) {
-            val radius = size.minDimension * .43f
-            drawCircle(identity.tint.copy(alpha = .14f), radius = size.minDimension * .5f)
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(Color.White.copy(alpha = .90f), identity.tint, identity.tint.copy(alpha = .38f)),
-                    center = Offset(center.x - radius * .31f, center.y - radius * .38f),
-                    radius = radius * 1.52f
-                ),
-                radius = radius
-            )
-        }
+        MiniOrb(identity.tint, 40.dp)
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(identity.displayName, style = MaterialTheme.typography.titleMedium)
             if (identity.statusLabel.isNotBlank()) {

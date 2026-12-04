@@ -28,6 +28,7 @@ class PremiumVoiceOrbView @JvmOverloads constructor(
     private val halo = Paint(Paint.ANTI_ALIAS_FLAG)
     private val detail = Paint(Paint.ANTI_ALIAS_FLAG)
     private val crest = Path()
+    private var realtime: RealtimeOrbSurface? = null
     private var facts: VoicePresentationSnapshot? = null
     private var executing = false
     private var brightenIdle = false
@@ -48,15 +49,25 @@ class PremiumVoiceOrbView @JvmOverloads constructor(
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
     }
 
+    fun enableRealtimeVoiceSurface() {
+        if (realtime == null) realtime = RealtimeOrbSurface(context)
+        invalidate()
+    }
+
+    fun reloadRealtimeAppearance() {
+        realtime?.refreshNow()
+        invalidate()
+    }
+
     fun submit(facts: VoicePresentationSnapshot) {
         this.facts = facts
-        updateVisualState()
+        if (realtime != null) invalidate() else updateVisualState()
     }
 
     fun setExecuting(executing: Boolean) {
         if (this.executing == executing) return
         this.executing = executing
-        updateVisualState()
+        if (realtime != null) invalidate() else updateVisualState()
     }
 
     /** Home can use the reference's blue rest accent; dedicated voice uses gray standby. */
@@ -112,8 +123,26 @@ class PremiumVoiceOrbView @JvmOverloads constructor(
         crest.close()
     }
 
+    override fun onDetachedFromWindow() {
+        realtime?.release()
+        super.onDetachedFromWindow()
+    }
+
+    override fun onVisibilityAggregated(isVisible: Boolean) {
+        super.onVisibilityAggregated(isVisible)
+        if (!isVisible) realtime?.pause() else if (realtime != null) invalidate()
+    }
+
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
+        val surface = realtime
+        if (surface != null) {
+            val next = surface.draw(canvas, width.toFloat(), height.toFloat(), facts, executing,
+                display?.refreshRate ?: 60f, isShown && windowVisibility == VISIBLE)
+            if (next == 0L) postInvalidateOnAnimation()
+            else if (next != null) postInvalidateDelayed(next)
+            return
+        }
         if (radius <= 0f) return
         val progress = if (startedAt == 0L || !isShown || windowVisibility != VISIBLE ||
             VisualMotionSettings.isReduced(context)) 1f

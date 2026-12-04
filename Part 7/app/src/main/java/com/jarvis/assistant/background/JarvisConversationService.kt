@@ -1806,15 +1806,26 @@ class JarvisConversationService : Service() {
         }
 
         val microphoneEnvelope = com.jarvis.assistant.audio.PcmEnvelopeFollower()
+        var envelopeGeneration = -1L
         var softwareSpeechFrames=0
         var guardedTtsUntil=0L
         val onsetAudio=java.util.ArrayDeque<ByteArray>()
         val recorder = AudioRecorder(softwareEcho=sessionEcho.enabled,captureProcessor=sessionEcho::capture) { chunk, amplitude, frequencyData ->
             if (presentationToken != presentationSessionId) return@AudioRecorder
-            val displayTime = SystemClock.elapsedRealtime()
-            val envelope = microphoneEnvelope.accept(chunk, displayTime, chunk.isNotEmpty())
-            presentationStore.update(presentationToken) {
-                it.copy(microphone = VoiceEnvelope(if (it.muted) 0f else envelope, displayTime, it.interruptionGeneration))
+            val presentation = voicePresentation.value
+            if (presentation.sessionId == presentationToken && presentation.canVisualizeMicrophone &&
+                chunk.isNotEmpty() && !preferences.isMicMuted
+            ) {
+                if (envelopeGeneration != presentation.microphoneCaptureGeneration) {
+                    microphoneEnvelope.reset()
+                    envelopeGeneration = presentation.microphoneCaptureGeneration
+                }
+                val displayTime = SystemClock.elapsedRealtime()
+                val envelope = microphoneEnvelope.accept(chunk, displayTime)
+                presentationStore.publishMicrophone(
+                    presentation, displayTime, envelope,
+                    VoiceBands(frequencyData.bass, frequencyData.mid, frequencyData.high)
+                )
             }
             if (_isSessionOn.value) {
                 val now = System.currentTimeMillis()
