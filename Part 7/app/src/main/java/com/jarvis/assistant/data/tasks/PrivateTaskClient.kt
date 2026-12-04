@@ -37,7 +37,9 @@ data class PrivateTaskCancellation(val task: PrivateTask, val cancelled: Boolean
 class PrivateTaskClientException internal constructor(message: String) : IOException(message)
 
 /** Opt-in client for private storage readiness and the single local health-check task. */
-class PrivateTaskClient(origin: String) {
+class PrivateTaskClient internal constructor(origin: String, private val transport: Call.Factory) {
+    constructor(origin: String) : this(origin, HTTP)
+
     private val base = parseOrigin(origin)
     internal val serverOrigin: String get() = base.toString()
 
@@ -93,7 +95,7 @@ class PrivateTaskClient(origin: String) {
             .method(method, body)
             .build()
         return suspendCancellableCoroutine { continuation ->
-            val call = HTTP.newCall(request)
+            val call = transport.newCall(request)
             continuation.invokeOnCancellation { call.cancel() }
             call.enqueue(object : Callback {
                 override fun onFailure(call: Call, e: IOException) {

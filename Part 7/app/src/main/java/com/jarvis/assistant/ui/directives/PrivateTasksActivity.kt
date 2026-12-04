@@ -32,7 +32,10 @@ class PrivateTasksActivity : DirectiveActivity() {
     private lateinit var taskId: EditText
     private lateinit var status: TextView
     private val buttons = mutableListOf<MaterialButton>()
-    private val state by lazy { getSharedPreferences("private_task_diagnostic", Context.MODE_PRIVATE) }
+    private val defaultState by lazy { getSharedPreferences("private_task_diagnostic", Context.MODE_PRIVATE) }
+    internal var fixtureState: android.content.SharedPreferences? = null
+    internal var clientFactory: (String) -> PrivateTaskClient = { PrivateTaskClient(it) }
+    private val state get() = fixtureState ?: defaultState
 
     override fun onCreate(stateBundle: Bundle?) {
         super.onCreate(stateBundle)
@@ -132,7 +135,7 @@ class PrivateTasksActivity : DirectiveActivity() {
             buttons.forEach { it.isEnabled = false }
             status.text = getString(R.string.private_tasks_contacting)
             try {
-                val client = PrivateTaskClient(host)
+                val client = clientFactory(host)
                 operation(client, bearer, client.serverOrigin, id)
             } catch (cancelled: CancellationException) {
                 throw cancelled
