@@ -84,7 +84,11 @@ class WakeWordActivity : DirectiveActivity() {
                 else (mode.prefix + settings.name).replaceFirstChar { it.titlecase() }
             }
             fun showCurrent() {
-                current.text = getString(R.string.wake_phrase_current, labelForMode(settings.phraseMode))
+                current.text = if (settings.phraseMode == WakeMatcher.PhraseMode.FLEXIBLE) {
+                    getString(R.string.wake_phrase_legacy_preview, settings.name)
+                } else {
+                    getString(R.string.wake_phrase_current, labelForMode(settings.phraseMode))
+                }
             }
             showCurrent()
             secondaryAction(getString(R.string.wake_phrase_choose)) {

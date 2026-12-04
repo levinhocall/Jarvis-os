@@ -20,6 +20,8 @@ class LoudspeakerBargeInTest {
 
         assertEquals("ruko ek minute", JarvisConversationService.extractVoskText(partialJson))
         assertEquals("jarvis what is the weather", JarvisConversationService.extractVoskText(finalJson))
+        assertEquals("say \"hello\"", JarvisConversationService.extractVoskText("""{"text":"say \"hello\""}"""))
+        assertEquals("", JarvisConversationService.extractVoskText("""{"partial":17}"""))
         assertEquals("", JarvisConversationService.extractVoskText(emptyJson))
         assertEquals("", JarvisConversationService.extractVoskText(null))
         assertEquals("", JarvisConversationService.extractVoskText(""))

@@ -14,6 +14,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.jarvis.assistant.automation.accessibility.BoundedSemanticScroll
+import com.jarvis.assistant.automation.accessibility.traverseBoundedTree
 import com.jarvis.assistant.vision.ProjectionFixtureActivity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -59,7 +60,7 @@ class BoundedSemanticScrollTest {
             lateinit var list: ScrollView
             scenario.onActivity { list = putSyntheticList(it, showPassword = true) }
             instrumentation.waitForIdleSync()
-            val root = awaitFixtureRoot(automation, instrumentation.targetContext.packageName)
+            val root = awaitFixtureRoot(automation, instrumentation.targetContext.packageName, ::hasVisiblePassword)
             try {
                 assertEquals(instrumentation.targetContext.packageName, root.packageName.toString())
                 assertEquals(BoundedSemanticScroll.Dispatch.PROTECTED, BoundedSemanticScroll.dispatch(root, "down") { true })
@@ -70,12 +71,16 @@ class BoundedSemanticScrollTest {
         }
     }
 
-    private fun awaitFixtureRoot(automation: UiAutomation, packageName: String): AccessibilityNodeInfo {
+    private fun awaitFixtureRoot(
+        automation: UiAutomation,
+        packageName: String,
+        ready: (AccessibilityNodeInfo) -> Boolean = { true },
+    ): AccessibilityNodeInfo {
         val deadline = SystemClock.uptimeMillis() + 10_000L
         while (SystemClock.uptimeMillis() < deadline) {
             val root = automation.rootInActiveWindow
             if (root != null) {
-                if (root.packageName?.toString() == packageName && root.isVisibleToUser && root.childCount > 0) {
+                if (root.packageName?.toString() == packageName && root.isVisibleToUser && root.childCount > 0 && ready(root)) {
                     return root
                 }
                 BoundedSemanticScroll.recycle(root)
@@ -83,6 +88,16 @@ class BoundedSemanticScrollTest {
             SystemClock.sleep(60L)
         }
         error("The disposable JARVIS fixture did not expose an active accessibility window")
+    }
+
+    private fun hasVisiblePassword(root: AccessibilityNodeInfo): Boolean {
+        var visible = false
+        traverseBoundedTree(
+            root, maxNodes = 32, maxMillis = 250,
+            child = { node, index -> node.getChild(index) },
+            childCount = { it.childCount }, release = BoundedSemanticScroll::recycle,
+        ) { if (it.isVisibleToUser && it.isPassword) visible = true }
+        return visible
     }
 
     private fun putSyntheticList(activity: ProjectionFixtureActivity, showPassword: Boolean): ScrollView {

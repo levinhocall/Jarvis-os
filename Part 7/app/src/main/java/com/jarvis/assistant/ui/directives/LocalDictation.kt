@@ -5,6 +5,8 @@ import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.speech.*
+import com.jarvis.assistant.JarvisApp
+import java.util.Locale
 
 /** Private dictation shared by local editors. Called only after microphone consent. */
 class LocalDictation(private val context: Context, private val result: (String) -> Unit, private val status: (String) -> Unit) {
@@ -24,6 +26,12 @@ class LocalDictation(private val context: Context, private val result: (String) 
             return
         }
         microphoneLease = lease
+        val languageTag = when ((context.applicationContext as? JarvisApp)?.preferences?.language?.trim()?.lowercase(Locale.ROOT)) {
+            "hindi", "hi", "hi-in" -> "hi-IN"
+            "english", "en", "en-us" -> "en-US"
+            "indian english", "en-in" -> "en-IN"
+            else -> null // Auto/Hinglish: no claim of automatic offline code-switching.
+        }
         try {
             val speech = SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
             recognizer = speech
@@ -36,7 +44,11 @@ class LocalDictation(private val context: Context, private val result: (String) 
                 override fun onError(error: Int) {
                     if (recognizer !== speech) return
                     close()
-                    status("Dictation stopped. Check the offline speech model or try typing.")
+                    status(when (error) {
+                        SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED -> "This language is not supported by the on-device recognizer. Choose another language or type."
+                        SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE -> "This language is unavailable offline. Install its on-device speech pack or type."
+                        else -> "Dictation stopped. Check the offline speech model or try typing."
+                    })
                 }
                 override fun onPartialResults(partialResults: Bundle?) = Unit
                 override fun onEvent(eventType: Int, params: Bundle?) = Unit
@@ -48,9 +60,11 @@ class LocalDictation(private val context: Context, private val result: (String) 
                     else status("No speech was recognized.")
                 }
             })
-            speech.startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+            val request = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
                 .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true))
+                .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+            if (languageTag != null) request.putExtra(RecognizerIntent.EXTRA_LANGUAGE, languageTag)
+            speech.startListening(request)
         } catch (_: Exception) { close(); status("On-device dictation could not start. Your typed draft is unchanged.") }
     }
     fun close() {

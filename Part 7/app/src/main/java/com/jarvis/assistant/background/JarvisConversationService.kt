@@ -172,9 +172,14 @@ class JarvisConversationService : Service() {
         fun extractVoskText(json: String?): String {
             if (json.isNullOrBlank()) return ""
             return try {
-                val result = JSONObject(json)
-                (result.opt("text") as? String ?: result.opt("partial") as? String).orEmpty().trim()
-            } catch (_: org.json.JSONException) {
+                val decoded = com.google.gson.JsonParser.parseString(json)
+                if (!decoded.isJsonObject) return ""
+                val result = decoded.asJsonObject
+                fun field(key: String) = result[key]?.takeIf {
+                    it.isJsonPrimitive && it.asJsonPrimitive.isString
+                }?.asString
+                (field("text") ?: field("partial")).orEmpty().trim()
+            } catch (_: com.google.gson.JsonParseException) {
                 ""
             }
         }
