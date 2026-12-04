@@ -76,6 +76,7 @@ class ReadinessAuthTest(unittest.IsolatedAsyncioTestCase):
                 ) as client:
                     live = await client.get("/health")
                     self.assertEqual(200, live.status_code)
+                    self.assertNotIn("Cache-Control", live.headers)
                     self.assertEqual("ok", live.json()["status"])
                     self.assertIs(live.json()["embedding_ready"], False)
                     self.assertIsNone(live.json()["embedding_dimension"])
@@ -83,13 +84,16 @@ class ReadinessAuthTest(unittest.IsolatedAsyncioTestCase):
                     rejected = await client.get("/v1/ready")
                     self.assertEqual(401, rejected.status_code)
                     self.assertEqual("Bearer", rejected.headers["WWW-Authenticate"])
+                    self.assertEqual("no-store", rejected.headers["Cache-Control"])
                     auth = {"Authorization": f"Bearer {token}"}
                     unavailable = await client.get("/v1/ready", headers=auth)
                     self.assertEqual(503, unavailable.status_code)
+                    self.assertEqual("no-store", unavailable.headers["Cache-Control"])
                     self.assertEqual({"status": "not_ready", "storage_ready": False}, unavailable.json())
 
                     holder.rollback()
                     recovered = await client.get("/v1/ready", headers=auth)
                     self.assertEqual(200, recovered.status_code)
+                    self.assertEqual("no-store", recovered.headers["Cache-Control"])
                     self.assertEqual({"status": "ready", "storage_ready": True}, recovered.json())
             model.assert_not_called()

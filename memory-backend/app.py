@@ -187,7 +187,8 @@ app = FastAPI(title="JARVIS Personal Memory", version="1.0.0", lifespan=lifespan
 
 @app.middleware("http")
 async def require_owner_token(request: Request, call_next):
-    if (REQUIRE_AUTH or API_TOKEN) and request.url.path.startswith("/v1/"):
+    private_api = request.url.path.startswith("/v1/")
+    if private_api and (REQUIRE_AUTH or API_TOKEN):
         scheme, _, supplied = request.headers.get("authorization", "").partition(" ")
         valid = bool(API_TOKEN) and scheme.lower() == "bearer" and hmac.compare_digest(
             supplied.encode("utf-8"), API_TOKEN.encode("utf-8"),
@@ -195,9 +196,13 @@ async def require_owner_token(request: Request, call_next):
         if not valid:
             return JSONResponse(
                 {"detail": "Authentication required"}, status_code=401,
-                headers={"WWW-Authenticate": "Bearer"},
+                headers={"WWW-Authenticate": "Bearer", "Cache-Control": "no-store"},
             )
-    return await call_next(request)
+    response = await call_next(request)
+    if private_api:
+        # Memory and task data are private, and diagnostic responses must not be stale.
+        response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 @app.get("/health")

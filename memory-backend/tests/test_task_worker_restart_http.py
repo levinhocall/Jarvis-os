@@ -59,6 +59,7 @@ class TaskWorkerRestartHttpTests(unittest.IsolatedAsyncioTestCase):
                 initial_queue = app.app.state.task_queue
                 created = await client.post("/v1/tasks", headers=auth, json=payload)
                 self.assertEqual(202, created.status_code)
+                self.assertEqual("no-store", created.headers["Cache-Control"])
                 task_id = created.json()["id"]
                 url = f"/v1/tasks/{task_id}"
 
@@ -81,10 +82,12 @@ class TaskWorkerRestartHttpTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(401, (await client.get(url)).status_code)
                 after_restart = await client.get(url, headers=auth)
                 self.assertEqual(200, after_restart.status_code)
+                self.assertEqual("no-store", after_restart.headers["Cache-Control"])
                 self.assertEqual(completed, after_restart.json())
                 duplicate = await client.post("/v1/tasks", headers=auth, json=payload)
                 self.assertEqual(202, duplicate.status_code)
                 self.assertEqual({"id": task_id, "status": "succeeded"}, duplicate.json())
+                self.assertEqual("no-store", duplicate.headers["Cache-Control"])
             # Each lifecycle represents one configured private owner over the same store.
             foreign_token = "f" * 32
             foreign_auth = {"Authorization": f"Bearer {foreign_token}"}
