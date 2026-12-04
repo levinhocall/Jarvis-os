@@ -31,6 +31,9 @@ import com.jarvis.assistant.R
 import com.jarvis.assistant.util.ThemeManager
 import com.jarvis.assistant.vision.CameraVisionAnalyzer
 import com.jarvis.assistant.vision.TacticalScannerManager
+import com.jarvis.assistant.vision.LocalImageTextRecognizer
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -55,6 +58,10 @@ class NeuralLensActivity : AppCompatActivity() {
     private lateinit var result: TextView
     private lateinit var progress: ProgressBar
     private lateinit var analyzeButton: Button
+    private lateinit var readImageButton: Button
+    private lateinit var cancelReadButton: Button
+    private var readJob: Job? = null
+    private var processing = false
 
     private val cameraPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) startCamera()
@@ -136,7 +143,11 @@ class NeuralLensActivity : AppCompatActivity() {
         root.addView(action("Choose image from gallery") { galleryPicker.launch(arrayOf("image/*")) })
         analyzeButton = action("Analyze selected image") { analyzeSelectedImage() }.apply { isEnabled = false }
         root.addView(analyzeButton)
-        root.addView(action("Scan current screen (OCR)") { scanCurrentScreen() })
+        readImageButton = action(getString(R.string.phase4_read_selected_image)) { readSelectedImage() }.apply { isEnabled = false }
+        root.addView(readImageButton)
+        cancelReadButton = action(getString(R.string.phase4_cancel_read)) { cancelImageRead(showStatus = true) }.apply { visibility = View.GONE }
+        root.addView(cancelReadButton)
+        root.addView(action(getString(R.string.phase4_check_readable_screen_text)) { scanCurrentScreen() })
         progress = ProgressBar(this).apply { visibility = View.GONE }
         root.addView(progress)
         status = TextView(this).apply {
@@ -308,17 +319,20 @@ class NeuralLensActivity : AppCompatActivity() {
         // the camera promptly for other apps and avoids hidden preview battery use.
         cameraProvider?.unbindAll()
         imageCapture = null
+        cancelImageRead(showStatus = false)
         selectedBitmap?.takeIf { it !== bitmap }?.recycle()
         selectedBitmap = bitmap
         livePreview.visibility = View.GONE
         preview.visibility = View.VISIBLE
         preview.setImageBitmap(bitmap)
-        analyzeButton.isEnabled = true
+        analyzeButton.isEnabled = !processing
+        readImageButton.isEnabled = !processing
         status.text = message
         result.text = ""
     }
 
     private fun analyzeSelectedImage() {
+        if (processing) return
         val bitmap = selectedBitmap
         if (bitmap == null || bitmap.isRecycled) {
             status.text = "Capture or select an image before analysis."
@@ -357,18 +371,56 @@ class NeuralLensActivity : AppCompatActivity() {
         }
     }
 
+    private fun readSelectedImage() {
+        if (processing) return
+        val bitmap = selectedBitmap?.takeUnless { it.isRecycled } ?: return
+        val owned = runCatching { bitmap.copy(Bitmap.Config.ARGB_8888, false) }.getOrNull()
+        if (owned == null) {
+            status.setText(R.string.phase4_image_text_failed)
+            return
+        }
+        result.text = ""
+        setBusy(true, getString(R.string.phase4_reading_image))
+        cancelReadButton.visibility = View.VISIBLE
+        readJob = lifecycleScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            try {
+                val text = LocalImageTextRecognizer.readOwnedBitmap(owned)
+                result.text = text
+                status.setText(if (text.isBlank()) R.string.phase4_no_image_text else R.string.phase4_image_text_done)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                status.setText(R.string.phase4_image_text_failed)
+            } finally {
+                readJob = null
+                if (!isFinishing && !isDestroyed) {
+                    cancelReadButton.visibility = View.GONE
+                    setBusy(false)
+                }
+            }
+        }
+    }
+
+    private fun cancelImageRead(showStatus: Boolean) {
+        val job = readJob?.takeIf { it.isActive } ?: return
+        job.cancel()
+        result.text = ""
+        if (showStatus) status.setText(R.string.phase4_image_text_cancelled)
+    }
+
     private fun scanCurrentScreen() {
+        if (processing) return
         setBusy(true, "Scanning current screen for visible text…")
         lifecycleScope.launch {
             try {
                 val scan = TacticalScannerManager.scanCurrentScreen(this@NeuralLensActivity)
                 result.text = scan.summary
-                status.text = if (scan.summary.isBlank()) "No readable text was found." else "Screen OCR scan finished."
+                status.setText(if (scan.success) R.string.phase4_semantic_read_done else R.string.phase4_semantic_read_unavailable)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
                 if (!isFinishing && !isDestroyed) {
-                    status.text = "Screen OCR failed: ${error.localizedMessage ?: "unknown error"}"
+                    status.setText(R.string.phase4_semantic_read_unavailable)
                 }
             } finally {
                 if (!isFinishing && !isDestroyed) setBusy(false)
@@ -377,8 +429,10 @@ class NeuralLensActivity : AppCompatActivity() {
     }
 
     private fun setBusy(busy: Boolean, message: String? = null) {
+        processing = busy
         progress.visibility = if (busy) View.VISIBLE else View.GONE
         analyzeButton.isEnabled = !busy && selectedBitmap != null
+        readImageButton.isEnabled = !busy && selectedBitmap != null
         if (message != null) status.text = message
     }
 
@@ -408,6 +462,7 @@ class NeuralLensActivity : AppCompatActivity() {
     }
 
     override fun onStop() {
+        cancelImageRead(showStatus = false)
         resumeCameraOnForeground = imageCapture != null || liveScan
         liveScan = false
         imageAnalysis?.clearAnalyzer()

@@ -16,12 +16,12 @@ import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
-import android.graphics.Bitmap
-import android.view.Display
-import java.io.ByteArrayOutputStream
 import java.util.Locale
 import java.lang.ref.WeakReference
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.Dispatchers
@@ -29,8 +29,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.cancel
 import com.jarvis.assistant.vision.SensitiveInputPolicy
-import java.util.concurrent.Executors
-import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -38,6 +36,14 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 class JarvisAccessibilityService : AccessibilityService() {
+
+    private data class PendingSemanticScroll(
+        val packageName: String,
+        val windowId: Int,
+        val startedAt: Long,
+        val observed: CompletableDeferred<Unit> = CompletableDeferred(),
+    )
+    private var pendingSemanticScroll: PendingSemanticScroll? = null
 
     data class UiChange(val revision: Long, val packageName: String, val eventType: Int, val timestamp: Long)
 
@@ -111,149 +117,6 @@ class JarvisAccessibilityService : AccessibilityService() {
 
         fun triggerWhatsAppDelete(forEveryone: Boolean) {
             instance?.armWhatsAppDelete(forEveryone)
-        }
-
-
-        private val screenshotExecutor = Executors.newSingleThreadExecutor()
-
-
-
-        // takeScreenshot() is rate limited by the system (~1s between requests); a faster request fails
-        // with ERROR_TAKE_SCREENSHOT_INTERVAL_TIME_TOO_SHORT, which used to surface as a null bitmap.
-        @Volatile private var lastScreenshotAt = 0L
-        private const val MIN_SCREENSHOT_INTERVAL_MS = 1_100L
-
-        suspend fun captureScreenBitmap(): Bitmap? {
-            val s = instance ?: return null
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null
-            val sinceLast = android.os.SystemClock.elapsedRealtime() - lastScreenshotAt
-            if (sinceLast in 0 until MIN_SCREENSHOT_INTERVAL_MS) delay(MIN_SCREENSHOT_INTERVAL_MS - sinceLast)
-            lastScreenshotAt = android.os.SystemClock.elapsedRealtime()
-            return try {
-                withTimeoutOrNull(2000L) {
-                    suspendCancellableCoroutine { cont ->
-                        s.takeScreenCapture { bmp ->
-                            if (cont.isActive) {
-                                cont.resume(bmp, null)
-                            } else {
-                                bmp?.recycle() // Prevents native bitmap graphic memory leak on timeout
-                            }
-                        }
-                    }
-                }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (e: Exception) {
-                Log.w(TAG, "captureScreenBitmap timed out or failed: ${e.javaClass.simpleName}")
-                null
-            }
-        }
-
-        suspend fun captureScreenJpeg(quality: Int = 75): ByteArray? {
-            // FAST PATH: If ScreenCaptureManager VirtualDisplay is running, grab immediate hardware frame (0ms latency)
-            val scm = com.jarvis.assistant.vision.ScreenCaptureManager.getInstance()
-            if (scm.isScreenShareActive()) {
-                val fastSnap = scm.captureSnapshotJpeg(quality)
-                if (fastSnap != null) return fastSnap
-            }
-
-            val bmp = captureScreenBitmap()
-            if (bmp != null) {
-                var scaledBmp: Bitmap? = null
-                try {
-                    val maxDim = 640f
-                    val scale = (maxDim / maxOf(bmp.width, bmp.height)).coerceAtMost(1.0f)
-                    val targetW = (bmp.width * scale).toInt().coerceAtLeast(1)
-                    val targetH = (bmp.height * scale).toInt().coerceAtLeast(1)
-                    val outputBitmap = if (scale < 1.0f && targetW > 0 && targetH > 0) {
-                        Bitmap.createScaledBitmap(bmp, targetW, targetH, true).also { scaledBmp = it }
-                    } else {
-                        bmp
-                    }
-                    val stream = ByteArrayOutputStream()
-                    if (!outputBitmap.compress(Bitmap.CompressFormat.JPEG, quality.coerceIn(1, 100), stream)) {
-                        Log.w(TAG, "Screenshot JPEG compression returned false")
-                        return null
-                    }
-                    val bytes = stream.toByteArray()
-                    Log.d(TAG, "Captured native accessibility screenshot: ${bytes.size / 1024} KB (${outputBitmap.width}x${outputBitmap.height})")
-                    return bytes
-                } catch (e: Exception) {
-                    Log.e(TAG, "Failed encoding accessibility screenshot to JPEG: ${e.javaClass.simpleName}")
-                } finally {
-                    if (scaledBmp !== bmp) {
-                        try { scaledBmp?.recycle() } catch (_: Exception) {}
-                    }
-                    try { bmp.recycle() } catch (_: Exception) {}
-                }
-            }
-            // Fallback to ScreenCaptureManager if active
-            return com.jarvis.assistant.vision.ScreenCaptureManager.getInstance().captureSnapshotJpeg(quality)
-        }
-    }
-
-    /**
-     * Native Android 11+ (API 30+) AccessibilityService screen capture.
-     * Takes a hardware buffer screenshot with ZERO user prompts or system dialogs.
-     */
-    fun takeScreenCapture(callback: (Bitmap?) -> Unit) {
-        if (isFinancialForeground()) { callback(null); return }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            try {
-                takeScreenshot(
-                    Display.DEFAULT_DISPLAY,
-                    screenshotExecutor,
-                    object : AccessibilityService.TakeScreenshotCallback {
-                        override fun onSuccess(screenshotResult: AccessibilityService.ScreenshotResult) {
-                            val buffer = screenshotResult.hardwareBuffer
-                            var hardwareBitmap: Bitmap? = null
-                            var softwareBitmap: Bitmap? = null
-                            try {
-                                hardwareBitmap = Bitmap.wrapHardwareBuffer(buffer, screenshotResult.colorSpace)
-                                softwareBitmap = hardwareBitmap?.copy(Bitmap.Config.ARGB_8888, false)
-                            } catch (e: Exception) {
-                                Log.e(TAG, "Error wrapping hardware buffer screenshot: ${e.javaClass.simpleName}")
-                            } finally {
-                                try { buffer.close() } catch (e: Exception) {
-                                    Log.w(TAG, "Could not close screenshot hardware buffer: ${e.javaClass.simpleName}")
-                                }
-                                try { hardwareBitmap?.recycle() } catch (_: Exception) {}
-                            }
-
-                            // Invoke the consumer exactly once, outside bitmap processing. If the
-                            // consumer throws, do not misreport it as a second screenshot failure.
-                            val resultBitmap = softwareBitmap
-                            if (resultBitmap == null) {
-                                Log.w(TAG, "Screenshot buffer could not be converted to a software bitmap")
-                                try {
-                                    callback(null)
-                                } catch (callbackError: Exception) {
-                                    Log.w(TAG, "Screenshot failure callback threw: ${callbackError.javaClass.simpleName}")
-                                }
-                            } else {
-                                try {
-                                    callback(resultBitmap)
-                                    softwareBitmap = null // Ownership transferred to the caller.
-                                } catch (callbackError: Exception) {
-                                    Log.w(TAG, "Screenshot consumer callback threw: ${callbackError.javaClass.simpleName}")
-                                } finally {
-                                    try { softwareBitmap?.recycle() } catch (_: Exception) {}
-                                }
-                            }
-                        }
-
-                        override fun onFailure(errorCode: Int) {
-                            Log.w(TAG, "takeScreenshot failed with errorCode: $errorCode")
-                            callback(null)
-                        }
-                    }
-                )
-            } catch (e: Exception) {
-                Log.e(TAG, "takeScreenshot exception: ${e.javaClass.simpleName}")
-                callback(null)
-            }
-        } else {
-            callback(null)
         }
     }
 
@@ -407,6 +270,15 @@ class JarvisAccessibilityService : AccessibilityService() {
 
             if (eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && pkg.isNotBlank()) {
                 FinancialScreenPolicy.observeWindow(pkg)
+            }
+
+            pendingSemanticScroll?.let { request ->
+                if (eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED &&
+                    event.windowId == request.windowId && pkg == request.packageName &&
+                    event.eventTime >= request.startedAt
+                ) {
+                    request.observed.complete(Unit)
+                }
             }
 
             // UI Change Tracking (Zero-allocation lookup)
@@ -2021,6 +1893,59 @@ class JarvisAccessibilityService : AccessibilityService() {
         }
         Log.i(TAG, "Using coordinate fallback at ($cx, $cy) [bounds: $rect]")
         return clickAt(cx, cy)
+    }
+
+    /** Direct-user command only. Dispatch acknowledgement is not reported as a completed scroll. */
+    internal suspend fun scrollForegroundOnce(direction: String): String {
+        if (pendingSemanticScroll != null) return "A screen scroll is already in progress."
+        val power = getSystemService(android.os.PowerManager::class.java)
+        val keyguard = getSystemService(android.app.KeyguardManager::class.java)
+        fun allowed() = instance === this && power?.isInteractive == true &&
+            keyguard?.isKeyguardLocked == false && !FinancialScreenPolicy.projectionBlocked
+        if (!allowed()) return "The active screen is unavailable or protected."
+        val root = getActiveRootNode() ?: return "I could not get the current screen."
+        val pkg = root.packageName?.toString().orEmpty()
+        val window = root.windowId
+        val restricted = pkg.isBlank() || pkg == packageName || pkg in setOf(
+            "android", "com.android.systemui", "com.android.settings",
+            "com.android.permissioncontroller", "com.google.android.permissioncontroller",
+            "com.android.packageinstaller", "com.google.android.packageinstaller",
+        ) || pkg.contains("keyguard", true) || pkg.contains("credentials", true)
+        val request = PendingSemanticScroll(pkg, window, android.os.SystemClock.uptimeMillis())
+        fun stillForeground(): Boolean {
+            if (!allowed() || restricted) return false
+            val current = getActiveRootNode() ?: return false
+            return try { current.windowId == window && current.packageName?.toString() == pkg }
+            finally { recycleOwnedNode(current) }
+        }
+
+        pendingSemanticScroll = request
+        try {
+            val state = try {
+                val caller = currentCoroutineContext()
+                caller.ensureActive()
+                if (restricted) BoundedSemanticScroll.Dispatch.PROTECTED
+                else BoundedSemanticScroll.dispatch(root, direction) {
+                    caller.ensureActive()
+                    stillForeground()
+                }
+            } finally {
+                recycleOwnedNode(root)
+            }
+            return when (state) {
+                BoundedSemanticScroll.Dispatch.PROTECTED -> "I will not scroll this protected screen."
+                BoundedSemanticScroll.Dispatch.CHANGED -> "The screen changed or could not be verified. No scroll was sent."
+                BoundedSemanticScroll.Dispatch.UNSUPPORTED -> "This screen does not expose one supported scroll area in that direction."
+                BoundedSemanticScroll.Dispatch.SENT -> {
+                    com.jarvis.assistant.automation.grounding.ScreenGroundingEngine.invalidate("user_scroll")
+                    val verified = withTimeoutOrNull(1_200L) { request.observed.await(); true } == true
+                    if (verified && stillForeground()) "Scrolled ${direction}."
+                    else "I sent one scroll request, but could not verify movement."
+                }
+            }
+        } finally {
+            if (pendingSemanticScroll === request) pendingSemanticScroll = null
+        }
     }
 
     fun performSmartScroll(direction: String, distance: String = "medium"): Boolean {

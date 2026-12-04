@@ -67,6 +67,13 @@ jobs:
       - name: Execute encryption and reported-screen runtime tests
         working-directory: 'Part 7'
         run: ./gradlew :app:connectedDebugAndroidTest --no-daemon --stacktrace
+      - name: Verify active projection revocation on the disposable Android emulator
+        working-directory: 'Part 7'
+        run: |
+          cp -a app/build/outputs/androidTest-results "$RUNNER_TEMP/jarvis-primary-android-tests"
+          ./gradlew :app:connectedDebugAndroidTest --no-daemon \
+            -Pandroid.testInstrumentationRunnerArguments.class=com.jarvis.assistant.vision.ScreenCaptureRevocationTest \
+            -Pandroid.testInstrumentationRunnerArguments.jarvisSyntheticProjection=true
       - name: Prepare verified debug download
         id: prepare_apk
         if: >-
@@ -92,6 +99,11 @@ jobs:
         run: |
           tail -100 /tmp/jarvis-emulator.log || true
           timeout 20 "$ANDROID_HOME/platform-tools/adb" logcat -d -b crash || true
+          if [ -d "$RUNNER_TEMP/jarvis-primary-android-tests" ]; then
+            echo 'Primary Android suite:'
+            find "$RUNNER_TEMP/jarvis-primary-android-tests" -name '*.xml' -exec cat {} \; || true
+            echo 'Active projection suite:'
+          fi
           find 'Part 7/app/build/outputs/androidTest-results' -name '*.xml' -exec cat {} \; || true
       - name: Home visual evidence from disposable emulator
         if: always()

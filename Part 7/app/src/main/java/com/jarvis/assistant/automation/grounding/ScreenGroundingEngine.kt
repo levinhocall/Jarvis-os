@@ -53,7 +53,7 @@ object ScreenGroundingEngine {
     /**
      * Directly parses the active AccessibilityNodeInfo tree into a structured ScreenContext.
      */
-    fun captureScreen(service: JarvisAccessibilityService?): ScreenContext {
+    fun captureScreen(service: JarvisAccessibilityService?, forReadOnly: Boolean = false): ScreenContext {
         if (service == null) {
             val empty = ScreenContext(
                 foregroundPackage = "",
@@ -63,7 +63,7 @@ object ScreenGroundingEngine {
                 isInvalidated = false,
                 confidence = ScreenConfidence.UNCERTAIN
             )
-            cachedContext = empty
+            if (!forReadOnly) cachedContext = empty
             return empty
         }
 
@@ -71,7 +71,7 @@ object ScreenGroundingEngine {
         val revision = JarvisAccessibilityService.uiChanges.value.revision
         val root = service.getActiveRootNode()
         try {
-            var context = parseNodeHierarchy(root).copy(connectionToken = owner, windowRevision = revision,
+            var context = parseNodeHierarchy(root, forReadOnly).copy(connectionToken = owner, windowRevision = revision,
                 capturedElapsedMs = System.nanoTime() / 1_000_000)
             if (service !== JarvisAccessibilityService.instance || revision != JarvisAccessibilityService.uiChanges.value.revision) {
                 context = context.copy(isInvalidated = true, confidence = ScreenConfidence.STALE)
@@ -84,7 +84,7 @@ object ScreenGroundingEngine {
                 else -> AccessibilityIssue.EMPTY_TREE
             }
             AccessibilityHealthModel.recordSnapshot(readable, issue, owner)
-            if (service === JarvisAccessibilityService.instance) cachedContext = context
+            if (!forReadOnly && service === JarvisAccessibilityService.instance) cachedContext = context
             return context
         } finally { service.recycleOwnedNode(root) }
     }
@@ -93,7 +93,7 @@ object ScreenGroundingEngine {
      * Pure parser from an AccessibilityNodeInfo root into a ScreenContext.
      * Can be invoked directly in unit tests with mock/fake nodes.
      */
-    fun parseNodeHierarchy(root: AccessibilityNodeInfo?): ScreenContext {
+    fun parseNodeHierarchy(root: AccessibilityNodeInfo?, forReadOnly: Boolean = false): ScreenContext {
         if (root == null) {
             return ScreenContext(
                 foregroundPackage = "",
@@ -108,17 +108,27 @@ object ScreenGroundingEngine {
             return ScreenContext(confidence = ScreenConfidence.STALE, isInvalidated = true)
         }
         val elements = mutableListOf<GroundedElement>()
+        var visibleProtectedNode = false
         var detectedTitle: String? = null
         val tempRect = Rect()
         val result = traverseBoundedTree(root, maxNodes = MAX_TRAVERSAL_NODES,
             childCount = { it.childCount }, child = { n, i -> n.getChild(i) },
             release = { if (Build.VERSION.SDK_INT < 33) { @Suppress("DEPRECATION") it.recycle() } }) { node ->
             val password = node.isPassword
-            val text = if (password) "" else node.text?.take(512)?.toString()?.trim().orEmpty()
-            val desc = if (password) "Password Field" else node.contentDescription?.take(512)?.toString()?.trim().orEmpty()
+            val editable = node.isEditable
+            val visible = node.isVisibleToUser
+            val systemSensitive = forReadOnly && Build.VERSION.SDK_INT >= 34 && node.isAccessibilityDataSensitive
+            if (visible && (password || systemSensitive)) visibleProtectedNode = true
+            val redact = password || forReadOnly && (!visible || editable || systemSensitive)
+            val text = if (redact) "" else node.text?.take(512)?.toString()?.trim().orEmpty()
+            val desc = when {
+                password && !forReadOnly -> "Password Field"
+                redact -> ""
+                else -> node.contentDescription?.take(512)?.toString()?.trim().orEmpty()
+            }
             val viewId = node.viewIdResourceName.orEmpty()
             val className = node.className?.toString().orEmpty()
-            val clickable = node.isClickable; val editable = node.isEditable; val visible = node.isVisibleToUser
+            val clickable = node.isClickable
             node.getBoundsInScreen(tempRect)
             if (!password && detectedTitle == null && text.isNotBlank() && tempRect.top < 250 && !clickable && !editable) detectedTitle = text
             if (visible && (text.isNotBlank() || desc.isNotBlank() || clickable || editable || password)) {
@@ -130,7 +140,7 @@ object ScreenGroundingEngine {
                     packageName = node.packageName?.toString() ?: pkgName, isPassword = password, isProtected = password)
             }
         }
-        val hasPassword = elements.any { it.isPassword }
+        val hasPassword = visibleProtectedNode || elements.any { it.isPassword }
         val securePkg = pkgName.contains("keyguard", true) || pkgName.contains("credentials", true)
         return ScreenContext(foregroundPackage = pkgName, screenTitle = detectedTitle, elements = elements,
             capturedTimestamp = System.currentTimeMillis(), isInvalidated = result.failed,

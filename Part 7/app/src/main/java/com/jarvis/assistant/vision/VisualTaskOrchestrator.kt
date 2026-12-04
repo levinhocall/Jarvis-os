@@ -448,10 +448,10 @@ class VisualTaskOrchestrator(
         duplicateSignatureCount = 0
     }
 
-    private suspend fun dispatchImmediateScreenFrame() {
+    private fun dispatchImmediateScreenFrame() {
         try {
-            val snapshot = JarvisAccessibilityService.captureScreenJpeg(75)
-                ?: screenCaptureManager.captureSnapshotJpeg(70)
+            // Accessibility access is for semantics, not screen imagery.
+            val snapshot = screenCaptureManager.captureSnapshotJpeg(75)
             if (snapshot != null) {
                 JarvisConversationService.sendImmediateVideoFrame(snapshot)
             }

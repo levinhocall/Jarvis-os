@@ -229,7 +229,7 @@ class JarvisConversationService : Service() {
             captureManager.onStoppedListener = {
                 activeInstance?.demoteFromMediaProjection()
             }
-            return captureManager.startCapture(projection, metrics) { jpegBytes ->
+            return captureManager.startCapture(instance.application, projection, metrics) { jpegBytes ->
                 val frameInstance = activeInstance ?: return@startCapture
                 if (frameInstance.canSendVideoFrame()) {
                     frameInstance.liveWebSocket?.sendMediaChunk(jpegBytes)
@@ -3586,7 +3586,7 @@ class JarvisConversationService : Service() {
 
             lastHandledCommandText = cleanSpeech
             Log.i("JarvisService", "User command intent detected (confidence=${parsed.confidence}); content omitted")
-            executeDetectedCommand(cmd, cleanSpeech)
+            executeDetectedCommand(cmd, cleanSpeech, directUserScroll = true)
         } else {
             Log.d("JarvisService", "No command match from user text (confidence=${parsed.confidence})")
 
@@ -3825,7 +3825,11 @@ class JarvisConversationService : Service() {
         }
     }
 
-    private fun executeDetectedCommand(command: com.jarvis.assistant.automation.command.JarvisCommand, source: String) {
+    private fun executeDetectedCommand(
+        command: com.jarvis.assistant.automation.command.JarvisCommand,
+        source: String,
+        directUserScroll: Boolean = false,
+    ) {
         if (command is com.jarvis.assistant.automation.command.JarvisCommand.GoToBackground) {
             minimizeToHomeScreen()
             enterStandby(announce = false)
@@ -3839,15 +3843,24 @@ class JarvisConversationService : Service() {
         }
         val app = application as? JarvisApp ?: return
 
-        serviceScope.launch {
+        val isDirectScroll = directUserScroll && command is com.jarvis.assistant.automation.command.JarvisCommand.ScrollScreen
+        val task = serviceScope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
             try {
-                val result = app.commandExecutor.execute(command)
+                val result = app.commandExecutor.execute(command, directUserScroll = isDirectScroll)
                 Log.i("JarvisService", "Command execution returned; output and source omitted from logs")
-                app.memoryManager.addShortTermTurn(source, result)
+                if (isDirectScroll) announce(result)
+                else app.memoryManager.addShortTermTurn(source, result)
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
             } catch (e: Exception) {
                 Log.e("JarvisService", "Command execution failed; error details omitted", e)
             }
         }
+        if (isDirectScroll) {
+            activeToolJobs.add(task)
+            task.invokeOnCompletion { activeToolJobs.remove(task) }
+        }
+        task.start()
     }
 
     private fun finalizeTurn() {

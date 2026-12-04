@@ -108,15 +108,16 @@ class MainActivity : AppCompatActivity() {
                     Toast.makeText(this, "Android did not start screen capture. Please try again.", Toast.LENGTH_LONG).show()
                     return@registerForActivityResult
                 }
+                val captureManager = com.jarvis.assistant.vision.ScreenCaptureManager.getInstance()
+                val sessionId = captureManager.activeSessionId() ?: return@registerForActivityResult
                 Toast.makeText(this, "Checking screen capture…", Toast.LENGTH_SHORT).show()
                 lifecycleScope.launch {
                     delay(2500L)
-                    val captureManager = com.jarvis.assistant.vision.ScreenCaptureManager.getInstance()
-                    if (!captureManager.isSharing.value) return@launch
+                    if (captureManager.activeSessionId() != sessionId) return@launch
                     if (captureManager.hasReceivedFrame.value) {
                         Toast.makeText(this@MainActivity, "Screen sharing is live. Jarvis is receiving screen frames.", Toast.LENGTH_LONG).show()
-                    } else {
-                        JarvisConversationService.stopScreenCapture()
+                    } else if (captureManager.stopIfNoFrame(sessionId)) {
+                        JarvisConversationService.demoteFromMediaProjection()
                         Toast.makeText(this@MainActivity, "No screen frames arrived, so sharing was stopped. Please try again.", Toast.LENGTH_LONG).show()
                     }
                 }
