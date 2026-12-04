@@ -1,0 +1,20 @@
+<resources>
+    <string name="public_repo_title">Public GitHub repository</string>
+    <string name="public_repo_detail">Look up a public repository on GitHub. This sends the repository name only when you tap Look up; it cannot modify repositories or open private ones.</string>
+    <string name="public_repo_input">owner/repository or GitHub repository URL</string>
+    <string name="public_repo_ready">No lookup yet</string>
+    <string name="public_repo_fetch">Look up repository</string>
+    <string name="public_repo_fetching">Contacting GitHub…</string>
+    <string name="public_repo_open">Open on GitHub</string>
+    <string name="public_repo_no_browser">Could not open GitHub on this device.</string>
+    <string name="public_repo_summary">%1$s
+Default branch: %2$s
+Status: %3$s</string>
+    <string name="public_repo_archived">Archived</string>
+    <string name="public_repo_active">Not archived</string>
+    <string name="public_repo_bad_input">Enter owner/repository or a public GitHub repository URL.</string>
+    <string name="public_repo_not_found">GitHub did not return a public repository with that name.</string>
+    <string name="public_repo_rate_limited">GitHub rate limit reached. Try later.</string>
+    <string name="public_repo_network">Could not reach GitHub. Check your connection.</string>
+    <string name="public_repo_invalid_response">GitHub did not return verified repository details.</string>
+</resources>

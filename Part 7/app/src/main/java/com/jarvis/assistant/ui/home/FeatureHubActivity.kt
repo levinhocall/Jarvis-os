@@ -23,6 +23,7 @@ import com.jarvis.assistant.ui.directives.DirectiveGrid
 import com.jarvis.assistant.ui.directives.DirectiveId
 import com.jarvis.assistant.ui.directives.MissionDeskActivity
 import com.jarvis.assistant.ui.directives.PrivateTasksActivity
+import com.jarvis.assistant.ui.directives.PublicRepositoryActivity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -109,6 +110,9 @@ class FeatureHubActivity : AppCompatActivity() {
                 if (directive == DirectiveId.THEME) com.jarvis.assistant.util.ThemeManager.cycleHomeTheme(this)
                 else DirectiveGrid.open(this, directive)
             }
+        }
+        entry(root, getString(R.string.public_repo_title), getString(R.string.public_repo_detail), true) {
+            startActivity(Intent(this, PublicRepositoryActivity::class.java))
         }
         entry(root, getString(R.string.private_tasks_title), getString(R.string.private_tasks_workspace_detail), true) {
             startActivity(Intent(this, PrivateTasksActivity::class.java))

@@ -1,7 +1,7 @@
 package com.jarvis.assistant.automation.mission
 
 /** Bounds planner- and persistence-supplied values before arithmetic or dispatch. */
-internal data class MissionExecutionBudget private constructor(
+internal class MissionExecutionBudget private constructor(
     val attemptTimeoutMs: Long,
     val maxRetries: Int,
 ) {
