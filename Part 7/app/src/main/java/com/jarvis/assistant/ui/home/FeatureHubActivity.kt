@@ -1,6 +1,10 @@
 package com.jarvis.assistant.ui.home
 
+import android.app.StatusBarManager
+import android.content.ComponentName
 import android.content.Intent
+import android.graphics.drawable.Icon
+import android.os.Build
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
@@ -22,6 +26,7 @@ import com.jarvis.assistant.ui.permission.PermissionActivity
 import com.jarvis.assistant.ui.directives.DirectiveGrid
 import com.jarvis.assistant.ui.directives.DirectiveId
 import com.jarvis.assistant.ui.directives.MissionDeskActivity
+import com.jarvis.assistant.ui.directives.JarvisVoiceTileService
 import com.jarvis.assistant.ui.directives.PrivateTasksActivity
 import com.jarvis.assistant.ui.directives.PublicRepositoryActivity
 import kotlinx.coroutines.Dispatchers
@@ -101,6 +106,9 @@ class FeatureHubActivity : AppCompatActivity() {
 
         entry(root, DirectiveId.VOICE.title, getString(R.string.workspace_voice_detail), true) {
             DirectiveGrid.open(this, DirectiveId.VOICE)
+        }
+        entry(root, getString(R.string.voice_tile_add), getString(R.string.voice_tile_detail), true) {
+            requestVoiceTile()
         }
         entry(root, getString(R.string.workflow_library), getString(R.string.workspace_workflows_detail), true) {
             startActivity(MissionDeskActivity.libraryIntent(this))
@@ -300,6 +308,33 @@ class FeatureHubActivity : AppCompatActivity() {
             WindowInsetsCompat.CONSUMED
         }
         ViewCompat.requestApplyInsets(outer)
+    }
+
+    private fun requestVoiceTile() {
+        if (Build.VERSION.SDK_INT < 33) {
+            android.widget.Toast.makeText(this, R.string.voice_tile_manual, android.widget.Toast.LENGTH_LONG).show()
+            return
+        }
+        val manager = getSystemService(StatusBarManager::class.java) ?: return
+        try {
+            manager.requestAddTileService(
+                ComponentName(this, JarvisVoiceTileService::class.java),
+                getString(R.string.voice_tile_label),
+                Icon.createWithResource(this, R.drawable.ic_mic_jarvis),
+                mainExecutor,
+            ) { result ->
+                if (!isFinishing && !isDestroyed) {
+                    val message = when (result) {
+                        StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED -> R.string.voice_tile_added
+                        StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED -> R.string.voice_tile_exists
+                        else -> R.string.voice_tile_not_added
+                    }
+                    android.widget.Toast.makeText(this, message, android.widget.Toast.LENGTH_SHORT).show()
+                }
+            }
+        } catch (_: SecurityException) {
+            android.widget.Toast.makeText(this, R.string.voice_tile_manual, android.widget.Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun entry(parent: LinearLayout, title: String, detail: String, enabled: Boolean, action: () -> Unit) {

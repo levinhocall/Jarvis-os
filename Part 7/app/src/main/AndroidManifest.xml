@@ -64,6 +64,16 @@
         <activity android:name=".ui.aura.DecisionLogsActivity" android:exported="false" />
         <activity android:name=".ui.aura.MediaStudioActivity" android:exported="false" />
         <activity android:name=".ui.aura.AvatarStudioActivity" android:exported="false" />
+        <service
+            android:name=".ui.directives.JarvisVoiceTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_mic_jarvis"
+            android:label="@string/voice_tile_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
         <activity android:name=".ui.directives.VoiceModeActivity" android:exported="false" />
         <activity android:name=".ui.directives.MissionDeskActivity" android:exported="false" />
         <activity android:name=".ui.documents.DocumentStudioActivity" android:exported="false" />

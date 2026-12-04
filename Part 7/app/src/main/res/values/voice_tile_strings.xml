@@ -1,0 +1,9 @@
+<resources>
+    <string name="voice_tile_label">JARVIS voice</string>
+    <string name="voice_tile_add">Add Quick Settings voice tile</string>
+    <string name="voice_tile_detail">Open the voice screen from Quick Settings without automatically starting the microphone.</string>
+    <string name="voice_tile_manual">Open Quick Settings, tap Edit and add the JARVIS voice tile.</string>
+    <string name="voice_tile_added">JARVIS voice tile added.</string>
+    <string name="voice_tile_exists">JARVIS voice tile is already added.</string>
+    <string name="voice_tile_not_added">No tile was added.</string>
+</resources>
