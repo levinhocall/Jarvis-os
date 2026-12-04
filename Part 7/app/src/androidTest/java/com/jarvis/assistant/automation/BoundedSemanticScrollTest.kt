@@ -1,7 +1,11 @@
 package com.jarvis.assistant.automation
 
+import android.app.UiAutomation
+import android.os.SystemClock
 import android.text.InputType
+import android.view.View
 import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -26,7 +30,7 @@ class BoundedSemanticScrollTest {
             lateinit var list: ScrollView
             scenario.onActivity { list = putSyntheticList(it, showPassword = false) }
             instrumentation.waitForIdleSync()
-            val root = checkNotNull(automation.rootInActiveWindow)
+            val root = awaitFixtureRoot(automation, instrumentation.targetContext.packageName)
             try {
                 val pkg = instrumentation.targetContext.packageName
                 assertEquals(pkg, root.packageName.toString())
@@ -50,11 +54,12 @@ class BoundedSemanticScrollTest {
     @Test
     fun refusesVisiblePasswordEvenInsideScrollableWindow() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val automation = instrumentation.uiAutomation
         ActivityScenario.launch(ProjectionFixtureActivity::class.java).use { scenario ->
             lateinit var list: ScrollView
             scenario.onActivity { list = putSyntheticList(it, showPassword = true) }
             instrumentation.waitForIdleSync()
-            val root = checkNotNull(instrumentation.uiAutomation.rootInActiveWindow)
+            val root = awaitFixtureRoot(automation, instrumentation.targetContext.packageName)
             try {
                 assertEquals(instrumentation.targetContext.packageName, root.packageName.toString())
                 assertEquals(BoundedSemanticScroll.Dispatch.PROTECTED, BoundedSemanticScroll.dispatch(root, "down") { true })
@@ -65,12 +70,28 @@ class BoundedSemanticScrollTest {
         }
     }
 
+    private fun awaitFixtureRoot(automation: UiAutomation, packageName: String): AccessibilityNodeInfo {
+        val deadline = SystemClock.uptimeMillis() + 10_000L
+        while (SystemClock.uptimeMillis() < deadline) {
+            val root = automation.rootInActiveWindow
+            if (root != null) {
+                if (root.packageName?.toString() == packageName && root.isVisibleToUser && root.childCount > 0) {
+                    return root
+                }
+                BoundedSemanticScroll.recycle(root)
+            }
+            SystemClock.sleep(60L)
+        }
+        error("The disposable JARVIS fixture did not expose an active accessibility window")
+    }
+
     private fun putSyntheticList(activity: ProjectionFixtureActivity, showPassword: Boolean): ScrollView {
         val rows = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             if (showPassword) addView(EditText(activity).apply {
                 inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
                 isFocusable = false
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
             })
             repeat(24) { index ->
                 addView(TextView(activity).apply {
