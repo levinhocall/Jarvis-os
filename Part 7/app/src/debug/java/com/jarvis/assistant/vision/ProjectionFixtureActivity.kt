@@ -74,7 +74,7 @@ class ProjectionFixtureService : Service() {
             startForeground(781, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
             val manager = checkNotNull(getSystemService(MediaProjectionManager::class.java))
             val projection = manager.getMediaProjection(Activity.RESULT_OK, data)
-            if (projection != null && capture.startCapture(this, projection, resources.displayMetrics)) {
+            if (projection != null && capture.startCapture(application, projection, resources.displayMetrics)) {
                 sessionId = capture.activeSessionId()
             } else {
                 stopSelf(startId)

@@ -1,6 +1,6 @@
 package com.jarvis.assistant.background
 
-import android.content.Context
+import android.app.Application
 import android.media.projection.MediaProjection
 import android.util.DisplayMetrics
 import android.util.Log
@@ -29,9 +29,9 @@ class ScreenCaptureBridge(
     /**
      * Starts screen capture with specified MediaProjection token and display metrics.
      */
-    fun startCapture(context: Context, projection: MediaProjection, metrics: DisplayMetrics): Boolean {
+    fun startCapture(application: Application, projection: MediaProjection, metrics: DisplayMetrics): Boolean {
         return try {
-            val started = captureManager.startCapture(context, projection, metrics)
+            val started = captureManager.startCapture(application, projection, metrics)
             if (started) {
                 Log.i(TAG, "Screen capture bridge activated.")
             } else {

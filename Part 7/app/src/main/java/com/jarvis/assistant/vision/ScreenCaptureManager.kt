@@ -1,6 +1,7 @@
 package com.jarvis.assistant.vision
 
 import android.annotation.SuppressLint
+import android.app.Application
 import android.app.KeyguardManager
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -25,6 +26,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.io.ByteArrayOutputStream
+import java.lang.ref.WeakReference
 import java.nio.ByteBuffer
 
 /**
@@ -54,7 +56,7 @@ class ScreenCaptureManager private constructor() {
     private var backgroundHandler: Handler? = null
 
     private var projectionCallback: MediaProjection.Callback? = null
-    private var screenStateContext: Context? = null
+    private var screenStateApplication: WeakReference<Application>? = null
     private var screenOffReceiver: BroadcastReceiver? = null
     private var capturePower: PowerManager? = null
     private var captureKeyguard: KeyguardManager? = null
@@ -98,7 +100,7 @@ class ScreenCaptureManager private constructor() {
     @SuppressLint("WrongConstant")
     @Synchronized
     fun startCapture(
-        context: Context,
+        application: Application,
         projection: MediaProjection,
         metrics: DisplayMetrics,
         frameListener: ((ByteArray) -> Unit)? = null
@@ -113,9 +115,8 @@ class ScreenCaptureManager private constructor() {
             return false
         }
 
-        val app = context.applicationContext
-        val power = app.getSystemService(PowerManager::class.java)
-        val keyguard = app.getSystemService(KeyguardManager::class.java)
+        val power = application.getSystemService(PowerManager::class.java)
+        val keyguard = application.getSystemService(KeyguardManager::class.java)
         if (power?.isInteractive != true || keyguard?.isKeyguardLocked != false) {
             runCatching { projection.stop() }
             return false
@@ -156,8 +157,10 @@ class ScreenCaptureManager private constructor() {
         return try {
             // Android versions and devices differ on when they revoke projection themselves.
             // This app independently stops for screen off and never resumes without consent.
-            ContextCompat.registerReceiver(app, screenOff, IntentFilter(Intent.ACTION_SCREEN_OFF), ContextCompat.RECEIVER_NOT_EXPORTED)
-            screenStateContext = app
+            ContextCompat.registerReceiver(
+                application, screenOff, IntentFilter(Intent.ACTION_SCREEN_OFF), ContextCompat.RECEIVER_NOT_EXPORTED,
+            )
+            screenStateApplication = WeakReference(application)
             screenOffReceiver = screenOff
             val worker = HandlerThread("JarvisScreenCaptureThread")
             backgroundThread = worker
@@ -321,9 +324,9 @@ class ScreenCaptureManager private constructor() {
         _hasReceivedFrame.value = false
         onFrameCallback = null
         val receiver = screenOffReceiver
-        if (receiver != null) runCatching { screenStateContext?.unregisterReceiver(receiver) }
+        if (receiver != null) runCatching { screenStateApplication?.get()?.unregisterReceiver(receiver) }
         screenOffReceiver = null
-        screenStateContext = null
+        screenStateApplication = null
         capturePower = null
         captureKeyguard = null
 
