@@ -142,7 +142,11 @@ class PrivateTasksActivity : DirectiveActivity() {
             } catch (_: IllegalArgumentException) {
                 status.text = getString(R.string.private_tasks_input_invalid)
             } catch (error: PrivateTaskClientException) {
-                status.text = error.message ?: getString(R.string.private_tasks_contact_failed)
+                status.text = if (error.ownerTokenRejected) {
+                    getString(R.string.private_tasks_owner_token_rejected)
+                } else {
+                    error.message ?: getString(R.string.private_tasks_contact_failed)
+                }
             } catch (_: IOException) {
                 status.text = getString(R.string.private_tasks_contact_failed)
             } finally {

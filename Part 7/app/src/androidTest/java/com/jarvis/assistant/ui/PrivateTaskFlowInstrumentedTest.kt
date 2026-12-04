@@ -48,6 +48,15 @@ class PrivateTaskFlowInstrumentedTest {
                     screen.clientFactory = { origin -> PrivateTaskClient(origin, transport) }
                     val root = screen.window.decorView
                     edit(root, screen.getString(R.string.private_tasks_origin)).setText(host)
+                    edit(root, screen.getString(R.string.private_tasks_token)).setText("_$token")
+                    click(root, screen.getString(R.string.private_storage_check))
+                }
+                assertTrue("The screen did not report the rejected token", eventually(scenario) { screen, root ->
+                    contains(root, screen.getString(R.string.private_tasks_owner_token_rejected))
+                })
+                assertTrue("The read-only failure changed the saved task state", preferences.all.isEmpty())
+                scenario.onActivity { screen ->
+                    val root = screen.window.decorView
                     edit(root, screen.getString(R.string.private_tasks_token)).setText(token)
                     click(root, screen.getString(R.string.private_storage_check))
                 }
@@ -67,7 +76,10 @@ class PrivateTaskFlowInstrumentedTest {
                     if (refresh.isEnabled) refresh.performClick()
                     false
                 })
-                check(!preferences.contains("pending_key"))
+                assertTrue("The acknowledged task ID was not saved",
+                    preferences.getString("task_id", null)?.matches(Regex("[0-9a-f]{32}")) == true)
+                assertTrue("The acknowledged request left a recovery key", !preferences.contains("pending_key"))
+                assertTrue("The owner token was saved", preferences.all.values.none { it == token || it == "_$token" })
             }
         } finally {
             context.deleteSharedPreferences(preferenceName)

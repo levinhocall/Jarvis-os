@@ -34,7 +34,10 @@ data class PrivateTask(
 data class PrivateTaskCancellation(val task: PrivateTask, val cancelled: Boolean)
 
 /** Messages deliberately omit the origin, credentials, request body and server response body. */
-class PrivateTaskClientException internal constructor(message: String) : IOException(message)
+class PrivateTaskClientException internal constructor(
+    message: String,
+    internal val ownerTokenRejected: Boolean = false,
+) : IOException(message)
 
 /** Opt-in client for private storage readiness and the single local health-check task. */
 class PrivateTaskClient internal constructor(origin: String, private val transport: Call.Factory) {
@@ -137,7 +140,7 @@ class PrivateTaskClient internal constructor(origin: String, private val transpo
                 429 -> "Private task server is at capacity. Try again later."
                 503 -> "Private task service is not available."
                 else -> "Private task server could not complete the request."
-            })
+            }, ownerTokenRejected = response.code == 401 || response.code == 403)
         }
         val body = response.body ?: throw invalidResponse()
         if (body.contentType()?.let { it.type == "application" && it.subtype == "json" } != true ||
