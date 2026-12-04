@@ -10,6 +10,7 @@ services:
       JARVIS_MEMORY_API_TOKEN: ${JARVIS_MEMORY_API_TOKEN:-}
       JARVIS_EMBEDDING_MODEL: sentence-transformers/all-MiniLM-L6-v2
       JARVIS_EMBEDDING_DEVICE: cpu
+      JARVIS_EMBEDDING_WARMUP: ${JARVIS_EMBEDDING_WARMUP:-false}
     volumes:
       - jarvis-memory-data:/data
       - jarvis-model-cache:/models

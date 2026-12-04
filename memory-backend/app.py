@@ -31,6 +31,7 @@ MODEL_NAME = os.getenv("JARVIS_EMBEDDING_MODEL", "sentence-transformers/all-Mini
 DEFAULT_SCOPE = os.getenv("JARVIS_MEMORY_SCOPE", "jarvis-os-personal")
 API_TOKEN = os.getenv("JARVIS_MEMORY_API_TOKEN", "")
 REQUIRE_AUTH = os.getenv("JARVIS_MEMORY_REQUIRE_AUTH", "").lower() in {"1", "true", "yes"}
+WARM_EMBEDDINGS_ON_STARTUP = os.getenv("JARVIS_EMBEDDING_WARMUP", "").lower() in {"1", "true", "yes"}
 _model: SentenceTransformer | None = None
 _model_lock = threading.Lock()
 
@@ -164,8 +165,8 @@ async def lifespan(_: FastAPI):
     ):
         raise RuntimeError("Set a bearer-compatible memory API token with at least 32 characters")
     initialize()
-    # Load once during startup so the first user request does not pay model-load latency.
-    model()
+    if WARM_EMBEDDINGS_ON_STARTUP:
+        await asyncio.to_thread(model)
     worker = asyncio.create_task(serve_local_tasks(TaskQueue(DATA_DIR / "tasks.sqlite3"))) if API_TOKEN else None
     try:
         yield
@@ -196,7 +197,13 @@ async def require_owner_token(request: Request, call_next):
 
 @app.get("/health")
 def health() -> dict[str, Any]:
-    return {"status": "ok", "model": MODEL_NAME, "embedding_dimension": model().get_sentence_embedding_dimension()}
+    loaded = _model
+    return {
+        "status": "ok",  # Process liveness; not a dependency readiness check.
+        "model": MODEL_NAME,
+        "embedding_ready": loaded is not None,
+        "embedding_dimension": loaded.get_sentence_embedding_dimension() if loaded is not None else None,
+    }
 
 
 

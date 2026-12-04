@@ -19,9 +19,9 @@ curl http://127.0.0.1:8765/health
 docker compose ps
 ```
 
-Compose now checks the `/health` endpoint every 30 seconds with a 20-minute startup grace period for the first neural-model download. The container restarts if its process exits; a health check reports readiness but does not itself deploy the service to a public host.
+Compose now checks the `/health` endpoint every 30 seconds with a 20-minute startup grace period for the first neural-model download. The container restarts if its process exits; the health check reports process liveness, not dependency readiness but does not itself deploy the service to a public host.
 
-The first start downloads the embedding model and may take several minutes. The SQLite database and model cache persist in named Docker volumes.
+By default the first embedding request loads the model and may download it. Set `JARVIS_EMBEDDING_WARMUP=true` to preload it during startup. `/health` never loads the model and reports `embedding_ready` and a nullable `embedding_dimension`. The SQLite database and model cache persist in named Docker volumes.
 
 ## Always-on VPS deployment
 
