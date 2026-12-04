@@ -35,6 +35,10 @@ jobs:
           git sparse-checkout set --cone "Part 7" ".github"
           git checkout --detach FETCH_HEAD
           test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+      - name: Verify APK integrity and upgrade preflight fixtures
+        env:
+          PYTHONDONTWRITEBYTECODE: '1'
+        run: python3 -m unittest discover -s scripts -p 'test_apk_integrity.py' -v
       - name: Verify official Gradle wrapper checksum
         run: echo "2db75c40782f5e8ba1fc278a5574bab070adccb2d21ca5a6e5ed840888448046  gradle/wrapper/gradle-wrapper.jar" | sha256sum --check
       - name: Select JDK 17 and Android 16 SDK
