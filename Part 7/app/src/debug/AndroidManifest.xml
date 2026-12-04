@@ -1,0 +1,11 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <activity
+            android:name=".vision.ProjectionFixtureActivity"
+            android:exported="false" />
+        <service
+            android:name=".vision.ProjectionFixtureService"
+            android:exported="false"
+            android:foregroundServiceType="mediaProjection" />
+    </application>
+</manifest>
