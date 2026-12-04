@@ -70,10 +70,31 @@ data class LlmMissionExecutionResult(
 )
 
 /** Exact tool invocation explicitly approved by the user for a single execution. */
-data class ApprovedLlmToolCall(
+class ApprovedLlmToolCall(
     val toolName: String,
-    val arguments: Map<String, Any?>
-)
+    arguments: Map<String, Any?>,
+) {
+    val arguments: Map<String, Any?> = java.util.Collections.unmodifiableMap(LinkedHashMap(arguments))
+    private val issuedAtNanos = System.nanoTime()
+    private val consumed = AtomicBoolean(false)
+
+    internal fun isExpired(nowNanos: Long = System.nanoTime()): Boolean =
+        nowNanos - issuedAtNanos >= TimeUnit.MINUTES.toNanos(2)
+
+    internal fun claim(): Boolean {
+        // Approved tools currently accept scalar parameters only; don't bind mutable nested values.
+        if (arguments.values.any { value ->
+                when (value) {
+                    null, is String, is Boolean, is Byte, is Short, is Int, is Long,
+                    is java.math.BigDecimal, is java.math.BigInteger -> false
+                    is Float -> !value.isFinite()
+                    is Double -> !value.isFinite()
+                    else -> true
+                }
+            }) return false
+        return !isExpired() && consumed.compareAndSet(false, true)
+    }
+}
 
 /**
  * Provider abstraction for LLM function-calling planning.
@@ -443,17 +464,36 @@ class LlmPlanner(
                 )
             }
 
+            if (!approvedToolCall.claim()) {
+                return LlmMissionExecutionResult(
+                    false, "The approval is invalid, expired, or already used; request fresh approval.",
+                    history.size, history, "APPROVAL_INVALID_OR_SPENT",
+                )
+            }
             try {
                 onStepStarted(canonicalName, approvedToolCall.arguments)
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
             } catch (checkpointError: Exception) {
                 return LlmMissionExecutionResult(
                     false, "Could not persist the approved action checkpoint; the action was not executed.",
                     history.size, history, "CHECKPOINT_FAILED_BEFORE_EXECUTION"
                 )
             }
+            if (isCancelled.get() || pauseRequested.get() || approvedToolCall.isExpired()) {
+                return LlmMissionExecutionResult(
+                    false, "Approval expired or execution was stopped before dispatch; no action was executed.",
+                    history.size, history, "APPROVED_ACTION_NOT_DISPATCHED",
+                )
+            }
             val outcome = withTimeoutOrNull(perStepTimeoutMs) {
-                runCatching { executor(canonicalName, approvedToolCall.arguments) }
-                    .getOrElse { false to "Approved action failed (${it.javaClass.simpleName})." }
+                try {
+                    executor(canonicalName, approvedToolCall.arguments)
+                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    false to "Approved action failed (${error.javaClass.simpleName})."
+                }
             } ?: (false to "Approved action timed out after ${perStepTimeoutMs}ms.")
             history.add(
                 LlmPlannerStepRecord(
