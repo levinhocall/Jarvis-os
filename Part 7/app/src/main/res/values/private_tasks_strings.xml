@@ -1,0 +1,19 @@
+<resources>
+    <string name="private_tasks_title">Private server check</string>
+    <string name="private_tasks_workspace_detail">Run a health task on your own deployed server</string>
+    <string name="private_tasks_scope">This checks a private JARVIS backend that you configured. It does not deploy a server or run coding tasks. The server address and task ID may be saved on this phone; the token is not saved.</string>
+    <string name="private_tasks_origin">Private HTTPS server address</string>
+    <string name="private_tasks_token">Owner token</string>
+    <string name="private_tasks_id">Task ID</string>
+    <string name="private_tasks_ready">No request sent</string>
+    <string name="private_tasks_submit">Start server health check</string>
+    <string name="private_tasks_check">Check task status</string>
+    <string name="private_tasks_cancel">Cancel task</string>
+    <string name="private_tasks_contacting">Contacting your server…</string>
+    <string name="private_tasks_input_invalid">Check the HTTPS address, owner token, and task ID.</string>
+    <string name="private_tasks_contact_failed">Could not confirm the request. Check your private server, TLS and connection.</string>
+    <string name="private_tasks_save_failed">Could not save a safe retry key. No server request was sent.</string>
+    <string name="private_tasks_status_value">Server status: %1$s</string>
+    <string name="private_tasks_cancelled">The server accepted the cancellation. Status: %1$s</string>
+    <string name="private_tasks_cancel_not_applied">No cancellation was applied. Server status: %1$s</string>
+</resources>

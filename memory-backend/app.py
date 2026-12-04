@@ -160,9 +160,9 @@ def cosine(a: list[float], b: list[float]) -> float:
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     if (REQUIRE_AUTH or API_TOKEN) and (
-        len(API_TOKEN) < 32 or not API_TOKEN.isascii() or any(c.isspace() for c in API_TOKEN)
+        re.fullmatch(r"[A-Za-z0-9._~+/-]{32,1024}={0,8}", API_TOKEN) is None
     ):
-        raise RuntimeError("Set a non-whitespace ASCII memory API token with at least 32 characters")
+        raise RuntimeError("Set a bearer-compatible memory API token with at least 32 characters")
     initialize()
     # Load once during startup so the first user request does not pay model-load latency.
     model()

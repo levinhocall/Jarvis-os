@@ -98,7 +98,7 @@ POST returns both the original `created_at` and current `updated_at`. Writes all
 
 ## Private API authentication
 
-The default, loopback-only development mode can run without authentication for backwards compatibility. It must not be exposed on a public interface. For a private TLS deployment set `JARVIS_MEMORY_REQUIRE_AUTH=true` and supply a strong ASCII secret of at least 32 characters via `JARVIS_MEMORY_API_TOKEN` in the deployment environment, not in Git or the APK. With a token configured, send it as `Authorization: Bearer …` to every `/v1/` endpoint. `/health` remains available for infrastructure checks. Startup refuses missing or invalid tokens when authentication is required.
+The default, loopback-only development mode can run without authentication for backwards compatibility. It must not be exposed on a public interface. For a private TLS deployment set `JARVIS_MEMORY_REQUIRE_AUTH=true` and supply a strong URL-safe secret of at least 32 characters via `JARVIS_MEMORY_API_TOKEN` in the deployment environment, not in Git or the APK. With a token configured, send it as `Authorization: Bearer …` to every `/v1/` endpoint. `/health` remains available for infrastructure checks. Startup refuses missing or invalid tokens when authentication is required.
 
 A token authorizes one configured owner scope (`JARVIS_MEMORY_SCOPE`), not client-chosen partitions. This is not a multi-user login system and does not turn on Android sync. Existing installations with custom scope names should set their exact owner scope before enabling token mode. Use a private TLS connection and keep port 8765 off the public internet.
 
@@ -111,4 +111,4 @@ A token authorizes one configured owner scope (`JARVIS_MEMORY_SCOPE`), not clien
 
 ## Durable local task foundation
 
-With owner authentication configured, POST `/v1/tasks` with `kind: "local_health_check"` and a caller-generated `request_key`. The server returns a durable identifier; GET or DELETE `/v1/tasks/{id}` checks status or requests cancellation. The worker currently runs only the built-in database health check. No arbitrary commands, uploaded code, network work, or Android Dots integration is exposed. Queue leases survive process restart and fence stale results. Local ASGI tests are not evidence of a deployed backend.
+With owner authentication configured, POST `/v1/tasks` with `kind: "local_health_check"` and a caller-generated `request_key`. The server returns a durable identifier; GET or DELETE `/v1/tasks/{id}` checks status or requests cancellation. The worker currently runs only the built-in database health check. No arbitrary commands, uploaded code or network work is exposed. The Android workspace has an opt-in private-server diagnostic for this one job kind; full Dots integration and a deployed server are not yet verified. Queue leases survive process restart and fence stale results. Local ASGI tests are not evidence of a deployed backend.
