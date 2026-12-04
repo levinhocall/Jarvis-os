@@ -1,6 +1,6 @@
 # JARVIS Personal Memory Backend
 
-A self-hosted, authentication-free personal memory service for JARVIS OS. It provides neural semantic embeddings using `sentence-transformers/all-MiniLM-L6-v2` (384 dimensions), cosine retrieval, durable SQLite storage, soft-delete propagation, and a small Mem0-style REST surface.
+A self-hosted, single-owner personal memory service for JARVIS OS. It provides neural semantic embeddings using `sentence-transformers/all-MiniLM-L6-v2` (384 dimensions), cosine retrieval, durable SQLite storage, soft-delete propagation, and a small Mem0-style REST surface.
 
 This is a **Mem0-compatible alternative**, not the official Mem0 Cloud service or a claim of full Mem0 API parity. It avoids external accounts and keeps the memory store under the owner's control.
 
@@ -46,7 +46,7 @@ docker compose -f /opt/jarvis-memory/memory-backend/docker-compose.yml ps
 
 The container uses `restart: unless-stopped`, persistent Docker volumes, a startup grace period for the first embedding-model download, and a systemd timer that restarts the container if Docker reports it unhealthy. Backups of the named `jarvis-memory-data` volume should be scheduled separately.
 
-The API binds to loopback only. For phone access, put a TLS reverse proxy on a private VPN/network in front of `127.0.0.1:8765`; do not expose port 8765 directly to the public internet. Set `JARVIS_MEMORY_SYNC_ENDPOINT` to that private HTTPS endpoint. The app has no login/account system; keep access limited at the network boundary.
+The API binds to loopback only. For phone access, put a TLS reverse proxy on a private VPN/network in front of `127.0.0.1:8765`; do not expose port 8765 directly to the public internet. Set `JARVIS_MEMORY_SYNC_ENDPOINT` to that private HTTPS endpoint. The app has no login/account system and its sync client remains disabled. Keep any private deployment restricted at the network boundary as well.
 
 A host, DNS/VPN route, TLS endpoint and actual installation are still required. No VPS has been provisioned or deployed from this repository session.
 
@@ -58,7 +58,7 @@ The Room schema retains stable sync IDs, acknowledgement fields and a cursor tab
 
 ## Backend tests
 
-Run storage/protocol tests from this directory with FastAPI, Pydantic and NumPy installed. These tests isolate neural inference and do not download or validate a model. The full `requirements.txt` remains necessary for production startup:
+Install the standalone test dependencies with `pip install -r requirements-test.txt`, then run the suite from this directory. These tests isolate neural inference and do not download or validate a model. The full `requirements.txt` remains necessary for production startup:
 
 ```bash
 python -m unittest discover -s tests -v
@@ -96,11 +96,11 @@ curl -X POST http://127.0.0.1:8765/v1/memories/search \
 
 POST returns both the original `created_at` and current `updated_at`. Writes allocate monotonically increasing UTC timestamps under a SQLite write lock, including after clock rollback, so a saved keyset cursor does not skip a later write. Tombstones remain available through `include_deleted=true`. Restore of an older server database invalidates this guarantee and requires explicit full reconciliation; no Android restore protocol is claimed.
 
-## No login or authentication
+## Private API authentication
 
-There is no login, signup, account, subscription, API-key, or authentication layer. The `user_id` field is only a data-partition label for Mem0-style API compatibility; it does not authenticate a caller.
+The default, loopback-only development mode can run without authentication for backwards compatibility. It must not be exposed on a public interface. For a private TLS deployment set `JARVIS_MEMORY_REQUIRE_AUTH=true` and supply a strong ASCII secret of at least 32 characters via `JARVIS_MEMORY_API_TOKEN` in the deployment environment, not in Git or the APK. With a token configured, send it as `Authorization: Bearer …` to every `/v1/` endpoint. `/health` remains available for infrastructure checks. Startup refuses missing or invalid tokens when authentication is required.
 
-**Keep this service private.** Compose binds to `127.0.0.1` by default. Do not change that to a public interface or expose port 8765 directly to the internet. For remote phone-to-server sync, use a private VPN/LAN or a trusted private reverse-proxy network with TLS and network-level access controls. These controls protect the personal memory store without adding an app login system.
+A token authorizes one configured owner scope (`JARVIS_MEMORY_SCOPE`), not client-chosen partitions. This is not a multi-user login system and does not turn on Android sync. Existing installations with custom scope names should set their exact owner scope before enabling token mode. Use a private TLS connection and keep port 8765 off the public internet.
 
 ## Data and limitations
 

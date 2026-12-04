@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import hmac
 import json
 import os
 import sqlite3
@@ -12,7 +13,8 @@ from pathlib import Path
 from typing import Any, Iterator
 
 import numpy as np
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from typing import TYPE_CHECKING
 
@@ -23,6 +25,8 @@ DATA_DIR = Path(os.getenv("JARVIS_MEMORY_DATA", "/data"))
 DB_PATH = DATA_DIR / "memories.sqlite3"
 MODEL_NAME = os.getenv("JARVIS_EMBEDDING_MODEL", "sentence-transformers/all-MiniLM-L6-v2")
 DEFAULT_SCOPE = os.getenv("JARVIS_MEMORY_SCOPE", "jarvis-os-personal")
+API_TOKEN = os.getenv("JARVIS_MEMORY_API_TOKEN", "")
+REQUIRE_AUTH = os.getenv("JARVIS_MEMORY_REQUIRE_AUTH", "").lower() in {"1", "true", "yes"}
 _model: SentenceTransformer | None = None
 _model_lock = threading.Lock()
 
@@ -106,6 +110,8 @@ def scope_value(value: str | None) -> str:
     scope = (value or DEFAULT_SCOPE).strip()
     if not scope or len(scope) > 128:
         raise HTTPException(status_code=400, detail="Invalid memory scope")
+    if API_TOKEN and scope != DEFAULT_SCOPE.strip():
+        raise HTTPException(status_code=403, detail="Memory scope not authorized")
     return scope
 
 
@@ -149,6 +155,10 @@ def cosine(a: list[float], b: list[float]) -> float:
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    if (REQUIRE_AUTH or API_TOKEN) and (
+        len(API_TOKEN) < 32 or not API_TOKEN.isascii() or any(c.isspace() for c in API_TOKEN)
+    ):
+        raise RuntimeError("Set a non-whitespace ASCII memory API token with at least 32 characters")
     initialize()
     # Load once during startup so the first user request does not pay model-load latency.
     model()
@@ -156,6 +166,21 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(title="JARVIS Personal Memory", version="1.0.0", lifespan=lifespan)
+
+
+@app.middleware("http")
+async def require_owner_token(request: Request, call_next):
+    if (REQUIRE_AUTH or API_TOKEN) and request.url.path.startswith("/v1/"):
+        scheme, _, supplied = request.headers.get("authorization", "").partition(" ")
+        valid = bool(API_TOKEN) and scheme.lower() == "bearer" and hmac.compare_digest(
+            supplied.encode("utf-8"), API_TOKEN.encode("utf-8"),
+        )
+        if not valid:
+            return JSONResponse(
+                {"detail": "Authentication required"}, status_code=401,
+                headers={"WWW-Authenticate": "Bearer"},
+            )
+    return await call_next(request)
 
 
 @app.get("/health")

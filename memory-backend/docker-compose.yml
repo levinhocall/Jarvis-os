@@ -6,6 +6,8 @@ services:
     environment:
       JARVIS_MEMORY_DATA: /data
       JARVIS_MEMORY_SCOPE: jarvis-os-personal
+      JARVIS_MEMORY_REQUIRE_AUTH: ${JARVIS_MEMORY_REQUIRE_AUTH:-false}
+      JARVIS_MEMORY_API_TOKEN: ${JARVIS_MEMORY_API_TOKEN:-}
       JARVIS_EMBEDDING_MODEL: sentence-transformers/all-MiniLM-L6-v2
       JARVIS_EMBEDDING_DEVICE: cpu
     volumes:
