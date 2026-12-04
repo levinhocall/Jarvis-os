@@ -9,6 +9,7 @@ import com.jarvis.assistant.automation.mission.MissionRisk
 import com.jarvis.assistant.automation.mission.ToolDefinition
 import com.jarvis.assistant.automation.mission.ToolRegistry
 import com.jarvis.assistant.security.sandbox.RiskPolicy
+import com.jarvis.assistant.security.sandbox.UntrustedContentSanitizer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -31,14 +32,16 @@ data class LlmPlannerStepRecord(
     val timestamp: Long = System.currentTimeMillis()
 )
 
-/** Keep private memory tool payloads out of subsequent cloud reasoning requests. */
+/** Provider history contains evidence, not raw tool arguments or private local results. */
 internal fun cloudHistoryLine(record: LlmPlannerStepRecord): String {
-    val tool = ToolRegistry.resolveToolName(record.toolName)
-    return if (tool in setOf("query_recall_core", "log_recall_core")) {
-        "Step ${record.stepIndex}: Tool '$tool' -> Verified=${record.isVerified}, private result retained on device."
-    } else {
-        "Step ${record.stepIndex}: Tool '${record.toolName}' with args ${record.arguments} -> Verified=${record.isVerified}, Observation: ${record.observation}"
-    }
+    val canonical = ToolRegistry.resolveToolName(record.toolName)
+    val tool = ToolRegistry.getTool(canonical)?.name ?: "unknown"
+    val prefix = "Step ${record.stepIndex}: Tool '$tool' -> Verified=${record.isVerified}"
+    val privateResult = tool in setOf(
+        "query_recall_core", "log_recall_core", "read_unread_notifications", "inspect_screen",
+    )
+    return if (privateResult) "$prefix, private result retained on device."
+    else "$prefix. Observation: ${UntrustedContentSanitizer.wrap(record.observation.take(500), "tool_result")}"
 }
 
 /**

@@ -194,4 +194,12 @@ class CapabilitySandboxTest {
         assertFalse("Should not flag benign text",
             UntrustedContentSanitizer.containsInstructionLikePatterns("Welcome to our online store catalogue"))
     }
+    @org.junit.Test
+    fun externalObservationSeparatorsAreEscapedAndBounded() {
+        val wrapped = UntrustedContentSanitizer.wrap("A < B & C > D", "untrusted source")
+        assertTrue(wrapped.contains("source=\"external\""))
+        assertTrue(wrapped.contains("A &lt; B &amp; C &gt; D"))
+        assertEquals(1, "</untrusted_content>".toRegex().findAll(wrapped).count())
+        assertFalse(UntrustedContentSanitizer.wrap("x".repeat(4_096) + "overflow-marker").contains("overflow-marker"))
+    }
 }
