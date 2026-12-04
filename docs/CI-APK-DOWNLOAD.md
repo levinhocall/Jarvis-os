@@ -34,7 +34,11 @@ python3 "Part 7/scripts/apk_integrity.py" ./app-release.apk \
 
 For a CI debug download, supply its independently trusted debug signer and add `--debug`.
 The verifier checks the JARVIS package, current signer, variant, and exact bytes.
-It does not install the APK, check whether it can upgrade an existing phone, or publish a release.
+Optionally add `--baseline-apk`, `--baseline-sha256`, and `--baseline-signer-sha256` for the exact prior
+APK, plus `--baseline-debug` if needed. This checks the two package identities, requires the same current
+signer and a strictly newer version code. It is a conservative preflight, not proof of an install or
+local data retention. Do not uninstall to work around a signing mismatch; confirm an app-supported
+migration before replacing a device installation.
 
 
 It uses the runner's Git, Java, SDK manager and GitHub CLI directly instead of external setup/upload actions. A separate [CI Runner Diagnostics](https://github.com/levinhocall/Jarvis-os/actions/workflows/ci-diagnostics.yml) workflow checks runner availability without checkout, actions, Gradle or Android dependencies.

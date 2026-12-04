@@ -1,6 +1,7 @@
 """Verify an existing JARVIS APK without installing, building, signing or uploading it."""
 
 import argparse
+from dataclasses import dataclass
 import hashlib
 import os
 from pathlib import Path
@@ -14,7 +15,25 @@ MAX_APK_BYTES = 1024 * 1024 * 1024
 APK_TIMEOUT = 120
 SHA256 = re.compile(r"[0-9a-fA-F]{64}")
 CERT_LINE = re.compile(r"^Signer #[0-9]+ certificate SHA-256 digest: ([0-9a-fA-F]{64})$", re.M)
-PACKAGE_LINE = re.compile(r"^package: name='([^']+)' ", re.M)
+PACKAGE_LINE = re.compile(r"^package: name='([^']+)' versionCode='([0-9]{1,10})'(?: |$)", re.M)
+
+
+@dataclass(frozen=True)
+class VerifiedApk:
+    digest: str
+    signer: str
+    package: str
+    version_code: int
+
+
+def require_upgrade_compatibility(baseline: VerifiedApk, target: VerifiedApk) -> None:
+    if baseline.package != target.package:
+        raise ValueError("Upgrade preflight failed: APK package IDs differ.")
+    if baseline.signer != target.signer:
+        raise ValueError("Upgrade preflight failed: current signers differ. Verify a supported migration before replacing the installation.")
+    if target.version_code <= baseline.version_code:
+        raise ValueError("Upgrade preflight failed: the candidate version code must be higher than the baseline.")
+
 
 
 def identity(path: Path):
@@ -44,8 +63,9 @@ def android_tool(tool: Path, *args) -> str:
     return result.stdout
 
 
-def verify_apk(apk: Path, tools: Path, signer_sha256: str, *,
-               expected_sha256: str | None = None, require_debug: bool = False) -> str:
+def inspect_apk(apk: Path, tools: Path, signer_sha256: str, *,
+                expected_sha256: str | None = None, require_debug: bool = False,
+                enforce_current_debug_target: bool = True) -> VerifiedApk:
     if not SHA256.fullmatch(signer_sha256):
         raise ValueError("Expected a 64-character signer SHA-256 fingerprint.")
     if expected_sha256 is not None and not SHA256.fullmatch(expected_sha256):
@@ -65,16 +85,26 @@ def verify_apk(apk: Path, tools: Path, signer_sha256: str, *,
     if [value.lower() for value in CERT_LINE.findall(signing)] != [signer_sha256.lower()]:
         raise ValueError("APK must have exactly one current signer with the expected fingerprint.")
     badging = android_tool(tools / "aapt", "dump", "badging", apk)
-    if PACKAGE_LINE.findall(badging) != [PACKAGE]:
-        raise ValueError("APK is not the expected JARVIS package.")
+    packages = PACKAGE_LINE.findall(badging)
+    if len(packages) != 1 or packages[0][0] != PACKAGE:
+        raise ValueError("APK is not the expected JARVIS package or has no valid version code.")
+    package, version = packages[0]
+    if int(version) <= 0:
+        raise ValueError("APK has no positive version code.")
     is_debuggable = re.search(r"^application-debuggable\s*$", badging, re.M) is not None
     if is_debuggable != require_debug:
         raise ValueError("APK debuggable state did not match the requested build variant.")
-    if require_debug and not re.search(r"^targetSdkVersion:'36'\s*$", badging, re.M):
+    if require_debug and enforce_current_debug_target and not re.search(r"^targetSdkVersion:'36'\s*$", badging, re.M):
         raise ValueError("Expected the API 36 debug variant.")
     if initial != identity(apk):
         raise ValueError("APK file changed during verification.")
-    return digest
+    return VerifiedApk(digest, signer_sha256.lower(), package, int(version))
+
+
+def verify_apk(apk: Path, tools: Path, signer_sha256: str, *,
+               expected_sha256: str | None = None, require_debug: bool = False) -> str:
+    return inspect_apk(apk, tools, signer_sha256, expected_sha256=expected_sha256,
+                       require_debug=require_debug).digest
 
 
 def main(argv=None) -> int:
@@ -84,17 +114,35 @@ def main(argv=None) -> int:
     parser.add_argument("--sha256", required=True, help="Trusted 64-hex APK SHA-256 digest")
     parser.add_argument("--signer-sha256", required=True, help="Trusted 64-hex current signer certificate digest")
     parser.add_argument("--debug", action="store_true", help="Expect a debuggable APK, not the default release variant")
+    parser.add_argument("--baseline-apk", type=Path, help="Exact previously delivered APK, for upgrade preflight")
+    parser.add_argument("--baseline-sha256", help="Trusted 64-hex baseline APK SHA-256 digest")
+    parser.add_argument("--baseline-signer-sha256", help="Trusted 64-hex baseline signer certificate digest")
+    parser.add_argument("--baseline-debug", action="store_true", help="Expect a debuggable baseline")
     args = parser.parse_args(argv)
+    baseline_inputs = (args.baseline_apk, args.baseline_sha256, args.baseline_signer_sha256)
+    if (any(baseline_inputs) and not all(baseline_inputs)) or (args.baseline_debug and not all(baseline_inputs)):
+        parser.error("Upgrade preflight requires the baseline APK, its trusted checksum and signer fingerprint.")
+    baseline = None
     try:
-        digest = verify_apk(args.apk, args.build_tools, args.signer_sha256,
-                            expected_sha256=args.sha256, require_debug=args.debug)
+        verified = inspect_apk(args.apk, args.build_tools, args.signer_sha256,
+                               expected_sha256=args.sha256, require_debug=args.debug)
+        if args.baseline_apk:
+            baseline = inspect_apk(
+                args.baseline_apk, args.build_tools, args.baseline_signer_sha256,
+                expected_sha256=args.baseline_sha256, require_debug=args.baseline_debug,
+                enforce_current_debug_target=False,
+            )
+            require_upgrade_compatibility(baseline, verified)
     except ValueError as error:
         print(str(error), file=sys.stderr)
         return 1
     except (OSError, subprocess.SubprocessError):
         print("APK or SDK could not be read or verification timed out.", file=sys.stderr)
         return 1
-    print(f"JARVIS package, signer, variant and SHA-256 verified: {digest}")
+    print(f"JARVIS package, signer, variant and SHA-256 verified: {verified.digest}")
+    if baseline:
+        print(f"Upgrade preflight passed: same signer and version {baseline.version_code} to {verified.version_code}.")
+        print("No installation or data-retention test was performed.")
     return 0
 
 

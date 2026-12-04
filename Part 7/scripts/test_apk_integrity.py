@@ -1,4 +1,6 @@
+from contextlib import redirect_stdout, redirect_stderr
 import hashlib
+import io
 from pathlib import Path
 import tempfile
 import unittest
@@ -65,3 +67,35 @@ class ApkIntegrityTest(unittest.TestCase):
 
         with patch.object(apk, "android_tool", side_effect=change_file), self.assertRaisesRegex(ValueError, "changed"):
             apk.verify_apk(self.file, self.directory, self.SIGNER, expected_sha256=self.digest)
+
+    def test_upgrade_preflight_only_passes_strictly_increasing_version_and_same_signer(self):
+        old = apk.VerifiedApk("0" * 64, self.SIGNER, apk.PACKAGE, 149)
+        new = apk.VerifiedApk("1" * 64, self.SIGNER, apk.PACKAGE, 150)
+        self.assertIsNone(apk.require_upgrade_compatibility(old, new))
+        with self.assertRaisesRegex(ValueError, "higher than the baseline"):
+            apk.require_upgrade_compatibility(old, old)
+        with self.assertRaisesRegex(ValueError, "higher than the baseline"):
+            apk.require_upgrade_compatibility(new, old)
+        with self.assertRaisesRegex(ValueError, "signers differ"):
+            apk.require_upgrade_compatibility(old, apk.VerifiedApk(new.digest, "b" * 64, new.package, 150))
+        with self.assertRaisesRegex(ValueError, "package IDs differ"):
+            apk.require_upgrade_compatibility(old, apk.VerifiedApk(new.digest, new.signer, "com.other.app", 150))
+
+    def test_upgrade_cli_requires_both_trusted_artifacts_and_does_not_claim_installation(self):
+        baseline = self.directory / "older.apk"
+        baseline.write_bytes(b"older fixture")
+        h = hashlib.sha256(baseline.read_bytes()).hexdigest()
+        args = [str(self.file), "--build-tools", str(self.directory), "--sha256", self.digest,
+                "--signer-sha256", self.SIGNER, "--baseline-apk", str(baseline)]
+        with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            apk.main(args)
+        args += ["--baseline-sha256", h, "--baseline-signer-sha256", self.SIGNER, "--baseline-debug"]
+        debug = self.BADGING.replace("targetSdkVersion:'36'", "targetSdkVersion:'35'") + "application-debuggable\n"
+        newer = self.BADGING.replace("versionCode='1'", "versionCode='2'")
+        stdout = io.StringIO()
+        with patch.object(apk, "android_tool", side_effect=[
+            self.signers(self.SIGNER), newer, self.signers(self.SIGNER), debug,
+        ]), redirect_stdout(stdout):
+            self.assertEqual(0, apk.main(args))
+        self.assertIn("same signer and version 1 to 2", stdout.getvalue())
+        self.assertIn("No installation or data-retention test", stdout.getvalue())
