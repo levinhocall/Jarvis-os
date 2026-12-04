@@ -167,6 +167,8 @@ dependencies {
     // CameraX embedded live preview and in-app image capture.
     implementation("com.google.mlkit:object-detection:17.0.2")
     implementation("com.google.mlkit:text-recognition:16.0.1")
+    // Bundled on-device model. Usage is subject to https://developers.google.com/ml-kit/terms.
+    implementation("com.google.mlkit:text-recognition-devanagari:16.0.1")
     val cameraXVersion = "1.6.2"
     implementation("androidx.camera:camera-core:$cameraXVersion")
     implementation("androidx.camera:camera-camera2:$cameraXVersion")

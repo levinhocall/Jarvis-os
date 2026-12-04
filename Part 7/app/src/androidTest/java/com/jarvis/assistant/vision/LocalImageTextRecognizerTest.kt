@@ -13,6 +13,20 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class LocalImageTextRecognizerTest {
+    @Test fun readsDevanagariFromSyntheticUserImage() = runBlocking {
+        val bitmap = Bitmap.createBitmap(1100, 260, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        canvas.drawColor(Color.WHITE)
+        canvas.drawText("नमस्ते दुनिया", 45f, 165f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.BLACK
+            textSize = 105f
+        })
+        val recognized = withTimeout(25_000L) {
+            LocalImageTextRecognizer.readOwnedBitmap(bitmap, LocalImageTextRecognizer.Script.DEVANAGARI)
+        }
+        assertTrue(recognized.contains("नमस्ते") || recognized.contains("दुनिया"))
+    }
+
     @Test fun readsRealTextFromSyntheticUserImage() = runBlocking {
         val bitmap = Bitmap.createBitmap(900, 240, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)

@@ -59,6 +59,7 @@ class NeuralLensActivity : AppCompatActivity() {
     private lateinit var progress: ProgressBar
     private lateinit var analyzeButton: Button
     private lateinit var readImageButton: Button
+    private lateinit var readDevanagariButton: Button
     private lateinit var cancelReadButton: Button
     private var readJob: Job? = null
     private var processing = false
@@ -108,7 +109,7 @@ class NeuralLensActivity : AppCompatActivity() {
             setTextColor(color(R.attr.themeTextPrimary))
         })
         root.addView(TextView(this).apply {
-            text = "Capture a real camera image or select a photo. Analysis is sent to the configured Gemini vision provider."
+            setText(R.string.neural_lens_processing_notice)
             textSize = 13f
             setPadding(0, dp(6), 0, dp(12))
             setTextColor(color(R.attr.themeTextMuted))
@@ -141,10 +142,16 @@ class NeuralLensActivity : AppCompatActivity() {
             else capturePhoto()
         })
         root.addView(action("Choose image from gallery") { galleryPicker.launch(arrayOf("image/*")) })
-        analyzeButton = action("Analyze selected image") { analyzeSelectedImage() }.apply { isEnabled = false }
+        analyzeButton = action(getString(R.string.neural_lens_analyze_with_gemini)) { analyzeSelectedImage() }.apply { isEnabled = false }
         root.addView(analyzeButton)
-        readImageButton = action(getString(R.string.phase4_read_selected_image)) { readSelectedImage() }.apply { isEnabled = false }
+        readImageButton = action(getString(R.string.phase4_read_selected_image)) {
+            readSelectedImage(LocalImageTextRecognizer.Script.LATIN)
+        }.apply { isEnabled = false }
         root.addView(readImageButton)
+        readDevanagariButton = action(getString(R.string.neural_lens_read_devanagari)) {
+            readSelectedImage(LocalImageTextRecognizer.Script.DEVANAGARI)
+        }.apply { isEnabled = false }
+        root.addView(readDevanagariButton)
         cancelReadButton = action(getString(R.string.phase4_cancel_read)) { cancelImageRead(showStatus = true) }.apply { visibility = View.GONE }
         root.addView(cancelReadButton)
         root.addView(action(getString(R.string.phase4_check_readable_screen_text)) { scanCurrentScreen() })
@@ -327,6 +334,7 @@ class NeuralLensActivity : AppCompatActivity() {
         preview.setImageBitmap(bitmap)
         analyzeButton.isEnabled = !processing
         readImageButton.isEnabled = !processing
+        readDevanagariButton.isEnabled = !processing
         status.text = message
         result.text = ""
     }
@@ -371,7 +379,7 @@ class NeuralLensActivity : AppCompatActivity() {
         }
     }
 
-    private fun readSelectedImage() {
+    private fun readSelectedImage(script: LocalImageTextRecognizer.Script) {
         if (processing) return
         val bitmap = selectedBitmap?.takeUnless { it.isRecycled } ?: return
         val owned = runCatching { bitmap.copy(Bitmap.Config.ARGB_8888, false) }.getOrNull()
@@ -384,9 +392,13 @@ class NeuralLensActivity : AppCompatActivity() {
         cancelReadButton.visibility = View.VISIBLE
         readJob = lifecycleScope.launch(start = CoroutineStart.UNDISPATCHED) {
             try {
-                val text = LocalImageTextRecognizer.readOwnedBitmap(owned)
+                val text = LocalImageTextRecognizer.readOwnedBitmap(owned, script)
                 result.text = text
-                status.setText(if (text.isBlank()) R.string.phase4_no_image_text else R.string.phase4_image_text_done)
+                status.setText(when {
+                    text.isNotBlank() -> R.string.phase4_image_text_done
+                    script == LocalImageTextRecognizer.Script.DEVANAGARI -> R.string.neural_lens_no_devanagari
+                    else -> R.string.phase4_no_image_text
+                })
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
@@ -433,6 +445,7 @@ class NeuralLensActivity : AppCompatActivity() {
         progress.visibility = if (busy) View.VISIBLE else View.GONE
         analyzeButton.isEnabled = !busy && selectedBitmap != null
         readImageButton.isEnabled = !busy && selectedBitmap != null
+        readDevanagariButton.isEnabled = !busy && selectedBitmap != null
         if (message != null) status.text = message
     }
 

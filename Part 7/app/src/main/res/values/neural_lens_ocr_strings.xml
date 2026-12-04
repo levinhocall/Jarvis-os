@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="neural_lens_processing_notice">Capture or select an image. Text reading keeps the image and result on this device. ML Kit may send SDK usage and performance metrics to Google. Only the Gemini analysis button sends the selected image to your configured provider.</string>
+    <string name="neural_lens_analyze_with_gemini">Analyze image with Gemini</string>
+    <string name="neural_lens_read_devanagari">Read हिन्दी (Devanagari) on device</string>
+    <string name="neural_lens_no_devanagari">No Devanagari text was detected in this image.</string>
+</resources>
