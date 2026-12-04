@@ -82,6 +82,15 @@
                 <ImageButton android:id="@+id/btnChatVoice" android:layout_width="48dp" android:layout_height="48dp"
                     android:background="?attr/selectableItemBackgroundBorderless" android:src="@drawable/ic_mic_jarvis"
                     app:tint="?attr/themeTextPrimary" android:contentDescription="@string/phase2_chat_voice" />
+                <androidx.appcompat.widget.AppCompatButton
+                    android:id="@+id/btnChatConnect"
+                    android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:layout_marginEnd="8dp" android:minHeight="48dp" android:minWidth="48dp"
+                    android:paddingHorizontal="12dp" android:paddingVertical="8dp"
+                    android:background="@drawable/phase2_chat_control"
+                    android:text="@string/phase2_chat_connect"
+                    android:textAllCaps="false" android:textColor="?attr/themeTextPrimary"
+                    android:visibility="gone" />
                 <ImageButton android:id="@+id/btnSendMessage" android:layout_width="48dp" android:layout_height="48dp"
                     android:background="@drawable/phase2_chat_control" android:src="@drawable/ic_send_up"
                     app:tint="?attr/themeTextPrimary" android:contentDescription="@string/phase2_chat_send" />

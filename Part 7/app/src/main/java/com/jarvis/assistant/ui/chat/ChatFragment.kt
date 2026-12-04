@@ -118,9 +118,8 @@ class ChatFragment : Fragment() {
                 parentFragmentManager.findFragmentByTag(ChatHistoryBottomSheet.TAG) == null
             ) ChatHistoryBottomSheet.newInstance().show(parentFragmentManager, ChatHistoryBottomSheet.TAG)
         }
-        b.btnChatVoice.setOnClickListener {
-            startActivity(Intent(requireContext(), VoiceModeActivity::class.java))
-        }
+        b.btnChatVoice.setOnClickListener { openVoiceMode() }
+        b.btnChatConnect.setOnClickListener { openVoiceMode() }
         b.btnAttach.setOnClickListener {
             try {
                 filePicker.launch("*/*")
@@ -182,9 +181,17 @@ class ChatFragment : Fragment() {
     private fun refreshComposer() {
         val b = _binding ?: return
         val hasContent = !b.etMessageInput.text.isNullOrBlank() || pendingAttachment != null
+        val showConnect = hasContent && !readyToSend
         b.tvChatSubtitle.isVisible = !readyToSend
+        b.btnChatVoice.isVisible = !showConnect
+        b.btnChatConnect.isVisible = showConnect
         b.btnSendMessage.isEnabled = hasContent && readyToSend
         b.btnSendMessage.alpha = if (b.btnSendMessage.isEnabled) 1f else 0.50f
+    }
+
+    private fun openVoiceMode() {
+        // Navigation alone never starts voice capture or sends the retained draft.
+        startActivity(Intent(requireContext(), VoiceModeActivity::class.java))
     }
 
     private fun sendMessage() {
@@ -201,7 +208,11 @@ class ChatFragment : Fragment() {
             return
         }
         val payload = attachment?.let { "[FILE: ${it.fileName}]\n${it.summary}\n\n$text".trim() } ?: text
-        JarvisConversationService.sendTextMessage(payload)
+        val label = text.ifEmpty { getString(R.string.phase2_chat_attachment_name, checkNotNull(attachment).fileName) }
+        if (!JarvisConversationService.sendTextMessage(payload, label)) {
+            Toast.makeText(requireContext(), R.string.phase2_chat_send_unavailable, Toast.LENGTH_SHORT).show()
+            return
+        }
         pendingAttachment = null
         b.etMessageInput.text?.clear()
         renderAttachment()

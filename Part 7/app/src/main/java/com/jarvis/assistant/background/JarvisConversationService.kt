@@ -267,9 +267,14 @@ class JarvisConversationService : Service() {
         /** True while a foreground instance of this service exists in any mode. */
         fun isServiceRunning(): Boolean = activeInstance != null
 
-        fun sendTextMessage(text: String) {
-            val instance = activeInstance ?: return
-            instance.liveWebSocket?.sendClientContent(text)
+        fun sendTextMessage(text: String, displayText: String = text): Boolean {
+            val instance = activeInstance ?: return false
+            if (!_isSessionOn.value || _connectionStatus.value != "LIVE") return false
+            return instance.typedTurn.offer(displayText) {
+                !instance.hasSpeechInCurrentUtterance &&
+                    _conversationState.value !in setOf(ConversationState.THINKING, ConversationState.SPEAKING) &&
+                    instance.liveWebSocket?.sendClientContent(text) == true
+            }
         }
 
         fun cancelActiveTaskFromOverlay() {
@@ -303,6 +308,7 @@ class JarvisConversationService : Service() {
     private var inactivityJob: Job? = null
     private val currentTurnAssistantText = StringBuilder()
     private val currentTurnUserText = StringBuilder()
+    private val typedTurn = PendingTypedTurn()
     private var lastUserSpeechDetectedTime = 0L
     private var lastPlaybackEndTime = 0L
     private var routerPresentationJob: Job? = null
@@ -592,6 +598,7 @@ class JarvisConversationService : Service() {
         }
 
         // 4. Cancel active automation tools and coroutines
+        typedTurn.clear()
         thinkingTimeoutJob?.cancel()
         thinkingTimeoutJob = null
         isAutonomousContinuationTurn = false
@@ -1067,6 +1074,7 @@ class JarvisConversationService : Service() {
         lastOwnerVerifiedTimestamp = now
         isCurrentTurnOwnerVoiceVerified = !preferences.isOwnerVoiceEnabled || !preferences.hasOwnerVoiceProfile()
         pendingToolCalls.clear()
+        typedTurn.clear()
         hasSpeechInCurrentUtterance = false
         hasSignalledUtteranceEnd = false
         adaptiveVad.reset()
@@ -1224,6 +1232,7 @@ class JarvisConversationService : Service() {
                                     else -> VoiceConnection.OFFLINE
                                 })
                             }
+                            if (status != "LIVE") typedTurn.clear()
                             _connectionStatus.value = status
                             ConversationState.fromConnectionStatus(status)?.let { lifecycleState ->
                                 if (lifecycleState == ConversationState.ERROR ||
@@ -1344,6 +1353,7 @@ class JarvisConversationService : Service() {
                             lastUserSpeechDetectedTime = System.currentTimeMillis()
                             val trimmed = textChunk.trim()
                             if (trimmed.isNotEmpty()) {
+                                typedTurn.clear()
                                 val startsNewUserTurn = currentTurnUserText.isEmpty()
                                 val answeringTaskBlocker = startsNewUserTurn && isAutonomousTaskRunning && autonomousWaitingForUser
                                 if (answeringTaskBlocker) {
@@ -1474,6 +1484,7 @@ class JarvisConversationService : Service() {
                             } else if (isAutonomousTaskRunning && assistantTurnText.isNotBlank()) {
                                 rememberAutonomousSpokenUpdate(assistantTurnText)
                             }
+                            val typedReplyWithoutAudio = audioChunksReceivedInTurn == 0 && typedTurn.hasPending()
                             audioPlayer?.notifyTurnComplete()
                             audioChunksReceivedInTurn = 0
                             hasRecordedFirstTokenInTurn = false
@@ -1682,12 +1693,14 @@ class JarvisConversationService : Service() {
                                     serviceScope.launch { _events.emit("The task is blocked because it did not reach a verified result within the automatic recovery limit.") }
                                 }
                             }
+                            if (typedReplyWithoutAudio) finalizeTurn()
                         }
 
                         override fun onError(message: String, isFatal: Boolean, errorCode: String?) {
                             Log.e("JarvisService", "GeminiLive error (fatal=$isFatal, code=$errorCode); server message omitted")
                             VoiceFlightRecorder.recordError(errorCode ?: if (isFatal) "FATAL_ERROR" else "WARNING", message)
                             if (isFatal) {
+                                typedTurn.clear()
                                 setConversationState(ConversationState.ERROR)
                                 // Invalid individual keys may rotate to another configured key;
                                 // access/model/configuration failures are terminal for this session.
@@ -3842,6 +3855,7 @@ class JarvisConversationService : Service() {
         val reply = rawReply.replace(Regex("\\s+"), " ")
         val rawQuery = currentTurnUserText.toString().trim()
         val query = rawQuery.replace(Regex("\\s+"), " ")
+        val visibleQuery = typedTurn.finish(query)
         val app = application as? JarvisApp
 
         if (query.isNotEmpty()) {
@@ -3852,7 +3866,7 @@ class JarvisConversationService : Service() {
             val isOwnerCheckPassed = !preferences.isOwnerVoiceEnabled || !preferences.hasOwnerVoiceProfile() || isCurrentTurnOwnerVoiceVerified
             if (isOwnerCheckPassed) {
                 app.memoryManager.addShortTermTurn(
-                    userText = query.ifEmpty { "Spoken user query" },
+                    userText = visibleQuery.ifEmpty { "Spoken user query" },
                     jarvisText = reply
                 )
                 // Persist the same verified owner turn in the structured Room conversation store.
@@ -3860,7 +3874,7 @@ class JarvisConversationService : Service() {
                 serviceScope.launch(Dispatchers.IO) {
                     try {
                         app.conversationRepository.appendTurn(
-                            userText = query.ifEmpty { "Spoken user query" },
+                            userText = visibleQuery.ifEmpty { "Spoken user query" },
                             assistantText = reply
                         )
                     } catch (error: Exception) {
@@ -3900,6 +3914,7 @@ class JarvisConversationService : Service() {
         presentationSessionId = voicePresentation.value.sessionId
         _isSessionOn.value = false
         finalizeTurn()
+        typedTurn.clear()
 
 
         currentTurnAssistantText.clear()
