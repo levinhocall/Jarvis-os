@@ -98,6 +98,10 @@
             android:exported="false" />
 
         <activity
+            android:name=".ui.directives.ArtifactChecksumActivity"
+            android:exported="false" />
+
+        <activity
             android:name=".ui.directives.PublicRepositoryActivity"
             android:exported="false" />
 

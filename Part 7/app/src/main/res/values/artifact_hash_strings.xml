@@ -1,0 +1,19 @@
+<resources>
+    <string name="artifact_hash_title">Artifact SHA-256</string>
+    <string name="artifact_hash_workspace_detail">Compare a downloaded APK or file with a trusted checksum</string>
+    <string name="artifact_hash_detail">Choose a file to hash on this device. A matching checksum shows that the bytes match the expected hash; it does not verify the signing certificate or install the file.</string>
+    <string name="artifact_hash_expected">Expected SHA-256 (optional)</string>
+    <string name="artifact_hash_ready">No file selected</string>
+    <string name="artifact_hash_choose">Choose and hash file</string>
+    <string name="artifact_hash_copy">Copy SHA-256</string>
+    <string name="artifact_hash_working">Reading selected file…</string>
+    <string name="artifact_hash_invalid_expected">Expected SHA-256 must be 64 hexadecimal characters.</string>
+    <string name="artifact_hash_too_large">The selected file is larger than the 512 MiB limit.</string>
+    <string name="artifact_hash_failed">Could not read the selected file.</string>
+    <string name="artifact_hash_result">SHA-256: %1$s
+Bytes: %2$d
+%3$s</string>
+    <string name="artifact_hash_no_expected">No expected hash was supplied.</string>
+    <string name="artifact_hash_match">Matches the supplied checksum.</string>
+    <string name="artifact_hash_mismatch">The checksum does not match.</string>
+</resources>

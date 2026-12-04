@@ -23,6 +23,7 @@ import androidx.lifecycle.lifecycleScope
 import com.google.android.material.card.MaterialCardView
 import com.jarvis.assistant.R
 import com.jarvis.assistant.ui.permission.PermissionActivity
+import com.jarvis.assistant.ui.directives.ArtifactChecksumActivity
 import com.jarvis.assistant.ui.directives.DirectiveGrid
 import com.jarvis.assistant.ui.directives.DirectiveId
 import com.jarvis.assistant.ui.directives.MissionDeskActivity
@@ -118,6 +119,9 @@ class FeatureHubActivity : AppCompatActivity() {
                 if (directive == DirectiveId.THEME) com.jarvis.assistant.util.ThemeManager.cycleHomeTheme(this)
                 else DirectiveGrid.open(this, directive)
             }
+        }
+        entry(root, getString(R.string.artifact_hash_title), getString(R.string.artifact_hash_workspace_detail), true) {
+            startActivity(Intent(this, ArtifactChecksumActivity::class.java))
         }
         entry(root, getString(R.string.public_repo_title), getString(R.string.public_repo_detail), true) {
             startActivity(Intent(this, PublicRepositoryActivity::class.java))
