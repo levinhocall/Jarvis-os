@@ -131,7 +131,11 @@ class PrivateTasksActivity : DirectiveActivity() {
     }
 
     private fun render(task: PrivateTask) {
-        status.text = getString(R.string.private_tasks_status_value, task.status.name.lowercase(Locale.ROOT))
+        status.text = if (task.databaseReadable) {
+            getString(R.string.private_tasks_database_readable)
+        } else {
+            getString(R.string.private_tasks_status_value, task.status.name.lowercase(Locale.ROOT))
+        }
     }
 
     override fun onStop() {

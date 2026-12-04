@@ -16,4 +16,5 @@
     <string name="private_tasks_status_value">Server status: %1$s</string>
     <string name="private_tasks_cancelled">The server accepted the cancellation. Status: %1$s</string>
     <string name="private_tasks_cancel_not_applied">No cancellation was applied. Server status: %1$s</string>
+    <string name="private_tasks_database_readable">Check passed: the server read its memory database.</string>
 </resources>

@@ -1,6 +1,8 @@
 package com.jarvis.assistant.data.tasks
 
+import com.google.gson.JsonParser
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class PrivateTaskClientTest {
@@ -15,5 +17,31 @@ class PrivateTaskClientTest {
                 PrivateTaskClient.parseOrigin(candidate)
             }
         }
+    }
+
+    @Test fun acceptsDatabaseProofOnlyForSuccessfulKnownCheck() {
+        assertEquals(true, PrivateTaskClient.decodeTask(
+            response("succeeded", """{"database_reachable":true}"""), ID,
+        ).databaseReadable)
+        assertEquals(false, PrivateTaskClient.decodeTask(response("succeeded", "null"), ID).databaseReadable)
+        assertEquals(false, PrivateTaskClient.decodeTask(
+            JsonParser.parseString("""{"id":"$ID","status":"succeeded"}""").asJsonObject, ID,
+        ).databaseReadable)
+        listOf(
+            response("queued", """{"database_reachable":true}"""),
+            response("succeeded", """{"database_reachable":"true"}"""),
+            response("succeeded", """{"database_reachable":true}""", kind = "unexpected"),
+        ).forEach {
+            assertThrows(PrivateTaskClientException::class.java) { PrivateTaskClient.decodeTask(it, ID) }
+        }
+    }
+
+    private fun response(state: String, result: String, kind: String = "local_health_check") =
+        JsonParser.parseString(
+            """{"id":"$ID","kind":"$kind","status":"$state","result":$result}""",
+        ).asJsonObject
+
+    private companion object {
+        const val ID = "0123456789abcdef0123456789abcdef"
     }
 }

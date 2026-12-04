@@ -229,7 +229,7 @@ def run_one_local_task(queue: TaskQueue, owner: str) -> bool:
     except sqlite3.OperationalError:
         queue.finish(owner, lease, ok=False, retryable=True)
     else:
-        queue.finish(owner, lease, ok=True)
+        queue.finish(owner, lease, ok=True, database_reachable=True)
     return True
 
 
@@ -267,10 +267,12 @@ def get_task(task_id: str):
     owner = task_owner()
     if not re.fullmatch(r"[0-9a-f]{32}", task_id):
         raise HTTPException(status_code=404, detail="Task not found")
-    status = TaskQueue(DATA_DIR / "tasks.sqlite3").status(owner, task_id)
-    if status is None:
+    snapshot = TaskQueue(DATA_DIR / "tasks.sqlite3").snapshot(owner, task_id)
+    if snapshot is None:
         raise HTTPException(status_code=404, detail="Task not found")
-    return {"id": task_id, "status": status}
+    kind, status, database_reachable = snapshot
+    result = {"database_reachable": True} if status == "succeeded" and database_reachable else None
+    return {"id": task_id, "kind": kind.value, "status": status, "result": result}
 
 
 @app.delete("/v1/tasks/{task_id}")

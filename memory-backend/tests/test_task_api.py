@@ -29,6 +29,8 @@ class TaskApiTests(unittest.IsolatedAsyncioTestCase):
                 self.assertTrue(memory.run_one_local_task(queue, "owner"))
                 found = await client.get(f"/v1/tasks/{task['id']}", headers=headers)
                 self.assertEqual("succeeded", found.json()["status"])
+                self.assertEqual("local_health_check", found.json()["kind"])
+                self.assertEqual({"database_reachable": True}, found.json()["result"])
                 duplicate = await client.post("/v1/tasks", json=payload, headers=headers)
                 self.assertEqual({"id": task["id"], "status": "succeeded"}, duplicate.json())
 

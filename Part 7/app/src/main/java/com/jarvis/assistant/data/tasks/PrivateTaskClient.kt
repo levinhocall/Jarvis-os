@@ -1,5 +1,8 @@
 package com.jarvis.assistant.data.tasks
 
+import com.google.gson.JsonElement
+import com.google.gson.JsonObject
+import com.google.gson.JsonParser
 import java.io.IOException
 import java.net.URI
 import java.util.UUID
@@ -18,11 +21,14 @@ import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import okio.Buffer
-import org.json.JSONObject
 
 enum class PrivateTaskStatus { QUEUED, RUNNING, SUCCEEDED, FAILED, CANCELLED }
 
-data class PrivateTask(val id: String, val status: PrivateTaskStatus)
+data class PrivateTask(
+    val id: String,
+    val status: PrivateTaskStatus,
+    val databaseReadable: Boolean = false,
+)
 data class PrivateTaskCancellation(val task: PrivateTask, val cancelled: Boolean)
 
 /** Messages deliberately omit the origin, credentials, request body and server response body. */
@@ -37,21 +43,20 @@ class PrivateTaskClient(origin: String) {
         requestKey: String = UUID.randomUUID().toString(),
     ): PrivateTask {
         require(REQUEST_KEY.matches(requestKey)) { "Invalid task request key." }
-        val payload = JSONObject()
-            .put("kind", "local_health_check")
-            .put("request_key", requestKey)
-            .toString()
-            .toRequestBody(JSON)
-        return call("POST", bearerToken, body = payload, status = 202).toTask(null)
+        val payload = JsonObject().apply {
+            addProperty("kind", "local_health_check")
+            addProperty("request_key", requestKey)
+        }.toString().toRequestBody(JSON)
+        return call("POST", bearerToken, body = payload, status = 202).let { decodeTask(it, null) }
     }
 
     suspend fun getTask(bearerToken: String, id: String): PrivateTask =
-        call("GET", bearerToken, id).toTask(id)
+        call("GET", bearerToken, id).let { decodeTask(it, id) }
 
     suspend fun cancelTask(bearerToken: String, id: String): PrivateTaskCancellation {
         val json = call("DELETE", bearerToken, id)
-        val task = json.toTask(id)
-        val cancelled = json.opt("cancelled") as? Boolean ?: throw invalidResponse()
+        val task = decodeTask(json, id)
+        val cancelled = json.get("cancelled").booleanValue() ?: throw invalidResponse()
         if (cancelled && task.status != PrivateTaskStatus.CANCELLED) throw invalidResponse()
         return PrivateTaskCancellation(task, cancelled)
     }
@@ -62,7 +67,7 @@ class PrivateTaskClient(origin: String) {
         id: String? = null,
         body: RequestBody? = null,
         status: Int = 200,
-    ): JSONObject {
+    ): JsonObject {
         require(BEARER.matches(bearerToken)) { "Enter a valid private task server bearer token." }
         require(id == null || TASK_ID.matches(id)) { "Invalid task identifier." }
         val target = base.newBuilder()
@@ -105,7 +110,7 @@ class PrivateTaskClient(origin: String) {
         }
     }
 
-    private fun readJson(response: Response, expectedStatus: Int): JSONObject {
+    private fun readJson(response: Response, expectedStatus: Int): JsonObject {
         if (response.code != expectedStatus) {
             throw PrivateTaskClientException(when (response.code) {
                 in 300..399 -> "Private task server redirects are not allowed."
@@ -128,21 +133,7 @@ class PrivateTaskClient(origin: String) {
             if (read == -1L) break
         }
         if (buffer.size > MAX_RESPONSE_BYTES) throw invalidResponse()
-        return JSONObject(buffer.readUtf8())
-    }
-
-    private fun JSONObject.toTask(expectedId: String?): PrivateTask {
-        val id = opt("id") as? String ?: throw invalidResponse()
-        if (!TASK_ID.matches(id) || (expectedId != null && id != expectedId)) throw invalidResponse()
-        val state = when (opt("status")) {
-            "queued" -> PrivateTaskStatus.QUEUED
-            "running" -> PrivateTaskStatus.RUNNING
-            "succeeded" -> PrivateTaskStatus.SUCCEEDED
-            "failed" -> PrivateTaskStatus.FAILED
-            "cancelled" -> PrivateTaskStatus.CANCELLED
-            else -> throw invalidResponse()
-        }
-        return PrivateTask(id, state)
+        return JsonParser.parseString(buffer.readUtf8()).asJsonObject
     }
 
     companion object {
@@ -170,6 +161,32 @@ class PrivateTaskClient(origin: String) {
             ) { invalid }
             return origin.toHttpUrlOrNull() ?: throw IllegalArgumentException(invalid)
         }
+
+        internal fun decodeTask(json: JsonObject, expectedId: String?): PrivateTask {
+            val id = json.get("id").stringValue() ?: throw invalidResponse()
+            if (!TASK_ID.matches(id) || (expectedId != null && id != expectedId)) throw invalidResponse()
+            val state = when (json.get("status").stringValue()) {
+                "queued" -> PrivateTaskStatus.QUEUED
+                "running" -> PrivateTaskStatus.RUNNING
+                "succeeded" -> PrivateTaskStatus.SUCCEEDED
+                "failed" -> PrivateTaskStatus.FAILED
+                "cancelled" -> PrivateTaskStatus.CANCELLED
+                else -> throw invalidResponse()
+            }
+            val result = json.get("result")
+            if (result == null || result.isJsonNull) return PrivateTask(id, state)
+            if (state != PrivateTaskStatus.SUCCEEDED ||
+                json.get("kind").stringValue() != "local_health_check" ||
+                !result.isJsonObject || result.asJsonObject.get("database_reachable").booleanValue() != true
+            ) throw invalidResponse()
+            return PrivateTask(id, state, databaseReadable = true)
+        }
+
+        private fun JsonElement?.stringValue(): String? =
+            this?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isString }?.asString
+
+        private fun JsonElement?.booleanValue(): Boolean? =
+            this?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isBoolean }?.asBoolean
 
         private fun invalidResponse() = PrivateTaskClientException("Private task server returned an invalid response.")
     }

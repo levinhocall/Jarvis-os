@@ -34,10 +34,14 @@ class TaskQueue:
     def __init__(self, path, clock=time.time):
         self.path, self.clock = path, clock
         with self._db() as db:
+            db.execute("BEGIN IMMEDIATE")
             db.execute("""CREATE TABLE IF NOT EXISTS local_task_queue (
                 id TEXT PRIMARY KEY, owner TEXT NOT NULL, request_key TEXT NOT NULL,
                 kind TEXT NOT NULL, status TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0,
-                token TEXT, expiry REAL, created REAL NOT NULL, UNIQUE(owner, request_key))""")
+                token TEXT, expiry REAL, created REAL NOT NULL, database_reachable INTEGER,
+                UNIQUE(owner, request_key))""")
+            if "database_reachable" not in {row[1] for row in db.execute("PRAGMA table_info(local_task_queue)")}:
+                db.execute("ALTER TABLE local_task_queue ADD COLUMN database_reachable INTEGER")
             db.execute("""CREATE INDEX IF NOT EXISTS local_task_queue_owner_status
                        ON local_task_queue(owner, status, created, id)""")
 
@@ -101,17 +105,24 @@ class TaskQueue:
                           WHERE owner=? AND id=?""", (token, now + self.LEASE_SECONDS, owner, job_id))
             return Lease(job_id, kind, token, attempts + 1)
 
-    def finish(self, owner, lease: Lease, *, ok: bool, retryable: bool = False):
+    def finish(self, owner, lease: Lease, *, ok: bool, retryable: bool = False,
+               database_reachable: bool = False):
         self._label(owner)
         if not isinstance(lease, Lease) or not isinstance(ok, bool) or not isinstance(retryable, bool):
             raise ValueError("Invalid result or lease")
+        if not isinstance(database_reachable, bool) or (
+            database_reachable and (not ok or lease.kind != JobKind.LOCAL_HEALTH_CHECK)
+        ):
+            raise ValueError("Invalid diagnostic result")
         with self._db() as db:
             db.execute("BEGIN IMMEDIATE")
             # Only a current, unexpired lease may finish; cancellation fences old workers.
             return db.execute("""UPDATE local_task_queue SET status=CASE WHEN ? THEN 'succeeded'
-                          WHEN ? AND attempts<? THEN 'queued' ELSE 'failed' END,token=NULL,expiry=NULL
-                          WHERE owner=? AND id=? AND status='running' AND token=? AND expiry>?""",
-                       (ok, retryable, self.MAX_ATTEMPTS, owner, lease.job_id, lease.token, self.clock())
+                          WHEN ? AND attempts<? THEN 'queued' ELSE 'failed' END,token=NULL,expiry=NULL,
+                          database_reachable=?
+                          WHERE owner=? AND id=? AND kind=? AND status='running' AND token=? AND expiry>?""",
+                       (ok, retryable, self.MAX_ATTEMPTS, 1 if database_reachable else None,
+                        owner, lease.job_id, lease.kind.value, lease.token, self.clock())
                               ).rowcount == 1
 
     def cancel(self, owner, job_id):
@@ -121,9 +132,13 @@ class TaskQueue:
                          WHERE owner=? AND id=? AND status IN ('queued','running')""",
                               (owner, job_id)).rowcount == 1
 
-    def status(self, owner, job_id):
+    def snapshot(self, owner, job_id):
         self._label(owner)
         with self._db() as db:
-            row = db.execute("SELECT status FROM local_task_queue WHERE owner=? AND id=?",
+            row = db.execute("SELECT kind,status,database_reachable FROM local_task_queue WHERE owner=? AND id=?",
                              (owner, job_id)).fetchone()
-            return row[0] if row else None
+        return (JobKind(row[0]), row[1], row[2] == 1) if row else None
+
+    def status(self, owner, job_id):
+        snapshot = self.snapshot(owner, job_id)
+        return snapshot[1] if snapshot else None
