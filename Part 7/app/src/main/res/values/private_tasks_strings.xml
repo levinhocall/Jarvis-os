@@ -6,7 +6,10 @@
     <string name="private_tasks_token">Owner token</string>
     <string name="private_tasks_id">Task ID</string>
     <string name="private_tasks_ready">No request sent</string>
-    <string name="private_tasks_submit">Start server health check</string>
+    <string name="private_storage_check">Check database access</string>
+    <string name="private_storage_readable">Database access confirmed. This does not check workers or AI models.</string>
+    <string name="private_storage_not_ready">The server could not read its database. Check storage on your private server.</string>
+    <string name="private_tasks_submit">Queue server health check</string>
     <string name="private_tasks_check">Check task status</string>
     <string name="private_tasks_cancel">Cancel task</string>
     <string name="private_tasks_contacting">Contacting your server…</string>

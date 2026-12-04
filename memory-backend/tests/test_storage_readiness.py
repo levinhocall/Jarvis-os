@@ -60,3 +60,36 @@ class ReadinessAuthTest(unittest.IsolatedAsyncioTestCase):
                 reply = await client.get("/v1/ready", headers={"Authorization": f"Bearer {app.API_TOKEN}"})
                 self.assertEqual(200, reply.status_code)
                 self.assertEqual({"status": "ready", "storage_ready": True}, reply.json())
+
+    async def test_locked_storage_degrades_only_readiness_and_recovers(self):
+        token = "r" * 32
+        with tempfile.TemporaryDirectory() as directory, patch.multiple(
+            app, DATA_DIR=Path(directory), DB_PATH=Path(directory) / "private #readiness.sqlite3",
+            API_TOKEN=token, REQUIRE_AUTH=True, _model=None,
+        ), patch.object(app, "model", side_effect=AssertionError("Probe loaded the model")) as model:
+            app.initialize()
+            with closing(sqlite3.connect(app.DB_PATH)) as holder:
+                self.assertEqual(("delete",), holder.execute("PRAGMA journal_mode=DELETE").fetchone())
+                holder.execute("BEGIN EXCLUSIVE")
+                async with httpx.AsyncClient(
+                    transport=httpx.ASGITransport(app=app.app), base_url="http://test",
+                ) as client:
+                    live = await client.get("/health")
+                    self.assertEqual(200, live.status_code)
+                    self.assertEqual("ok", live.json()["status"])
+                    self.assertIs(live.json()["embedding_ready"], False)
+                    self.assertIsNone(live.json()["embedding_dimension"])
+
+                    rejected = await client.get("/v1/ready")
+                    self.assertEqual(401, rejected.status_code)
+                    self.assertEqual("Bearer", rejected.headers["WWW-Authenticate"])
+                    auth = {"Authorization": f"Bearer {token}"}
+                    unavailable = await client.get("/v1/ready", headers=auth)
+                    self.assertEqual(503, unavailable.status_code)
+                    self.assertEqual({"status": "not_ready", "storage_ready": False}, unavailable.json())
+
+                    holder.rollback()
+                    recovered = await client.get("/v1/ready", headers=auth)
+                    self.assertEqual(200, recovered.status_code)
+                    self.assertEqual({"status": "ready", "storage_ready": True}, recovered.json())
+            model.assert_not_called()

@@ -22,6 +22,8 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import okio.Buffer
 
+enum class PrivateStorageReadiness { READABLE, NOT_READY }
+
 enum class PrivateTaskStatus { QUEUED, RUNNING, SUCCEEDED, FAILED, CANCELLED }
 
 data class PrivateTask(
@@ -34,10 +36,18 @@ data class PrivateTaskCancellation(val task: PrivateTask, val cancelled: Boolean
 /** Messages deliberately omit the origin, credentials, request body and server response body. */
 class PrivateTaskClientException internal constructor(message: String) : IOException(message)
 
-/** Opt-in client for the backend's single local health-check task. Construction performs no I/O. */
+/** Opt-in client for private storage readiness and the single local health-check task. */
 class PrivateTaskClient(origin: String) {
     private val base = parseOrigin(origin)
     internal val serverOrigin: String get() = base.toString()
+
+    private enum class Endpoint(val segment: String) { TASKS("tasks"), READINESS("ready") }
+    private data class Payload(val statusCode: Int, val json: JsonObject)
+
+    suspend fun checkStorageReadiness(bearerToken: String): PrivateStorageReadiness {
+        val payload = call("GET", bearerToken, endpoint = Endpoint.READINESS)
+        return decodeReadiness(payload.statusCode, payload.json)
+    }
 
     suspend fun submitHealthCheck(
         bearerToken: String,
@@ -48,14 +58,14 @@ class PrivateTaskClient(origin: String) {
             addProperty("kind", "local_health_check")
             addProperty("request_key", requestKey)
         }.toString().toRequestBody(JSON)
-        return call("POST", bearerToken, body = payload, status = 202).let { decodeTask(it, null) }
+        return call("POST", bearerToken, body = payload, status = 202).let { decodeTask(it.json, null) }
     }
 
     suspend fun getTask(bearerToken: String, id: String): PrivateTask =
-        call("GET", bearerToken, id).let { decodeTask(it, id) }
+        call("GET", bearerToken, id).let { decodeTask(it.json, id) }
 
     suspend fun cancelTask(bearerToken: String, id: String): PrivateTaskCancellation {
-        val json = call("DELETE", bearerToken, id)
+        val json = call("DELETE", bearerToken, id).json
         val task = decodeTask(json, id)
         val cancelled = json.get("cancelled").booleanValue() ?: throw invalidResponse()
         if (cancelled && task.status != PrivateTaskStatus.CANCELLED) throw invalidResponse()
@@ -68,11 +78,12 @@ class PrivateTaskClient(origin: String) {
         id: String? = null,
         body: RequestBody? = null,
         status: Int = 200,
-    ): JsonObject {
+        endpoint: Endpoint = Endpoint.TASKS,
+    ): Payload {
         require(BEARER.matches(bearerToken)) { "Enter a valid private task server bearer token." }
         require(id == null || TASK_ID.matches(id)) { "Invalid task identifier." }
         val target = base.newBuilder()
-            .addPathSegment("v1").addPathSegment("tasks")
+            .addPathSegment("v1").addPathSegment(endpoint.segment)
             .apply { if (id != null) addPathSegment(id) }
             .build()
         val request = Request.Builder()
@@ -93,7 +104,10 @@ class PrivateTaskClient(origin: String) {
 
                 override fun onResponse(call: Call, response: Response) {
                     val result = try {
-                        Result.success(response.use { readJson(it, status) })
+                        Result.success(response.use {
+                            val json = readJson(it, status, endpoint == Endpoint.READINESS)
+                            Payload(it.code, json)
+                        })
                     } catch (error: Exception) {
                         Result.failure(error)
                     }
@@ -111,8 +125,8 @@ class PrivateTaskClient(origin: String) {
         }
     }
 
-    private fun readJson(response: Response, expectedStatus: Int): JsonObject {
-        if (response.code != expectedStatus) {
+    private fun readJson(response: Response, expectedStatus: Int, allowNotReady: Boolean): JsonObject {
+        if (response.code != expectedStatus && !(allowNotReady && response.code == 503)) {
             throw PrivateTaskClientException(when (response.code) {
                 in 300..399 -> "Private task server redirects are not allowed."
                 401, 403 -> "Private task server rejected the bearer token."
@@ -165,6 +179,16 @@ class PrivateTaskClient(origin: String) {
 
         internal fun sameOrigin(first: String?, second: String): Boolean =
             first != null && runCatching { parseOrigin(first) == parseOrigin(second) }.getOrDefault(false)
+
+        internal fun decodeReadiness(statusCode: Int, json: JsonObject): PrivateStorageReadiness {
+            val status = json.get("status").stringValue()
+            val readable = json.get("storage_ready").booleanValue()
+            return when {
+                statusCode == 200 && status == "ready" && readable == true -> PrivateStorageReadiness.READABLE
+                statusCode == 503 && status == "not_ready" && readable == false -> PrivateStorageReadiness.NOT_READY
+                else -> throw invalidResponse()
+            }
+        }
 
         internal fun decodeTask(json: JsonObject, expectedId: String?): PrivateTask {
             val id = json.get("id").stringValue() ?: throw invalidResponse()

@@ -13,6 +13,7 @@ import androidx.lifecycle.lifecycleScope
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.jarvis.assistant.R
+import com.jarvis.assistant.data.tasks.PrivateStorageReadiness
 import com.jarvis.assistant.data.tasks.PrivateTask
 import com.jarvis.assistant.data.tasks.PrivateTaskClient
 import com.jarvis.assistant.data.tasks.PrivateTaskClientException
@@ -60,6 +61,15 @@ class PrivateTasksActivity : DirectiveActivity() {
             if (state.contains("pending_key")) R.string.private_tasks_recovery_pending else R.string.private_tasks_ready,
         )).apply {
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        }
+        buttons += action(getString(R.string.private_storage_check)) {
+            execute { client, bearer, _, _ ->
+                val message = when (client.checkStorageReadiness(bearer)) {
+                    PrivateStorageReadiness.READABLE -> R.string.private_storage_readable
+                    PrivateStorageReadiness.NOT_READY -> R.string.private_storage_not_ready
+                }
+                status.setText(message)
+            }
         }
         buttons += action(getString(R.string.private_tasks_submit)) {
             execute { client, bearer, host, _ ->
