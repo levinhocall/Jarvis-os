@@ -7,6 +7,8 @@ import sys
 from pathlib import Path, PurePosixPath
 from zipfile import ZipFile
 
+from apk_integrity import identity, verify_apk
+
 
 def verify(apk: Path) -> None:
     tools = Path(os.environ["ANDROID_HOME"]) / "build-tools/35.0.0"
@@ -14,16 +16,8 @@ def verify(apk: Path) -> None:
         "keytool", "-exportcert", "-alias", "androiddebugkey", "-storepass", "android",
         "-keystore", str(Path(os.environ["ANDROID_USER_HOME"]) / "debug.keystore"),
     ])
-    signing = subprocess.check_output([tools / "apksigner", "verify", "--print-certs", apk], text=True)
-    signers = re.findall(r"^Signer #\d+ certificate SHA-256 digest: ([a-fA-F0-9]+)$", signing, re.M)
-    if signers != [hashlib.sha256(cert).hexdigest()]:
-        raise ValueError("Package must be signed by the runner's debug certificate")
-
-    badging = subprocess.check_output([tools / "aapt", "dump", "badging", apk], text=True)
-    if not re.search(r"^package: name='com\.jarvis\.assistant' ", badging, re.M):
-        raise ValueError("Unexpected Android package")
-    if "targetSdkVersion:'36'" not in badging or "application-debuggable" not in badging:
-        raise ValueError("Expected the API 36 debug variant")
+    before = identity(apk)
+    digest = verify_apk(apk, tools, hashlib.sha256(cert).hexdigest(), require_debug=True)
 
     private_names = {"local.properties", "google-services.json", "credentials.json", ".env"}
     token = re.compile(rb"AIza[\w-]{35}|gh[pousr]_[A-Za-z0-9]{36}|sk-(?:proj-)?[A-Za-z0-9_-]{32,}|-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----")
@@ -39,7 +33,8 @@ def verify(apk: Path) -> None:
                     if token.search(data):
                         raise ValueError("Package contains a credential candidate")
                     tail = data[-128:]
-    digest = hashlib.sha256(apk.read_bytes()).hexdigest()
+    if before != identity(apk):
+        raise ValueError("APK changed during private-file inspection")
     apk.with_suffix(".apk.sha256").write_text(f"{digest}  {apk.name}\n")
     print(f"Verified debug package SHA-256 {digest}")
 

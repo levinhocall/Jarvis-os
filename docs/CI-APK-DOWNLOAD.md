@@ -20,6 +20,23 @@ Download the APK again from its release's **Assets**. GitHub Releases do not use
 
 The workflow fetches the exact run commit, checks the official Gradle wrapper SHA-256, verifies the Gradle distribution checksum, selects the runner's JDK 17, installs Android SDK 36/build-tools 35.0.0, then runs unit tests, lint and `assembleDebug`. It generates a checksum and publishes the APK only after those steps pass. GitHub's automatic short-lived token is scoped to the job; no personal access token, provider key or release-signing secret is required.
 
+### Verify an APK before installing it
+
+On Linux or macOS, use the installed [Android SDK Build Tools](https://developer.android.com/tools/apksigner)
+and the included verifier. Get the expected APK checksum and the certificate SHA-256 fingerprint
+from a trusted publisher source. Do not trust a fingerprint merely because it came with the APK.
+
+```bash
+python3 "Part 7/scripts/apk_integrity.py" ./app-release.apk \
+  --build-tools "$ANDROID_HOME/build-tools/35.0.0" \
+  --sha256 "$EXPECTED_APK_SHA256" --signer-sha256 "$EXPECTED_CERT_SHA256"
+```
+
+For a CI debug download, supply its independently trusted debug signer and add `--debug`.
+The verifier checks the JARVIS package, current signer, variant, and exact bytes.
+It does not install the APK, check whether it can upgrade an existing phone, or publish a release.
+
+
 It uses the runner's Git, Java, SDK manager and GitHub CLI directly instead of external setup/upload actions. A separate [CI Runner Diagnostics](https://github.com/levinhocall/Jarvis-os/actions/workflows/ci-diagnostics.yml) workflow checks runner availability without checkout, actions, Gradle or Android dependencies.
 
 ## Test-build signing and phone data
