@@ -124,6 +124,13 @@ an existing backup. The result is a private, unencrypted local file; protect it 
 If backing up both files, run them separately; the files are not an atomic cross-database snapshot.
 This script does not upload, schedule, or restore backups.
 
+Before a recovery rehearsal, run
+`python3 deploy/verify_snapshot.py tasks /private/backups/tasks-date.sqlite3`
+(or `memory` for a memory snapshot). Use a stable, separately named owner-private backup
+with no SQLite sidecars, never an active database. This read-only check verifies the
+expected current schema and SQLite integrity. It does not authenticate backup origin,
+restore files, or exercise a deployed service.
+
 The task queue keeps completed, failed and cancelled jobs and their idempotency keys for at least
 30 days after termination. Submitting a task may then prune up to 64 expired records for that owner.
 Active jobs and personal memory records are not pruned. A pruned task no longer has a status and
