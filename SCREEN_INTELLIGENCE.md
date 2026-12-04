@@ -11,3 +11,9 @@ Next acceptance work: test revocation, protected and consent screens on a dispos
 ## Explicit image OCR
 
 Neural Lens has a separate **Read text on device** action for the currently selected or explicitly captured image. Bundled [ML Kit Text Recognition v2 for Android](https://developers.google.com/ml-kit/vision/text-recognition/v2/android), under [Google ML Kit terms](https://developers.google.com/ml-kit/terms), supplies the Latin-script model without a first-use download. This is not an open-source OCR model and does not recognize all scripts. The app does not forward the OCR image or result to Gemini, history, logs, or a backend. Cancel or leave the screen to discard the result; the underlying native task may finish briefly to free its owned memory. This action does not start screen capture or read any protected screen. Gemini analysis remains a separate explicit control.
+
+## Capture cancellation and revocation
+
+The existing MediaProjection path still requires a fresh Android consent grant and a live assistant session. A stopped capture cannot publish a queued frame or tear down a newer session. The first-frame timeout is tied to the session that created it. Cancel or Android's projection stop clears readiness and releases the reader, display and cached pixels. Snapshots require a current, recent frame and recheck the existing protected-screen policy. Bytes already handed to the provider cannot be recalled. No changes to Android's protected-window handling or new background capture grants.
+
+The session identity regression tests cover stop/restart and out-of-date callbacks. They do not replace the actual Android consent surface: use a disposable emulator profile with synthetic content to test Deny, app Stop, system status-chip Stop or lock, then re-share and confirm no prior frames return. Reference: [Android MediaProjection resource recovery](https://developer.android.com/media/grow/media-projection#resource-recovery).

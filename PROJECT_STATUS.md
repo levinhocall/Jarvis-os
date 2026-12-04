@@ -41,3 +41,5 @@ Main commit [`3494a70`](https://github.com/levinhocall/Jarvis-os/commit/3494a70e
 ## Phase 4 Screen Intelligence (first candidate)
 
 The existing explicit semantic read now excludes locked/system/private screens, refuses stale or unavailable observations, filters editable and sensitive nodes, and no longer attempts automatic Recall Core storage. No background screen capture, new Android permissions or automated actions were added. See [screen intelligence](SCREEN_INTELLIGENCE.md). Acceptance and Android verification are still pending.
+
+Phase 4 candidate: explicit on-device Latin OCR read a synthetic image in Android 16 CI (61 passed; 3 opt-in skips). The same JVM lane passed; lint was blocked before execution by Maven Central HTTP 429 and retried. Capture lifecycle changes add session-scoped cancellation and prevent stale frames after stop; these changes require hosted regression and Android consent/revocation verification. No final Phase 4 artifact yet.
