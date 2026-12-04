@@ -17,10 +17,9 @@ import android.view.Gravity
 import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.annotation.RequiresApi
+import com.jarvis.assistant.R
 
 /** Non-exported, debug-only UI for the isolated emulator. No provider, video recording, or file writes. */
-@RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
 class ProjectionFixtureActivity : ComponentActivity() {
     private val consent = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val data = result.data
@@ -32,7 +31,7 @@ class ProjectionFixtureActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(TextView(this).apply {
-            text = "JARVIS synthetic test screen"
+            setText(R.string.synthetic_projection_fixture_label)
             textSize = 24f
             gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
@@ -41,12 +40,12 @@ class ProjectionFixtureActivity : ComponentActivity() {
     }
 
     fun requestConsent() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return
         val manager = checkNotNull(getSystemService(MediaProjectionManager::class.java))
         consent.launch(manager.createScreenCaptureIntent(MediaProjectionConfig.createConfigForDefaultDisplay()))
     }
 }
 
-@RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
 class ProjectionFixtureService : Service() {
     private val capture = ScreenCaptureManager.getInstance()
     private var sessionId: Long? = null
@@ -54,6 +53,10 @@ class ProjectionFixtureService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
         val data = intent?.getParcelableExtra("consent", Intent::class.java)
         if (data == null || capture.isSharing.value) {
             stopSelf(startId)
@@ -71,7 +74,7 @@ class ProjectionFixtureService : Service() {
             startForeground(781, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
             val manager = checkNotNull(getSystemService(MediaProjectionManager::class.java))
             val projection = manager.getMediaProjection(Activity.RESULT_OK, data)
-            if (projection != null && capture.startCapture(projection, resources.displayMetrics)) {
+            if (projection != null && capture.startCapture(this, projection, resources.displayMetrics)) {
                 sessionId = capture.activeSessionId()
             } else {
                 stopSelf(startId)

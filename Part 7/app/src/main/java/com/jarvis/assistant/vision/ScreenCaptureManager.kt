@@ -1,7 +1,11 @@
 package com.jarvis.assistant.vision
 
 import android.annotation.SuppressLint
+import android.app.KeyguardManager
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.graphics.Bitmap
 import android.graphics.PixelFormat
 import android.hardware.display.DisplayManager
@@ -11,9 +15,11 @@ import android.media.ImageReader
 import android.media.projection.MediaProjection
 import android.os.Handler
 import android.os.HandlerThread
+import android.os.PowerManager
 import android.os.SystemClock
 import android.util.DisplayMetrics
 import android.util.Log
+import androidx.core.content.ContextCompat
 import com.jarvis.assistant.automation.accessibility.FinancialScreenPolicy
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -48,6 +54,13 @@ class ScreenCaptureManager private constructor() {
     private var backgroundHandler: Handler? = null
 
     private var projectionCallback: MediaProjection.Callback? = null
+    private var screenStateContext: Context? = null
+    private var screenOffReceiver: BroadcastReceiver? = null
+    private var capturePower: PowerManager? = null
+    private var captureKeyguard: KeyguardManager? = null
+
+    private fun isDisplayUsable(): Boolean =
+        capturePower?.isInteractive == true && captureKeyguard?.isKeyguardLocked == false
 
     private val _isSharing = MutableStateFlow(false)
     val isSharing: StateFlow<Boolean> = _isSharing.asStateFlow()
@@ -68,7 +81,7 @@ class ScreenCaptureManager private constructor() {
 
     @Synchronized
     fun hasRecentFrame(maxAgeMs: Long = 2_000L): Boolean =
-        _isSharing.value && _hasReceivedFrame.value && !FinancialScreenPolicy.projectionBlocked &&
+        _isSharing.value && _hasReceivedFrame.value && isDisplayUsable() && !FinancialScreenPolicy.projectionBlocked &&
             lastBitmapTime > 0L && SystemClock.elapsedRealtime() - lastBitmapTime in 0L..maxAgeMs
 
     @Synchronized
@@ -85,6 +98,7 @@ class ScreenCaptureManager private constructor() {
     @SuppressLint("WrongConstant")
     @Synchronized
     fun startCapture(
+        context: Context,
         projection: MediaProjection,
         metrics: DisplayMetrics,
         frameListener: ((ByteArray) -> Unit)? = null
@@ -99,7 +113,16 @@ class ScreenCaptureManager private constructor() {
             return false
         }
 
+        val app = context.applicationContext
+        val power = app.getSystemService(PowerManager::class.java)
+        val keyguard = app.getSystemService(KeyguardManager::class.java)
+        if (power?.isInteractive != true || keyguard?.isKeyguardLocked != false) {
+            runCatching { projection.stop() }
+            return false
+        }
         val sessionId = sessions.begin()
+        capturePower = power
+        captureKeyguard = keyguard
         this.mediaProjection = projection
         this.onFrameCallback = frameListener
         lastFrameTime = 0L
@@ -121,16 +144,21 @@ class ScreenCaptureManager private constructor() {
         // Mandatory on Android 14+ (API 34/35): Must register callback before createVirtualDisplay
         val callback = object : MediaProjection.Callback() {
             override fun onStop() {
-                synchronized(this@ScreenCaptureManager) {
-                    if (!sessions.matches(sessionId)) return
-                    Log.i(TAG, "MediaProjection stopped by system")
-                    stopCapture()
-                    onStoppedListener?.invoke()
-                }
+                stopSessionFromSystemEvent(sessionId)
+            }
+        }
+        val screenOff = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                if (intent.action == Intent.ACTION_SCREEN_OFF) stopSessionFromSystemEvent(sessionId)
             }
         }
         this.projectionCallback = callback
         return try {
+            // Android versions and devices differ on when they revoke projection themselves.
+            // This app independently stops for screen off and never resumes without consent.
+            ContextCompat.registerReceiver(app, screenOff, IntentFilter(Intent.ACTION_SCREEN_OFF), ContextCompat.RECEIVER_NOT_EXPORTED)
+            screenStateContext = app
+            screenOffReceiver = screenOff
             val worker = HandlerThread("JarvisScreenCaptureThread")
             backgroundThread = worker
             worker.start()
@@ -169,6 +197,7 @@ class ScreenCaptureManager private constructor() {
                 backgroundHandler
             ) ?: throw IllegalStateException("Android did not create a screen capture display")
 
+            check(isDisplayUsable()) { "The display became unavailable before capture started" }
             _hasReceivedFrame.value = false
             _isSharing.value = true
             Log.i(TAG, "Screen capture display started; waiting for first frame")
@@ -178,6 +207,13 @@ class ScreenCaptureManager private constructor() {
             stopCapture()
             false
         }
+    }
+
+    @Synchronized
+    private fun stopSessionFromSystemEvent(sessionId: Long) {
+        if (!sessions.matches(sessionId)) return
+        stopCapture()
+        onStoppedListener?.invoke()
     }
 
     @Synchronized
@@ -192,7 +228,7 @@ class ScreenCaptureManager private constructor() {
             image = reader.acquireLatestImage() ?: return
             // Still drain the reader when a frame is too early.
             if (FinancialScreenPolicy.projectionBlocked ||
-                (now - lastBitmapTime < 500L && latestBitmap != null)
+                (now - lastBitmapTime < 500L && latestBitmap != null) || !isDisplayUsable()
             ) return
             val planes = image.planes
             if (planes.isEmpty()) return
@@ -226,7 +262,7 @@ class ScreenCaptureManager private constructor() {
             }
 
             // Foreground policy can change independently while copying pixels.
-            if (FinancialScreenPolicy.projectionBlocked) return
+            if (FinancialScreenPolicy.projectionBlocked || !isDisplayUsable()) return
             latestBitmap?.recycle()
             latestBitmap = cleanBitmap
             unpublishedBitmap = null
@@ -237,7 +273,7 @@ class ScreenCaptureManager private constructor() {
             if (listener != null && now - lastFrameTime >= minFrameIntervalMs) {
                 lastFrameTime = now
                 val jpegBytes = compressBitmapToJpeg(cleanBitmap, 70)
-                if (!FinancialScreenPolicy.projectionBlocked && jpegBytes.isNotEmpty()) {
+                if (!FinancialScreenPolicy.projectionBlocked && isDisplayUsable() && jpegBytes.isNotEmpty()) {
                     try {
                         listener(jpegBytes)
                     } catch (callbackError: Exception) {
@@ -264,7 +300,7 @@ class ScreenCaptureManager private constructor() {
         if (bmp.isRecycled) return null
         lastFrameTime = SystemClock.elapsedRealtime()
         return compressBitmapToJpeg(bmp, quality)
-            .takeIf { it.isNotEmpty() && !FinancialScreenPolicy.projectionBlocked }
+            .takeIf { it.isNotEmpty() && !FinancialScreenPolicy.projectionBlocked && isDisplayUsable() }
     }
 
     private fun compressBitmapToJpeg(bitmap: Bitmap, quality: Int): ByteArray {
@@ -284,6 +320,12 @@ class ScreenCaptureManager private constructor() {
         _isSharing.value = false
         _hasReceivedFrame.value = false
         onFrameCallback = null
+        val receiver = screenOffReceiver
+        if (receiver != null) runCatching { screenStateContext?.unregisterReceiver(receiver) }
+        screenOffReceiver = null
+        screenStateContext = null
+        capturePower = null
+        captureKeyguard = null
 
         try {
             virtualDisplay?.release()

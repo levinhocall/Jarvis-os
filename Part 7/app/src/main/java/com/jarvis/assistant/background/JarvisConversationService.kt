@@ -229,7 +229,7 @@ class JarvisConversationService : Service() {
             captureManager.onStoppedListener = {
                 activeInstance?.demoteFromMediaProjection()
             }
-            return captureManager.startCapture(projection, metrics) { jpegBytes ->
+            return captureManager.startCapture(instance, projection, metrics) { jpegBytes ->
                 val frameInstance = activeInstance ?: return@startCapture
                 if (frameInstance.canSendVideoFrame()) {
                     frameInstance.liveWebSocket?.sendMediaChunk(jpegBytes)

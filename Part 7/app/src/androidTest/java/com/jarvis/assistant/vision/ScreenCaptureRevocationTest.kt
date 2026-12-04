@@ -22,7 +22,7 @@ import org.junit.runner.RunWith
 @SdkSuppress(minSdkVersion = 36)
 class ScreenCaptureRevocationTest {
     @Test
-    fun systemSleepStopsActiveCaptureAndClearsFrames() {
+    fun screenOffStopsActiveCaptureAndClearsFrames() {
         // This intentionally sleeps the device. It is opt-in on disposable CI emulators only.
         assumeTrue(InstrumentationRegistry.getArguments().getString("jarvisSyntheticProjection") == "true")
         val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -51,7 +51,7 @@ class ScreenCaptureRevocationTest {
                 assertTrue("The emulator must be interactive before the system event", power.isInteractive)
                 sendSystemKey(automation, KeyEvent.KEYCODE_SLEEP)
                 assertTrue("The emulator actually went to sleep", waitFor { !power.isInteractive })
-                assertTrue("Android stops the active projection", waitFor { !capture.isSharing.value })
+                assertTrue("JARVIS ends the active projection after Android turns the screen off", waitFor { !capture.isSharing.value })
                 assertNull(capture.activeSessionId())
                 assertFalse(capture.hasReceivedFrame.value)
                 assertNull(capture.captureSnapshotJpeg())
