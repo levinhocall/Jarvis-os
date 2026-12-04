@@ -1,5 +1,7 @@
 package com.jarvis.assistant.ui
 
+import android.app.Activity
+import android.app.Instrumentation
 import android.content.Intent
 import android.view.View
 import android.widget.EditText
@@ -11,6 +13,7 @@ import com.jarvis.assistant.audio.MicrophoneOwnership
 import com.jarvis.assistant.background.JarvisConversationService
 import com.jarvis.assistant.ui.chat.ChatHistoryBottomSheet
 import com.jarvis.assistant.ui.home.MainActivity
+import com.jarvis.assistant.ui.directives.VoiceModeActivity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -41,6 +44,25 @@ class Phase2ChatInstrumentedTest {
                 assertFalse(send.isEnabled)
                 assertTrue(activity.findViewById<View>(R.id.tvChatSubtitle).isShown)
                 assertNull(MicrophoneOwnership.owner.value)
+            }
+            val monitor = instrumentation.addMonitor(
+                VoiceModeActivity::class.java.name,
+                Instrumentation.ActivityResult(Activity.RESULT_CANCELED, null),
+                true
+            )
+            try {
+                scenario.onActivity { activity ->
+                    val connect = activity.findViewById<View>(R.id.btnChatConnect)
+                    assertTrue(connect.isShown)
+                    assertTrue(connect.isEnabled)
+                    assertTrue(connect.performClick())
+                    assertFalse(JarvisConversationService.isSessionOn.value)
+                    assertNull(MicrophoneOwnership.owner.value)
+                    assertEquals("Test draft", activity.findViewById<EditText>(R.id.etMessageInput).text.toString())
+                }
+                assertTrue(instrumentation.checkMonitorHit(monitor, 1))
+            } finally {
+                instrumentation.removeMonitor(monitor)
             }
             scenario.recreate()
             instrumentation.waitForIdleSync()
