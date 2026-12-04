@@ -8,7 +8,9 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
+import com.jarvis.assistant.R
 import com.jarvis.assistant.ui.home.MainActivity
+import org.xmlpull.v1.XmlPullParser
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -18,6 +20,21 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 @SdkSuppress(minSdkVersion = 34)
 class ScreenCaptureConsentTest {
+    @Test
+    fun accessibilityConfigurationCannotTakeScreenshots() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        context.resources.getXml(R.xml.accessibility_service_config).use { xml ->
+            while (xml.eventType != XmlPullParser.START_TAG && xml.eventType != XmlPullParser.END_DOCUMENT) {
+                xml.next()
+            }
+            assertTrue(xml.name == "accessibility-service")
+            assertFalse(xml.getAttributeBooleanValue(
+                "http://schemas.android.com/apk/res/android", "canTakeScreenshot", false,
+            ))
+        }
+        assertNull("No image without active Android consent", ScreenCaptureManager.getInstance().captureSnapshotJpeg())
+    }
+
     @Test
     fun dismissingAndroidConsentDoesNotStartScreenCapture() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
