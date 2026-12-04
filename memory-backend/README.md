@@ -108,3 +108,7 @@ A token authorizes one configured owner scope (`JARVIS_MEMORY_SCOPE`), not clien
 - Deletes are soft deletes so a future sync client can propagate deletion instead of resurrecting old memories.
 - Semantic search uses a real pretrained neural embedding model; it is not a hand-authored synonym table or hash-vector approximation.
 - This initial backend is a standalone service. JARVIS Android sync-client wiring, conflict resolution policy, and end-to-end phone/server sync validation are separate integration steps and must not be marked complete until exercised against a running instance.
+
+## Durable local task foundation
+
+With owner authentication configured, POST `/v1/tasks` with `kind: "local_health_check"` and a caller-generated `request_key`. The server returns a durable identifier; GET or DELETE `/v1/tasks/{id}` checks status or requests cancellation. The worker currently runs only the built-in database health check. No arbitrary commands, uploaded code, network work, or Android Dots integration is exposed. Queue leases survive process restart and fence stale results. Local ASGI tests are not evidence of a deployed backend.

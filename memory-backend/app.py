@@ -1,13 +1,15 @@
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import hmac
 import json
 import os
+import re
 import sqlite3
 import threading
 import uuid
-from contextlib import asynccontextmanager, contextmanager
+from contextlib import asynccontextmanager, contextmanager, suppress
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Iterator
@@ -15,7 +17,9 @@ from typing import Any, Iterator
 import numpy as np
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
+
+from task_queue import JobKind, QueueCapacityExceeded, TaskQueue
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -162,7 +166,14 @@ async def lifespan(_: FastAPI):
     initialize()
     # Load once during startup so the first user request does not pay model-load latency.
     model()
-    yield
+    worker = asyncio.create_task(serve_local_tasks(TaskQueue(DATA_DIR / "tasks.sqlite3"))) if API_TOKEN else None
+    try:
+        yield
+    finally:
+        if worker is not None:
+            worker.cancel()
+            with suppress(asyncio.CancelledError):
+                await worker
 
 
 app = FastAPI(title="JARVIS Personal Memory", version="1.0.0", lifespan=lifespan)
@@ -187,6 +198,85 @@ async def require_owner_token(request: Request, call_next):
 def health() -> dict[str, Any]:
     return {"status": "ok", "model": MODEL_NAME, "embedding_dimension": model().get_sentence_embedding_dimension()}
 
+
+
+def task_owner() -> str:
+    if not API_TOKEN:
+        raise HTTPException(status_code=503, detail="Configure authenticated private deployment to use tasks")
+    owner = scope_value(None)
+    if not re.fullmatch(r"[A-Za-z0-9_.:-]{1,128}", owner):
+        raise HTTPException(status_code=503, detail="Configured owner scope is not valid for tasks")
+    return owner
+
+
+def run_one_local_task(queue: TaskQueue, owner: str) -> bool:
+    lease = queue.claim(owner)
+    if lease is None:
+        return False
+    if lease.kind != JobKind.LOCAL_HEALTH_CHECK:
+        queue.finish(owner, lease, ok=False)
+        return True
+    try:
+        with connect() as db:
+            db.execute("SELECT 1 FROM memories LIMIT 1").fetchall()
+    except sqlite3.OperationalError:
+        queue.finish(owner, lease, ok=False, retryable=True)
+    else:
+        queue.finish(owner, lease, ok=True)
+    return True
+
+
+async def serve_local_tasks(queue: TaskQueue) -> None:
+    while True:
+        try:
+            owner = task_owner()
+            did_work = await asyncio.to_thread(run_one_local_task, queue, owner)
+            await asyncio.sleep(0.05 if did_work else 0.5)
+        except (sqlite3.OperationalError, HTTPException):
+            await asyncio.sleep(1.0)
+
+
+class SubmitTask(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    kind: JobKind
+    request_key: str = Field(min_length=1, max_length=128, pattern=r"^[A-Za-z0-9_.:-]+$")
+
+
+@app.post("/v1/tasks", status_code=202)
+def submit_task(request: SubmitTask):
+    owner = task_owner()
+    queue = TaskQueue(DATA_DIR / "tasks.sqlite3")
+    try:
+        job_id = queue.enqueue(owner, request.request_key, request.kind)
+    except QueueCapacityExceeded:
+        raise HTTPException(status_code=429, detail="Task capacity reached") from None
+    except ValueError:
+        raise HTTPException(status_code=409, detail="Request identifier conflicts with an existing task") from None
+    return {"id": job_id, "status": queue.status(owner, job_id)}
+
+
+@app.get("/v1/tasks/{task_id}")
+def get_task(task_id: str):
+    owner = task_owner()
+    if not re.fullmatch(r"[0-9a-f]{32}", task_id):
+        raise HTTPException(status_code=404, detail="Task not found")
+    status = TaskQueue(DATA_DIR / "tasks.sqlite3").status(owner, task_id)
+    if status is None:
+        raise HTTPException(status_code=404, detail="Task not found")
+    return {"id": task_id, "status": status}
+
+
+@app.delete("/v1/tasks/{task_id}")
+def cancel_task(task_id: str):
+    owner = task_owner()
+    if not re.fullmatch(r"[0-9a-f]{32}", task_id):
+        raise HTTPException(status_code=404, detail="Task not found")
+    queue = TaskQueue(DATA_DIR / "tasks.sqlite3")
+    cancelled = queue.cancel(owner, task_id)
+    status = queue.status(owner, task_id)
+    if status is None:
+        raise HTTPException(status_code=404, detail="Task not found")
+    return {"id": task_id, "status": status, "cancelled": cancelled}
 
 
 class EmbeddingRequest(BaseModel):

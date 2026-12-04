@@ -22,7 +22,12 @@ class Lease:
     attempt: int
 
 
+class QueueCapacityExceeded(ValueError):
+    pass
+
+
 class TaskQueue:
+    MAX_TASKS_PER_OWNER = 2_000
     MAX_ATTEMPTS = 3
     LEASE_SECONDS = 60
 
@@ -56,14 +61,22 @@ class TaskQueue:
         if not isinstance(kind, JobKind):
             raise ValueError("Unsupported task kind")
         with self._db() as db:
-            db.execute("""INSERT INTO local_task_queue(id,owner,request_key,kind,status,created)
-                          VALUES (?,?,?,?,'queued',?) ON CONFLICT(owner,request_key) DO NOTHING""",
-                       (uuid.uuid4().hex, owner, key, kind.value, self.clock()))
-            job_id, stored_kind = db.execute(
+            db.execute("BEGIN IMMEDIATE")
+            existing = db.execute(
                 "SELECT id,kind FROM local_task_queue WHERE owner=? AND request_key=?", (owner, key)
             ).fetchone()
-            if stored_kind != kind.value:
-                raise ValueError("Request key cannot be reused for another kind")
+            if existing is not None:
+                job_id, stored_kind = existing
+                if stored_kind != kind.value:
+                    raise ValueError("Request key cannot be reused for another kind")
+                return job_id
+            count = db.execute("SELECT count(*) FROM local_task_queue WHERE owner=?", (owner,)).fetchone()[0]
+            if count >= self.MAX_TASKS_PER_OWNER:
+                raise QueueCapacityExceeded("Task storage is at capacity")
+            job_id = uuid.uuid4().hex
+            db.execute("""INSERT INTO local_task_queue(id,owner,request_key,kind,status,created)
+                          VALUES (?,?,?,?,'queued',?)""",
+                       (job_id, owner, key, kind.value, self.clock()))
             return job_id
 
     def claim(self, owner):
