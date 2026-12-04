@@ -159,7 +159,7 @@ def cosine(a: list[float], b: list[float]) -> float:
 
 
 @asynccontextmanager
-async def lifespan(_: FastAPI):
+async def lifespan(application: FastAPI):
     if (REQUIRE_AUTH or API_TOKEN) and (
         re.fullmatch(r"[A-Za-z0-9._~+/-]{32,1024}={0,8}", API_TOKEN) is None
     ):
@@ -167,10 +167,13 @@ async def lifespan(_: FastAPI):
     initialize()
     if WARM_EMBEDDINGS_ON_STARTUP:
         await asyncio.to_thread(model)
-    worker = asyncio.create_task(serve_local_tasks(TaskQueue(DATA_DIR / "tasks.sqlite3"))) if API_TOKEN else None
+    queue = TaskQueue(DATA_DIR / "tasks.sqlite3") if API_TOKEN else None
+    application.state.task_queue = queue
+    worker = asyncio.create_task(serve_local_tasks(queue)) if queue is not None else None
     try:
         yield
     finally:
+        application.state.task_queue = None
         if worker is not None:
             worker.cancel()
             with suppress(asyncio.CancelledError):
@@ -223,6 +226,15 @@ def readiness() -> JSONResponse:
         return JSONResponse({"status": "not_ready", "storage_ready": False}, status_code=503)
     return JSONResponse({"status": "ready", "storage_ready": True})
 
+def task_queue_for_request() -> TaskQueue:
+    path = DATA_DIR / "tasks.sqlite3"
+    initialized = getattr(app.state, "task_queue", None)
+    # Direct callers/tests may intentionally operate without starting the ASGI lifespan.
+    if initialized is not None and initialized.path == path:
+        return initialized
+    return TaskQueue(path)
+
+
 def task_owner() -> str:
     if not API_TOKEN:
         raise HTTPException(status_code=503, detail="Configure authenticated private deployment to use tasks")
@@ -268,7 +280,7 @@ class SubmitTask(BaseModel):
 @app.post("/v1/tasks", status_code=202)
 def submit_task(request: SubmitTask):
     owner = task_owner()
-    queue = TaskQueue(DATA_DIR / "tasks.sqlite3")
+    queue = task_queue_for_request()
     try:
         job_id = queue.enqueue(owner, request.request_key, request.kind)
     except QueueCapacityExceeded:
@@ -283,7 +295,7 @@ def get_task(task_id: str):
     owner = task_owner()
     if not re.fullmatch(r"[0-9a-f]{32}", task_id):
         raise HTTPException(status_code=404, detail="Task not found")
-    snapshot = TaskQueue(DATA_DIR / "tasks.sqlite3").snapshot(owner, task_id)
+    snapshot = task_queue_for_request().snapshot(owner, task_id)
     if snapshot is None:
         raise HTTPException(status_code=404, detail="Task not found")
     kind, status, database_reachable = snapshot
@@ -296,7 +308,7 @@ def cancel_task(task_id: str):
     owner = task_owner()
     if not re.fullmatch(r"[0-9a-f]{32}", task_id):
         raise HTTPException(status_code=404, detail="Task not found")
-    queue = TaskQueue(DATA_DIR / "tasks.sqlite3")
+    queue = task_queue_for_request()
     cancelled = queue.cancel(owner, task_id)
     status = queue.status(owner, task_id)
     if status is None:
