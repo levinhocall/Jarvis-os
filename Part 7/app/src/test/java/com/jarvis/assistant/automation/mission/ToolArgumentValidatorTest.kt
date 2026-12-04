@@ -44,4 +44,12 @@ class ToolArgumentValidatorTest {
         assertEquals(listOf("<unexpected parameter>"), invalid)
         assertFalse(invalid.joinToString().contains("private-key-name"))
     }
+    @Test fun platformPermissionCannotBeAssumedWithoutAndroidContext() {
+        val result = ToolRegistry.validate("make_phone_call", mapOf("contact_name" to "Synthetic contact"))
+        assertTrue(result is ToolValidationResult.MissingPermissions)
+        assertEquals(setOf("android.permission.READ_CONTACTS", "android.permission.CALL_PHONE"),
+            (result as ToolValidationResult.MissingPermissions).missingPermissions.toSet())
+        assertEquals(ToolValidationResult.Valid,
+            ToolRegistry.validate("search_web", mapOf("query" to "Android developer documentation")))
+    }
 }

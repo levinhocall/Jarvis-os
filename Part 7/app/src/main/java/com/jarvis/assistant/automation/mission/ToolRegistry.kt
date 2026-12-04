@@ -395,14 +395,17 @@ object ToolRegistry {
         val invalid = ToolArgumentValidator.invalidFields(tool, parameters)
         if (invalid.isNotEmpty()) return ToolValidationResult.InvalidParameters(invalid)
 
-        // 2. Validate platform permissions (if context provided)
-        if (context != null && tool.requiredPermissions.isNotEmpty()) {
-            val missingPerms = tool.requiredPermissions.filter { perm ->
-                ContextCompat.checkSelfPermission(context, perm) != PackageManager.PERMISSION_GRANTED
+        // Execution must not treat an unavailable context as a permission grant.
+        if (tool.requiredPermissions.isNotEmpty()) {
+            val permissionContext = context ?: return ToolValidationResult.MissingPermissions(tool.requiredPermissions.toList())
+            val missingPerms = tool.requiredPermissions.filter { permission ->
+                try {
+                    ContextCompat.checkSelfPermission(permissionContext, permission) != PackageManager.PERMISSION_GRANTED
+                } catch (_: SecurityException) {
+                    true
+                }
             }
-            if (missingPerms.isNotEmpty()) {
-                return ToolValidationResult.MissingPermissions(missingPerms)
-            }
+            if (missingPerms.isNotEmpty()) return ToolValidationResult.MissingPermissions(missingPerms)
         }
 
         // 3. Validate Accessibility operational state (if tool requires it)

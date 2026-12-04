@@ -1,6 +1,5 @@
 package com.jarvis.assistant.automation.phone
 
-import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -15,7 +14,6 @@ import android.provider.Browser
 import android.provider.MediaStore
 import android.provider.Settings
 import android.util.Log
-import androidx.core.content.ContextCompat
 import com.jarvis.assistant.automation.contacts.ContactResolutionResult
 import com.jarvis.assistant.automation.contacts.ContactResolver
 import com.jarvis.assistant.util.ActivityLauncherHelper
@@ -352,63 +350,38 @@ class PhoneControlManager(
     // Phone Calling (Cellular / SIM Dialer)
     // -------------------------------------------------------------
 
+    private fun normalizeDialDraftNumber(input: String): String? {
+        val number = input.trim()
+        if (!number.matches(Regex("[+]?[0-9 ()-]+"))) return null
+        val digits = number.filter { it in '0'..'9' }
+        if (digits.length !in 7..15) return null
+        return if (number.startsWith('+')) "+$digits" else digits
+    }
+
     fun makePhoneCall(contactOrNumber: String): String {
         val clean = contactOrNumber.trim()
         if (clean.isBlank()) return "Who would you like to call?"
-
-        val rawDigits = clean.replace(Regex("[^0-9+]"), "")
-        val isRawNumber = rawDigits.length >= 7 && (clean.startsWith("+") || clean.all { it.isDigit() || it.isWhitespace() || it == '-' })
-
-        val phoneNumber: String
-        val displayName: String
-
-        if (isRawNumber) {
-            phoneNumber = rawDigits
-            displayName = rawDigits
-        } else {
-            val resolver = contactResolver ?: ContactResolver(context)
-            val res = resolver.resolveContact(clean)
-            when (res) {
-                is ContactResolutionResult.SingleMatch -> {
-                    phoneNumber = res.contact.phoneNumber
-                    displayName = res.contact.name
-                }
+        val number = normalizeDialDraftNumber(clean) ?: run {
+            if (clean.none { it.isLetter() }) return "Please choose a valid phone number."
+            when (val result = (contactResolver ?: ContactResolver(context)).resolveContact(clean)) {
+                is ContactResolutionResult.SingleMatch -> normalizeDialDraftNumber(result.contact.phoneNumber)
+                    ?: return "This contact has no supported phone number."
                 is ContactResolutionResult.MultipleMatches -> {
-                    val names = res.candidates.take(3).joinToString(" or ") { it.name }
+                    val names = result.candidates.take(3).joinToString(" or ") { it.name }
                     return "Which $clean? I found $names."
                 }
-                else -> {
-                    return "I could not find a phone number for $clean."
-                }
+                else -> return "I could not find a phone number for $clean."
             }
         }
-
-        if (phoneNumber.isBlank()) {
-            return "No phone number found for $clean."
-        }
-
+        val draft = Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", number, null))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         return try {
-            val hasCallPermission = ContextCompat.checkSelfPermission(
-                context,
-                Manifest.permission.CALL_PHONE
-            ) == PackageManager.PERMISSION_GRANTED
-
-            val intent = if (hasCallPermission) {
-                Intent(Intent.ACTION_CALL, Uri.parse("tel:$phoneNumber")).apply {
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                }
-            } else {
-                Intent(Intent.ACTION_DIAL, Uri.parse("tel:$phoneNumber")).apply {
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                }
-            }
-
-            val launched = ActivityLauncherHelper.startActivitySafely(context, intent)
-            if (launched) "Call request handed to Android for $displayName; connection is not confirmed."
-            else "Could not open the phone dialer for $displayName."
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to place call: ${e.message}", e)
-            "Could not initiate phone call."
+            context.startActivity(draft)
+            "Dialer requested. If it opens, review the number and tap Call yourself. JARVIS did not place a call."
+        } catch (_: android.content.ActivityNotFoundException) {
+            "No compatible phone dialer is available. No call was placed."
+        } catch (_: SecurityException) {
+            "Android blocked opening the dialer. Open JARVIS and try again. No call was placed."
         }
     }
 
