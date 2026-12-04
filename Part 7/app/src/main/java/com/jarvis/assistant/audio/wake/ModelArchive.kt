@@ -37,7 +37,7 @@ object ModelArchive {
             }
         }
         val roots = destination.listFiles().orEmpty().filter { it.isDirectory && required.all { name -> File(it,name).length() > 0 } }
-        check(roots.size == 1) { "Archive does not contain a supported English Vosk model" }
+        check(roots.size == 1) { "Archive does not contain a supported Vosk model" }
         return roots.single()
     }
 }

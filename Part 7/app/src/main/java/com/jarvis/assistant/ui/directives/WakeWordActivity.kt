@@ -138,14 +138,18 @@ class WakeWordActivity : DirectiveActivity() {
             val progress=LinearProgressIndicator(this).apply { max=100; visibility=View.GONE }
             page.addView(progress,LinearLayout.LayoutParams(-1,dp(6)))
             val downloadStatus=label("Optional official download: ~40 MB compressed / ~70 MB extracted. Requires internet and 350 MiB free storage.")
-            val download=secondaryAction("Download / retry official model") { ModelDownloadWorker.enqueue(applicationContext) }
+            val download=secondaryAction("Download / retry official English model") { ModelDownloadWorker.enqueue(applicationContext) }
+            val hindiDownload=secondaryAction(getString(R.string.wake_download_hindi)) {
+                ModelDownloadWorker.enqueue(applicationContext, OfflineSpeechPack.HINDI)
+            }
+            label(getString(R.string.wake_download_hindi_detail))
             val cancel=secondaryAction("Cancel download") { WorkManager.getInstance(applicationContext).cancelUniqueWork(ModelDownloadWorker.WORK_NAME) }.apply { isEnabled=false }
             WorkManager.getInstance(applicationContext).getWorkInfosForUniqueWorkLiveData(ModelDownloadWorker.WORK_NAME).observe(this) { jobs ->
                 val tracking=getSharedPreferences("offline_wake",MODE_PRIVATE)
                 val active=jobs.firstOrNull { !it.state.isFinished }
                 if(active!=null) tracking.edit().putString("download_id",active.id.toString()).apply()
                 val job=active ?: jobs.firstOrNull { it.id.toString()==tracking.getString("download_id",null) }
-                download.isEnabled=active==null; cancel.isEnabled=active!=null
+                download.isEnabled=active==null; hindiDownload.isEnabled=active==null; cancel.isEnabled=active!=null
                 progress.visibility=if(active!=null) View.VISIBLE else View.GONE
                 if(job!=null) {
                     val data=if(job.state.isFinished) job.outputData else job.progress

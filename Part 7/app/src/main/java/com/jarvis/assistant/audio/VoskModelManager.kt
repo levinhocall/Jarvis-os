@@ -7,6 +7,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import com.jarvis.assistant.audio.wake.ModelArchive
+import com.jarvis.assistant.audio.wake.OfflineSpeechPack
 import org.vosk.Model
 import org.vosk.SpeakerModel
 import java.io.File
@@ -65,6 +67,31 @@ object VoskModelManager {
             catch (error: LinkageError) { state.value = "Offline speech native library unavailable on this device (${error.javaClass.simpleName})." }
         }.invokeOnCompletion { initializing.set(false) }
     }
+    fun isHindiSpeechInstalled(context: Context): Boolean {
+        val pack = OfflineSpeechPack.HINDI
+        val folder = File(context.filesDir, pack.installDirectory)
+        val marker = File(folder, ".jarvis-complete")
+        return runCatching {
+            marker.isFile && marker.length() in 1L..128L && marker.readText() == pack.installMarker &&
+                ModelArchive.required.all { File(folder, it).length() > 0L }
+        }.getOrDefault(false)
+    }
+
+    /** Hindi is separate from the English wake model and closes when this decode finishes. */
+    suspend fun <T> withOfflineSpeechModel(context: Context, useHindi: Boolean, decode: (Model) -> T): T? {
+        if (!useHindi) return model?.let(decode)
+        return installationMutex.withLock {
+            if (!isHindiSpeechInstalled(context)) return@withLock null
+            val folder = File(context.filesDir, OfflineSpeechPack.HINDI.installDirectory)
+            val hindi = Model(folder.absolutePath)
+            try {
+                decode(hindi)
+            } finally {
+                hindi.close()
+            }
+        }
+    }
+
     private fun unpack(context: Context, asset: String, name: String, required: List<String>): File {
         val target = File(context.filesDir, name)
         if (File(target, ".jarvis-complete").isFile && required.all { File(target, it).let { f -> f.isFile && f.length() > 0 } }) return target

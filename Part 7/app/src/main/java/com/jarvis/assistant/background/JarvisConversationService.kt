@@ -2268,10 +2268,19 @@ class JarvisConversationService : Service() {
         setConversationState(ConversationState.THINKING)
         updateNotification()
 
+        val voiceToken = presentationSessionId
+        val useHindi = preferences.language.trim().equals("Hindi", ignoreCase = true)
         serviceScope.launch(Dispatchers.IO) {
-            val transcript = transcribeOfflineVoice(pcmAudio)
+            if (!_isSessionOn.value || voiceToken != presentationSessionId) return@launch
+            val missingHindi = useHindi && !VoskModelManager.isHindiSpeechInstalled(applicationContext)
+            val transcript = if (missingHindi) "" else transcribeOfflineVoice(pcmAudio, useHindi)
+            if (!_isSessionOn.value || voiceToken != presentationSessionId) return@launch
             val app = application as? JarvisApp
             val response = when {
+                missingHindi ->
+                    "Hindi offline speech needs its model. Open Microphone settings and choose Download Hindi speech model."
+                transcript.isBlank() && useHindi ->
+                    "I couldn't transcribe that Hindi request offline. Try again or reconnect."
                 transcript.isBlank() ->
                     "I couldn't understand that offline voice request. Please repeat it clearly in English or reconnect for cloud speech recognition."
                 app == null ->
@@ -2292,7 +2301,7 @@ class JarvisConversationService : Service() {
             }
 
             withContext(Dispatchers.Main.immediate) {
-                if (!_isSessionOn.value) return@withContext
+                if (!_isSessionOn.value || voiceToken != presentationSessionId) return@withContext
                 if (transcript.isNotBlank()) {
                     currentTurnUserText.setLength(0)
                     currentTurnUserText.append(transcript)
@@ -2336,24 +2345,30 @@ class JarvisConversationService : Service() {
      * Vosk's bundled model is 16 kHz mono. Feed bounded blocks and trailing silence
      * so the recognizer emits a final result for short conversational commands.
      */
-    private fun transcribeOfflineVoice(pcmAudio: ByteArray): String {
-        val model = VoskModelManager.model ?: return ""
-        var recognizer: Recognizer? = null
+    private suspend fun transcribeOfflineVoice(pcmAudio: ByteArray, useHindi: Boolean): String {
         return try {
-            val activeRecognizer = Recognizer(model, 16000.0f)
-            recognizer = activeRecognizer
-            // Vosk may finalize a segment before the last block; reading only finalResult loses it.
-            com.jarvis.assistant.audio.VoskSegmentCollector.decode(
-                pcmAudio,
-                accept = { block, length -> activeRecognizer.acceptWaveForm(block, length) },
-                segment = { extractVoskText(activeRecognizer.result) },
-                finish = { extractVoskText(activeRecognizer.finalResult) },
-            )
-        } catch (error: Throwable) {
-            Log.e("JarvisService", "Offline Vosk transcription failed", error)
+            VoskModelManager.withOfflineSpeechModel(applicationContext, useHindi) { model ->
+                val activeRecognizer = Recognizer(model, 16000.0f)
+                try {
+                    com.jarvis.assistant.audio.VoskSegmentCollector.decode(
+                        pcmAudio,
+                        accept = { block, length -> activeRecognizer.acceptWaveForm(block, length) },
+                        segment = { extractVoskText(activeRecognizer.result) },
+                        finish = { extractVoskText(activeRecognizer.finalResult) },
+                    )
+                } finally {
+                    activeRecognizer.close()
+                }
+            }.orEmpty()
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            Log.w("JarvisService", "Offline Vosk transcription failed: ${error.javaClass.simpleName}")
             ""
-        } finally {
-            try { recognizer?.close() } catch (_: Exception) {}
+        } catch (_: OutOfMemoryError) {
+            ""
+        } catch (_: LinkageError) {
+            ""
         }
     }
 
