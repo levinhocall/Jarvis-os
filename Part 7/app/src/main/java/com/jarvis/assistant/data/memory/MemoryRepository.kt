@@ -76,7 +76,8 @@ class MemoryRepository(
         category: String = MemoryEntity.CATEGORY_NOTES,
         expiryTimeMs: Long? = null,
         provenance: String = "EXPLICIT_USER_COMMAND",
-        sensitivity: String = "PREFERENCE"
+        sensitivity: String = "PREFERENCE",
+        preserveActiveLocalValue: Boolean = false,
     ): Long {
         val cleanContent = EpisodicVectorMemory.sanitizeForStorage(content).trim()
         require(cleanContent.isNotBlank()) { "Memory content is empty after privacy sanitization." }
@@ -110,7 +111,9 @@ class MemoryRepository(
             pinned = false
         )
 
-        return readyDao().insertReplacingActiveMemory(entity)
+        val dao = readyDao()
+        return if (preserveActiveLocalValue) dao.insertBackupWithoutOverwriting(entity)
+        else dao.insertReplacingActiveMemory(entity)
     }
 
     /**
@@ -286,11 +289,11 @@ class MemoryRepository(
             .mapNotNull { versions -> versions.maxByOrNull { it.timestamp } }
         var count = 0
         for (item in activeRecords) {
-            val imported = runCatching {
+            val imported = try {
                 remember(
                     content = item.value.ifBlank { item.rawText },
                     type = item.memoryType,
-                    key = item.key,
+                    key = item.key.trim(),
                     importance = item.importance,
                     confidence = item.confidence,
                     sourceConversationId = item.sourceConversationId,
@@ -298,9 +301,14 @@ class MemoryRepository(
                     category = item.category,
                     expiryTimeMs = item.expiryTimeMs,
                     provenance = "IMPORTED_BACKUP:${item.provenance}",
-                    sensitivity = item.sensitivity
+                    sensitivity = item.sensitivity,
+                    preserveActiveLocalValue = true,
                 )
-            }.getOrNull()
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                null
+            }
             if (imported != null && imported > 0L) {
                 if (item.pinned) runCatching { readyDao().setPinned(imported, true) }
                 count++

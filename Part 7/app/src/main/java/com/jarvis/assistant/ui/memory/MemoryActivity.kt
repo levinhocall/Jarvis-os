@@ -73,7 +73,8 @@ class MemoryActivity : AppCompatActivity() {
                         val input = contentResolver.openInputStream(uri) ?: error("Input unavailable")
                         val json = input.use { MemoryBackupPolicy.readBoundedJson(it) }
                         val count = memoryRepo.importMemoriesFromJson(json)
-                        if (count > 0) "Imported $count memories" else "No valid active memories were imported"
+                        if (count > 0) "Imported $count memories. Existing active memories were kept."
+                        else "No new valid memories were imported. Existing active memories were kept."
                     }
                 }
                 Toast.makeText(this@MemoryActivity, message, Toast.LENGTH_LONG).show()

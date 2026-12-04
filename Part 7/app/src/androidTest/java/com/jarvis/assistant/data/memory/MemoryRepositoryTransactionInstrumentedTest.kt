@@ -97,6 +97,23 @@ class MemoryRepositoryTransactionInstrumentedTest {
         }
     }
     @Test
+    fun importingOlderBackupDoesNotReplaceCurrentActiveMemory() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val dao = MemoryDatabase.getInstance(context).memoryDao()
+        val repository = MemoryRepository(dao, DeterministicLocalEmbeddingProvider())
+        val key = "backup_collision_${UUID.randomUUID()}"
+        try {
+            repository.remember("Earlier backup value", key = key)
+            val backup = repository.exportMemoriesAsJson()
+            repository.remember("Current local value", key = key)
+            assertEquals(0, repository.importMemoriesFromJson(backup))
+            assertEquals("Current local value", dao.getActiveMemoryByKey(key)?.value)
+        } finally {
+            dao.getMemoriesByKeyIncludingInactive(key).firstOrNull()?.let { dao.permanentlyDeleteMemoryById(it.id) }
+        }
+    }
+
+    @Test
     fun correctingMemoryRefreshesEmbeddingAndRejectsEmptySanitizedContent() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val dao = MemoryDatabase.getInstance(context).memoryDao()

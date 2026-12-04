@@ -77,6 +77,13 @@ interface MemoryDao {
         return insertMemory(memory)
     }
 
+    /** Backup imports never supersede an active local value, including concurrent edits. */
+    @Transaction
+    suspend fun insertBackupWithoutOverwriting(memory: MemoryEntity): Long {
+        if (getActiveMemoryByKey(memory.key) != null) return -1L
+        return insertMemory(memory)
+    }
+
     @Query("UPDATE memories SET status = 'DELETED', timestamp = CAST((julianday('now') - 2440587.5) * 86400000 AS INTEGER) WHERE id = :id")
     suspend fun softDeleteMemory(id: Long)
 
