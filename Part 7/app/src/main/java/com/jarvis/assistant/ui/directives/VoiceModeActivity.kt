@@ -71,6 +71,7 @@ class VoiceModeActivity : AppCompatActivity() {
         }
         ViewCompat.requestApplyInsets(binding.root)
         ViewCompat.setAccessibilityHeading(binding.voiceStatus, true)
+        binding.voiceOrb.enableRealtimeVoiceSurface()
         binding.voiceScroll.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
             val density = resources.displayMetrics.density
             val height = minOf(
@@ -87,14 +88,19 @@ class VoiceModeActivity : AppCompatActivity() {
 
         binding.backVoice.setOnClickListener { finish() }
         binding.voiceSettings.setOnClickListener { openVoiceOptions() }
-        binding.voiceOrbFrame.setOnClickListener {
+        binding.voiceOrbFrame.setOnClickListener { view ->
+            if (prefs.hapticFeedbackEnabled) view.performHapticFeedback(android.view.HapticFeedbackConstants.CONTEXT_CLICK)
             if (JarvisConversationService.isSessionOn.value) {
                 JarvisConversationService.interruptPlayback()
             } else {
                 startVoice()
             }
         }
-        binding.voiceOrbFrame.setOnLongClickListener { openVoiceOptions(); true }
+        binding.voiceOrbFrame.setOnLongClickListener { view ->
+            if (prefs.hapticFeedbackEnabled) view.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+            openVoiceOptions()
+            true
+        }
         binding.permissionSettings.setOnClickListener {
             startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                 "package:$packageName".toUri()))
@@ -148,6 +154,7 @@ class VoiceModeActivity : AppCompatActivity() {
         val hasExisting = existingOrb != null
         val entries = arrayOf(
             getString(R.string.phase2_voice_provider),
+            getString(R.string.orb_realtime_settings_title),
             getString(R.string.plasma_style),
             getString(if (hasExisting) R.string.phase2_voice_native_orb else R.string.phase2_voice_existing_orb)
         )
@@ -156,8 +163,9 @@ class VoiceModeActivity : AppCompatActivity() {
             .setItems(entries) { _, index ->
                 when (index) {
                     0 -> startActivity(Intent(this, com.jarvis.assistant.ui.settings.ApiConnectionActivity::class.java))
-                    1 -> startActivity(Intent(this, com.jarvis.assistant.ui.settings.AuraControlActivity::class.java))
-                    2 -> {
+                    1 -> com.jarvis.assistant.ui.orb.OrbAppearanceDialog.show(this) { binding.voiceOrb.reloadRealtimeAppearance() }
+                    2 -> startActivity(Intent(this, com.jarvis.assistant.ui.settings.AuraControlActivity::class.java))
+                    3 -> {
                         localVisualPrefs.edit { putBoolean(EXISTING_ORB, !hasExisting) }
                         useExistingOrb(!hasExisting)
                     }

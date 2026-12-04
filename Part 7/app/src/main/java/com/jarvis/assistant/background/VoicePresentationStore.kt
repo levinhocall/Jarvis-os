@@ -18,7 +18,36 @@ class VoicePresentationStore {
     }
 
     @Synchronized fun update(sessionId: Long, change: (VoicePresentationSnapshot) -> VoicePresentationSnapshot) {
-        if (mutable.value.sessionId == sessionId) mutable.value = change(mutable.value)
+        val before = mutable.value
+        if (before.sessionId != sessionId) return
+        val after = change(before)
+        val captureGateChanged = before.canVisualizeMicrophone != after.canVisualizeMicrophone ||
+            before.interruptionGeneration != after.interruptionGeneration
+        mutable.value = if (captureGateChanged) after.copy(
+            microphoneCaptureGeneration = before.microphoneCaptureGeneration + 1,
+            microphone = VoiceEnvelope(),
+            microphoneBands = VoiceBands.ZERO
+        ) else after
+    }
+
+    /** Called by the sole existing recorder after measuring its own processed frame. */
+    @Synchronized fun publishMicrophone(
+        captured: VoicePresentationSnapshot,
+        sampledAtMs: Long,
+        level: Float,
+        bands: VoiceBands
+    ) {
+        val current = mutable.value
+        if (captured.sessionId != current.sessionId || !current.canVisualizeMicrophone ||
+            !captured.canVisualizeMicrophone ||
+            captured.microphoneCaptureGeneration != current.microphoneCaptureGeneration ||
+            captured.interruptionGeneration != current.interruptionGeneration ||
+            sampledAtMs < current.microphone.sampledAtMs
+        ) return
+        mutable.value = current.copy(
+            microphone = VoiceEnvelope(level, sampledAtMs, current.interruptionGeneration),
+            microphoneBands = bands
+        )
     }
 
     @Synchronized fun interrupt(sessionId: Long) = update(sessionId) {

@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="orb_realtime_settings_title">Orb appearance</string>
+    <string name="orb_realtime_settings_summary">Changes the Voice Mode visuals only, not microphone access or recognition.</string>
+    <string name="orb_realtime_apply">Apply</string>
+    <string name="orb_realtime_preset_title">Appearance preset</string>
+    <string name="orb_realtime_quality_title">Graphics quality</string>
+    <string name="orb_realtime_quality_summary">Higher settings allow more particles. Your device can still lower quality to save power or reduce heat.</string>
+    <string name="orb_realtime_choice">%1$s: %2$s</string>
+    <string name="orb_realtime_custom_hex">Custom color (#RRGGBB)</string>
+    <string name="orb_realtime_custom_error">Enter six hexadecimal digits, for example #5B9CFF.</string>
+    <string name="orb_realtime_density">Particle intensity</string>
+    <string name="orb_realtime_size">Orb size</string>
+    <string name="orb_realtime_speed">Motion speed</string>
+    <string name="orb_realtime_intensity">Animation intensity</string>
+    <string name="orb_realtime_glow">Glow intensity</string>
+    <string name="orb_realtime_response">Audio responsiveness</string>
+    <string name="orb_realtime_reduced_motion">Reduce motion throughout JARVIS</string>
+    <string name="orb_realtime_haptics">Haptic feedback throughout JARVIS</string>
+    <string-array name="orb_realtime_presets">
+        <item>Obsidian</item>
+        <item>Quantum</item>
+        <item>Ethereal</item>
+        <item>Aurora</item>
+        <item>Arc</item>
+        <item>Minimal</item>
+        <item>Custom</item>
+    </string-array>
+    <string-array name="orb_realtime_quality_levels">
+        <item>Automatic</item>
+        <item>Low</item>
+        <item>Balanced</item>
+        <item>High</item>
+        <item>Ultra</item>
+    </string-array>
+</resources>

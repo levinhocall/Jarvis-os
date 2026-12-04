@@ -21,15 +21,18 @@ internal class OrbMotion(initialState:OrbState=OrbState.IDLE) {
     var mid = 0f; private set
     var treble = 0f; private set
     var rotation = 0f; private set
-    fun step(dtInput: Float, input: OrbState, levels: OrbAudioLevels, reduced: Boolean) {
+    var holdVerifiedState = false
+    fun clearAudio() { rms = 0f; bass = 0f; mid = 0f; treble = 0f }
+    fun step(dtInput: Float, input: OrbState, levels: OrbAudioLevels, reduced: Boolean, visualSpeed: Float = 1f) {
         val dt = dtInput.coerceIn(0f, .1f)
         if (state != input) {
             if (state == OrbState.SPEAKING) { rms=0f;bass=0f;mid=0f;treble=0f }
             state = input; age = 0f
         }
         age += dt
-        if (!reduced) time += dt
-        val target = when { state == OrbState.WAKE && age > .4f -> OrbState.LISTENING
+        if (!reduced) time += dt * visualSpeed
+        val target = when { holdVerifiedState -> state
+            state == OrbState.WAKE && age > .4f -> OrbState.LISTENING
             state == OrbState.ERROR && age > 1.2f -> OrbState.IDLE; else -> state }
         val k = if (reduced) 1f else 1f - exp(-dt / .11f)
         for (i in mix.indices) mix[i] += ((if (i == target.ordinal) 1f else 0f) - mix[i]) * k

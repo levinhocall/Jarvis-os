@@ -25,3 +25,7 @@ PROJECT_STATUS.md and TEST_REPORT.md record which gates have evidence. Phase 2 w
 | Coding | Verified workspace context, authorized operation result, source revision and error details | Existing Dev Studio display and read-only artifact/status card |
 | GitHub | Authorized account/repository selection and reliable loading, disconnected, unauthorized, rate limit and offline facts | Generic read-only repository/revision and status card; no fabricated repository, PR or run data |
 | Floating assistant | Real overlay capability, explicit system approval and safe dismiss/control paths | No new overlay permission or independent service |
+
+### Phase 3 verification handoff
+
+Finish the voice renderer and commit source without a separate APK or physical test cycle. Retain automatic CI. Run the documented real-device and comprehensive verification matrix only at the final owner-directed release phase. No Phase 4 implementation is included.

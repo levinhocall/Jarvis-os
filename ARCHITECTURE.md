@@ -14,3 +14,7 @@ Part 7 is the active Android application. Parts 1–6 are independent tutorial s
 ## Phase 2 presentation
 
 See [UI architecture](UI_ARCHITECTURE.md) and [design system](DESIGN_SYSTEM.md). Part 7 retains its existing runtime boundaries. Shared resource palettes serve XML and the Compose bridge; reusable read-only workspace components do not activate agents or remote operations.
+
+### Phase 3 voice presentation
+
+The native Voice screen consumes the conversation service’s existing derived audio facts through the lifecycle-aware presentation store. The renderer does not own microphone, TTS, network, or task execution. See [voice orb architecture](VOICE_ORB_ARCHITECTURE.md), [graphics](GRAPHICS_ENGINE.md), and [audio boundaries](AUDIO_VISUALIZATION.md).
