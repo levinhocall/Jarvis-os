@@ -15,9 +15,11 @@ from pathlib import Path
 from typing import Any, Iterator
 
 import numpy as np
-from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi import APIRouter, FastAPI, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
+from fastapi.routing import APIRoute
 from pydantic import BaseModel, ConfigDict, Field
+from starlette.requests import ClientDisconnect
 
 from task_queue import JobKind, QueueCapacityExceeded, TaskQueue
 from typing import TYPE_CHECKING
@@ -292,7 +294,45 @@ def task_storage_operation():
         raise
 
 
-@app.post("/v1/tasks", status_code=202)
+TASK_SUBMISSION_MAX_BYTES = 4096
+
+
+class BoundedTaskSubmissionRoute(APIRoute):
+    def get_route_handler(self):
+        handle = super().get_route_handler()
+
+        async def bounded(request: Request):
+            if not API_TOKEN:
+                # Preserve the disabled deployment response without reading input.
+                task_owner()
+            too_large = HTTPException(status_code=413, detail="Task submission is too large")
+            declared = request.headers.get("content-length", "").strip().lstrip("0")
+            limit = str(TASK_SUBMISSION_MAX_BYTES)
+            if declared.isascii() and declared.isdecimal() and (len(declared), declared) > (len(limit), limit):
+                raise too_large
+
+            body = bytearray()
+            try:
+                async for chunk in request.stream():
+                    if len(chunk) > TASK_SUBMISSION_MAX_BYTES - len(body):
+                        raise too_large
+                    body.extend(chunk)
+            except ClientDisconnect:
+                raise HTTPException(status_code=400, detail="Incomplete task submission") from None
+            bounded_body = bytes(body)
+
+            async def receive():
+                return {"type": "http.request", "body": bounded_body, "more_body": False}
+
+            return await handle(Request(request.scope, receive))
+
+        return bounded
+
+
+task_submissions = APIRouter(route_class=BoundedTaskSubmissionRoute)
+
+
+@task_submissions.post("/v1/tasks", status_code=202)
 def submit_task(request: SubmitTask):
     owner = task_owner()
     with task_storage_operation():
@@ -305,6 +345,9 @@ def submit_task(request: SubmitTask):
             raise HTTPException(status_code=409, detail="Request identifier conflicts with an existing task") from None
         status = queue.status(owner, job_id)
     return {"id": job_id, "status": status}
+
+
+app.include_router(task_submissions)
 
 
 @app.get("/v1/tasks/{task_id}")
