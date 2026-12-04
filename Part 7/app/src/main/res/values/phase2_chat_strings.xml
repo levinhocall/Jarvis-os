@@ -5,11 +5,12 @@
     <string name="phase2_chat_greeting">How can I help you today?</string>
     <string name="phase2_chat_input">Message JARVIS</string>
     <string name="phase2_chat_latest">Jump to latest message</string>
-    <string name="phase2_chat_offline">Connect in Voice mode to send a message.</string>
+    <string name="phase2_chat_offline">Start a Voice session to send this message. Your draft stays here.</string>
     <string name="phase2_chat_confirm_new">Start a new chat? Previous messages stay in history.</string>
     <string name="phase2_chat_new_error">Could not start a new chat. Your history is still saved.</string>
     <string name="phase2_chat_remove_attachment">Remove attachment</string>
     <string name="phase2_chat_attach">Attach a file</string>
+    <string name="phase2_chat_connect">Open Voice</string>
     <string name="phase2_chat_voice">Open Voice mode</string>
     <string name="phase2_chat_send">Send message</string>
     <string name="phase2_chat_edit">Copy message into composer</string>
