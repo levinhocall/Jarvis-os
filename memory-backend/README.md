@@ -76,7 +76,8 @@ For sync clients, request `GET /v1/memories?user_id=jarvis-os-personal&limit=200
 - `PUT /v1/memories/{id}` — update
 - `DELETE /v1/memories/{id}` — soft delete
 - `DELETE /v1/memories` — soft delete all in a scope
-- `GET /health` — health and embedding model information
+- `GET /health` — process liveness and whether embeddings are loaded
+- `GET /v1/ready` — SQLite read readiness only (200/503; uses the private bearer token when configured). This does not start the embedding model or confirm worker readiness.
 
 Example:
 

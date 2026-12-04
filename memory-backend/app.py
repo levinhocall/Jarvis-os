@@ -9,7 +9,7 @@ import re
 import sqlite3
 import threading
 import uuid
-from contextlib import asynccontextmanager, contextmanager, suppress
+from contextlib import asynccontextmanager, closing, contextmanager, suppress
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Iterator
@@ -206,6 +206,22 @@ def health() -> dict[str, Any]:
     }
 
 
+
+@app.get("/v1/ready", response_model=None)
+def readiness() -> JSONResponse:
+    """Read-only storage readiness; neither model nor worker readiness is implied."""
+    try:
+        # A missing database must fail readiness, not be created by a probe.
+        uri = DB_PATH.resolve().as_uri() + "?mode=ro"
+        with closing(sqlite3.connect(uri, uri=True, timeout=0.25)) as db:
+            # The zero-row query validates required columns without returning memory content.
+            db.execute("""SELECT id,scope,content,metadata_json,embedding_json,
+                                 content_hash,created_at,updated_at,deleted_at FROM memories LIMIT 0""")
+            db.execute("SELECT 1 FROM memories LIMIT 1").fetchone()
+            db.execute("SELECT 1 FROM memories_fts LIMIT 1").fetchone()
+    except (sqlite3.Error, OSError, ValueError, RuntimeError):
+        return JSONResponse({"status": "not_ready", "storage_ready": False}, status_code=503)
+    return JSONResponse({"status": "ready", "storage_ready": True})
 
 def task_owner() -> str:
     if not API_TOKEN:
