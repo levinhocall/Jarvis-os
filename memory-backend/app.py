@@ -277,17 +277,34 @@ class SubmitTask(BaseModel):
     request_key: str = Field(min_length=1, max_length=128, pattern=r"^[A-Za-z0-9_.:-]+$")
 
 
+@contextmanager
+def task_storage_operation():
+    try:
+        yield
+    except sqlite3.OperationalError as error:
+        code = getattr(error, "sqlite_errorcode", None)
+        # Extended SQLite results retain the primary result in the low byte.
+        if code is not None and (code & 0xFF) in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED):
+            raise HTTPException(
+                status_code=503, detail="Task storage is temporarily busy",
+                headers={"Retry-After": "1"},
+            ) from None
+        raise
+
+
 @app.post("/v1/tasks", status_code=202)
 def submit_task(request: SubmitTask):
     owner = task_owner()
-    queue = task_queue_for_request()
-    try:
-        job_id = queue.enqueue(owner, request.request_key, request.kind)
-    except QueueCapacityExceeded:
-        raise HTTPException(status_code=429, detail="Task capacity reached") from None
-    except ValueError:
-        raise HTTPException(status_code=409, detail="Request identifier conflicts with an existing task") from None
-    return {"id": job_id, "status": queue.status(owner, job_id)}
+    with task_storage_operation():
+        queue = task_queue_for_request()
+        try:
+            job_id = queue.enqueue(owner, request.request_key, request.kind)
+        except QueueCapacityExceeded:
+            raise HTTPException(status_code=429, detail="Task capacity reached") from None
+        except ValueError:
+            raise HTTPException(status_code=409, detail="Request identifier conflicts with an existing task") from None
+        status = queue.status(owner, job_id)
+    return {"id": job_id, "status": status}
 
 
 @app.get("/v1/tasks/{task_id}")
@@ -295,7 +312,8 @@ def get_task(task_id: str):
     owner = task_owner()
     if not re.fullmatch(r"[0-9a-f]{32}", task_id):
         raise HTTPException(status_code=404, detail="Task not found")
-    snapshot = task_queue_for_request().snapshot(owner, task_id)
+    with task_storage_operation():
+        snapshot = task_queue_for_request().snapshot(owner, task_id)
     if snapshot is None:
         raise HTTPException(status_code=404, detail="Task not found")
     kind, status, database_reachable = snapshot
@@ -308,9 +326,10 @@ def cancel_task(task_id: str):
     owner = task_owner()
     if not re.fullmatch(r"[0-9a-f]{32}", task_id):
         raise HTTPException(status_code=404, detail="Task not found")
-    queue = task_queue_for_request()
-    cancelled = queue.cancel(owner, task_id)
-    status = queue.status(owner, task_id)
+    with task_storage_operation():
+        queue = task_queue_for_request()
+        cancelled = queue.cancel(owner, task_id)
+        status = queue.status(owner, task_id)
     if status is None:
         raise HTTPException(status_code=404, detail="Task not found")
     return {"id": task_id, "status": status, "cancelled": cancelled}
