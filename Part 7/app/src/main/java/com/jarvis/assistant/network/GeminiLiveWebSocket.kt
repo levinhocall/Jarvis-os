@@ -65,7 +65,7 @@ class GeminiLiveWebSocket(
     private val resumption = LiveSessionResumption()
     @Volatile private var toolContracts = LiveToolContracts(emptyList())
 
-    private var webSocket: WebSocket? = null
+    @Volatile private var webSocket: WebSocket? = null
     private val audioInput=ClientAudioStream(clientTurnHints) { webSocket?.send(it) ?: false }
     private val isConnected = AtomicBoolean(false)
     private val isSetupComplete = AtomicBoolean(false)
@@ -1027,8 +1027,12 @@ class GeminiLiveWebSocket(
     /**
      * Streams real-time screen frames to Gemini Live (BidiGenerateContent).
      */
-    fun sendMediaChunk(jpegBytes: ByteArray) {
+    fun sendMediaChunk(jpegBytes: ByteArray, periodic: Boolean = false) {
         if (!isConnected.get() || !isSetupComplete.get() || jpegBytes.isEmpty()) return
+        val socket = webSocket ?: return
+        // Drop periodic images rather than queueing stale visual context ahead of live speech.
+        // Explicit snapshots keep their existing behavior, even when a periodic frame was skipped.
+        if (skipLiveVideoFrame(periodic, socket::queueSize)) return
         // Gemini Live accepts video as a continuous realtimeInput stream at up to 1 FPS.
         // Enforce the cap here so periodic and post-action frames share one rate limiter.
         val now = android.os.SystemClock.elapsedRealtime()
@@ -1040,7 +1044,7 @@ class GeminiLiveWebSocket(
         try {
             val base64Image = Base64.encodeToString(jpegBytes, Base64.NO_WRAP)
             val json = "{\"realtimeInput\":{\"video\":{\"mimeType\":\"image/jpeg\",\"data\":\"$base64Image\"}}}"
-            val sent = webSocket?.send(json) ?: false
+            val sent = socket === webSocket && socket.send(json)
             mediaChunksSent++
             if (mediaChunksSent % 10 == 1) {
                 Log.i(TAG, "Sent video frame #$mediaChunksSent to Gemini Live (sent=$sent, size=${jpegBytes.size / 1024} KB)")

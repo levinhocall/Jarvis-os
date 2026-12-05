@@ -229,7 +229,7 @@ class JarvisConversationService : Service() {
             return captureManager.startCapture(instance.application, projection, metrics) { jpegBytes ->
                 val frameInstance = activeInstance ?: return@startCapture
                 if (frameInstance.canSendVideoFrame()) {
-                    frameInstance.liveWebSocket?.sendMediaChunk(jpegBytes)
+                    frameInstance.liveWebSocket?.sendMediaChunk(jpegBytes, periodic = true)
                 }
             }
         }
