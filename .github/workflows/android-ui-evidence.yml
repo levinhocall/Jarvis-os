@@ -1,6 +1,13 @@
 name: Android UI Evidence
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/android-ui-evidence.yml'
+      - 'Part 7/app/src/main/res/layout/fragment_home.xml'
+      - 'Part 7/app/src/main/res/layout/fragment_chat.xml'
+      - 'Part 7/app/src/main/res/layout/activity_voice_mode.xml'
   pull_request:
     types: [opened, synchronize, reopened, labeled]
 concurrency:
@@ -11,7 +18,7 @@ permissions:
 jobs:
   capture:
     if: >-
-      ${{ github.event_name == 'workflow_dispatch' ||
+      ${{ github.event_name == 'workflow_dispatch' || github.event_name == 'push' ||
           (github.event.pull_request.head.repo.full_name == github.repository &&
            contains(github.event.pull_request.labels.*.name, 'ui-evidence')) }}
     runs-on: ubuntu-latest
