@@ -33,6 +33,7 @@ import com.jarvis.assistant.network.StandaloneTextChatProtocol
 import com.jarvis.assistant.ui.directives.VoiceModeActivity
 import com.jarvis.assistant.ui.home.MainActivity
 import com.jarvis.assistant.ui.home.MainViewModel
+import com.jarvis.assistant.ui.settings.ApiConnectionActivity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.combine
@@ -127,6 +128,9 @@ class ChatFragment : Fragment() {
                 parentFragmentManager.findFragmentByTag(ChatHistoryBottomSheet.TAG) == null
             ) ChatHistoryBottomSheet.newInstance().show(parentFragmentManager, ChatHistoryBottomSheet.TAG)
         }
+        b.btnChatProviderSetup.setOnClickListener {
+            startActivity(Intent(requireContext(), ApiConnectionActivity::class.java))
+        }
         b.btnChatVoice.setOnClickListener { openVoiceMode() }
         b.btnChatConnect.setOnClickListener { openVoiceMode() }
         b.btnAttach.setOnClickListener {
@@ -190,7 +194,9 @@ class ChatFragment : Fragment() {
     private fun refreshComposer() {
         val b = _binding ?: return
         val hasContent = !b.etMessageInput.text.isNullOrBlank() || pendingAttachment != null
-        val standaloneAvailable = canSendStandaloneText() && pendingAttachment == null
+        val hasTextProvider = canSendStandaloneText()
+        val standaloneAvailable = hasTextProvider && pendingAttachment == null
+        b.btnChatProviderSetup.isVisible = !hasTextProvider && !readyToSend && !sendingText
         val showConnect = hasContent && !readyToSend && !standaloneAvailable && !sendingText
         b.tvChatSubtitle.isVisible = !readyToSend || sendingText
         b.tvChatSubtitle.setText(when {

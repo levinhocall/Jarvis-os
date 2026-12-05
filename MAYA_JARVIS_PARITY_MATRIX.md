@@ -33,6 +33,10 @@ JARVIS source baseline: [`2c43aa8`](https://github.com/levinhocall/Jarvis-os/com
 | 23 · Performance | Screen frame backpressure and adaptive orb; no physical benchmarks from static audit | Partial. Measure and improve before claiming advantage. | Repeatable CPU/GPU/RAM/latency/power/thermal/endurance results. |
 | 24 · Production | Prior debug APK, emulator tests and signature verification | Pending. No final production-signed APK, platform upgrade proof or live service release. | Authorized signing, in-place upgrade, final test matrix and direct verified APK. |
 
+## Dispatcher inventory
+
+[All 308 catalog rows](Part%207/docs/parity/MAYA_TOOL_INVENTORY.md) mapped in a first source pass. Exact-source observations and bounded analogues are not runtime parity; unverified rows are not claims of absence.
+
 ## Runtime evidence
 
 - [Android 16 run on `fd1db30`](https://github.com/levinhocall/Jarvis-os/actions/runs/47531213144): 72 passed, 5 skipped in the primary suite. Mic-free Send retry was tested with a controlled response, exact history and the microphone staying off. Not a live Gemini test. CI verified the debug APK and signature.

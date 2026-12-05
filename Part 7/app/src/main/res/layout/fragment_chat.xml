@@ -34,15 +34,23 @@
                 android:clipToPadding="false" android:paddingVertical="12dp" android:visibility="gone" />
             <ScrollView android:id="@+id/chatEmpty" android:layout_width="match_parent"
                 android:layout_height="match_parent" android:fillViewport="true">
-                <FrameLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-                    android:padding="12dp">
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:gravity="center" android:orientation="vertical" android:padding="12dp">
                     <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                        android:layout_gravity="center" android:gravity="center"
+                        android:gravity="center"
                         app:drawableTopCompat="@drawable/phase2_chat_mark" app:drawableTint="?attr/themeTextPrimary"
                         android:drawablePadding="16dp" android:text="@string/phase2_chat_greeting"
                         android:textColor="?attr/themeTextPrimary" android:fontFamily="sans-serif-medium"
                         android:textSize="27sp" />
-                </FrameLayout>
+                    <androidx.appcompat.widget.AppCompatButton
+                        android:id="@+id/btnChatProviderSetup"
+                        android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:layout_marginTop="16dp" android:minHeight="48dp" android:minWidth="48dp"
+                        android:paddingHorizontal="16dp" android:paddingVertical="8dp"
+                        android:background="@drawable/phase2_chat_control"
+                        android:text="@string/phase2_chat_setup_gemini" android:textAllCaps="false"
+                        android:textColor="?attr/themeTextPrimary" android:visibility="gone" />
+                </LinearLayout>
             </ScrollView>
             <ImageButton android:id="@+id/chatLatest" android:layout_width="48dp" android:layout_height="48dp"
                 android:layout_gravity="bottom|center_horizontal" android:layout_marginBottom="8dp"
