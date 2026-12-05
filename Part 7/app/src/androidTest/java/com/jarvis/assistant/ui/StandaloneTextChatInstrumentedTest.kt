@@ -4,6 +4,7 @@ import android.graphics.Rect
 import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.TextView
 import androidx.lifecycle.ViewModelProvider
@@ -67,17 +68,28 @@ class StandaloneTextChatInstrumentedTest {
                 })
                 assertTrue(runBlocking { repository.getMessages(session.id).isEmpty() })
                 tapVisibleSend(scenario)
-                assertTrue("The real composer did not display the typed question and canned reply",
-                    eventually(scenario) { activity ->
-                        activity.findViewById<EditText>(R.id.etMessageInput).text.isEmpty() &&
-                            activity.findViewById<TextView>(R.id.tvUserTranscript)?.text.toString() == question &&
-                            activity.findViewById<TextView>(R.id.tvJarvisResponse)?.text.toString() == answer
-                    })
-                scenario.onActivity { assertVoiceIdle() }
+                assertTrue("The second tap did not reach the text provider", eventually(scenario) {
+                    received.size >= 2
+                })
                 assertEquals(listOf(question, question), received.toList())
+                assertTrue("Standalone Chat did not clear the submitted draft", eventually(scenario) { activity ->
+                    activity.findViewById<EditText>(R.id.etMessageInput).text.isEmpty()
+                })
+                scenario.onActivity { assertVoiceIdle() }
                 val saved = runBlocking { repository.getMessages(session.id) }
-                assertEquals(listOf("USER", "ASSISTANT"), saved.map { it.role })
-                assertEquals(listOf(question, answer), saved.map { it.content })
+                assertEquals("Stored Chat roles", listOf("USER", "ASSISTANT"), saved.map { it.role })
+                assertEquals("Stored Chat text", listOf(question, answer), saved.map { it.content })
+                assertTrue("Active Chat did not render the typed question and canned reply in one row",
+                    eventually(scenario) { activity ->
+                        val chatRows = activity.findViewById<ViewGroup>(R.id.rvChatMessages)
+                        (0 until chatRows.childCount).any { index ->
+                            val row = chatRows.getChildAt(index)
+                            val user = row.findViewById<TextView>(R.id.tvUserMessage)
+                            val assistant = row.findViewById<TextView>(R.id.tvAssistantMessage)
+                            user?.isShown == true && assistant?.isShown == true &&
+                                user.text.toString() == question && assistant.text.toString() == answer
+                        }
+                    })
             } finally {
                 scenario.onActivity { activity ->
                     ViewModelProvider(activity)[ChatComposerState::class.java].standaloneTextReplyOverride = null
