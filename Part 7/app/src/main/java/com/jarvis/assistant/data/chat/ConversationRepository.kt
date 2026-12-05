@@ -155,6 +155,32 @@ class ConversationRepository(
         return message
     }
 
+    /** Reserve a specific local destination before dispatching a standalone text request. */
+    suspend fun prepareTextChatSession(): String = turnWriteMutex.withLock {
+        val dao = readyDao()
+        _currentSessionId.value?.let { dao.getSessionById(it) }?.takeIf { !it.isArchived }?.id
+            ?: dao.getMostRecentActiveSession()?.also { _currentSessionId.value = it.id }?.id
+            ?: createNewSession().id
+    }
+
+    /** Never divert a late reply to a new, deleted, archived or different chat. */
+    suspend fun appendTextChatTurn(sessionId: String, message: String, reply: String): Boolean =
+        turnWriteMutex.withLock {
+            if (_currentSessionId.value != sessionId) return@withLock false
+            val user = com.jarvis.assistant.data.memory.EpisodicVectorMemory.sanitizeForStorage(message)
+            val assistant = com.jarvis.assistant.data.memory.EpisodicVectorMemory.sanitizeForStorage(reply)
+            if (user.isBlank() || assistant.isBlank()) return@withLock false
+            val now = System.currentTimeMillis()
+            readyDao().insertTextChatTurn(
+                sessionId,
+                listOf(
+                    ChatMessageEntity(sessionId = sessionId, role = "USER", content = user, timestamp = now),
+                    ChatMessageEntity(sessionId = sessionId, role = "ASSISTANT", content = assistant, timestamp = now + 1)
+                ),
+                generateTitleFromMessage(user)
+            )
+        }
+
     /**
      * Atomically persists a complete user/assistant turn in the durable Room conversation store.
      * A session is restored when possible and created lazily after process restart or deletion.

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A shallow solid lip gives the surface depth without a blur or a bitmap. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:top="3dp">
+        <shape>
+            <solid android:color="?attr/themeCardBorder" />
+            <corners android:radius="26dp" />
+        </shape>
+    </item>
+    <item android:bottom="3dp">
+        <shape>
+            <solid android:color="?attr/themeSurface" />
+            <stroke android:width="1dp" android:color="?attr/themeCardBorder" />
+            <corners android:radius="26dp" />
+        </shape>
+    </item>
+</layer-list>

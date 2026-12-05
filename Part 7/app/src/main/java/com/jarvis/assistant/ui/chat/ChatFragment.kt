@@ -28,6 +28,8 @@ import com.jarvis.assistant.background.JarvisConversationService
 import com.jarvis.assistant.data.files.FileIntelligenceEngine
 import com.jarvis.assistant.data.files.ProcessedAttachment
 import com.jarvis.assistant.databinding.FragmentChatBinding
+import com.jarvis.assistant.network.StandaloneTextChatClient
+import com.jarvis.assistant.network.StandaloneTextChatProtocol
 import com.jarvis.assistant.ui.directives.VoiceModeActivity
 import com.jarvis.assistant.ui.home.MainActivity
 import com.jarvis.assistant.ui.home.MainViewModel
@@ -48,6 +50,8 @@ class ChatFragment : Fragment() {
     private var pendingAttachment: ProcessedAttachment? = null
     private var attachmentJob: Job? = null
     private var readyToSend = false
+    private var textProviderConfigured = false
+    private var sendingText = false
     private val composerState by lazy { ViewModelProvider(requireActivity())[ChatComposerState::class.java] }
 
     /** Shared with the Home text entry. Only opens the keyboard, never the microphone. */
@@ -181,12 +185,31 @@ class ChatFragment : Fragment() {
     private fun refreshComposer() {
         val b = _binding ?: return
         val hasContent = !b.etMessageInput.text.isNullOrBlank() || pendingAttachment != null
-        val showConnect = hasContent && !readyToSend
-        b.tvChatSubtitle.isVisible = !readyToSend
+        val standaloneAvailable = textProviderConfigured && pendingAttachment == null
+        val showConnect = hasContent && !readyToSend && !standaloneAvailable && !sendingText
+        b.tvChatSubtitle.isVisible = !readyToSend || sendingText
+        b.tvChatSubtitle.setText(when {
+            sendingText -> R.string.phase2_chat_text_sending
+            standaloneAvailable -> R.string.phase2_chat_text_ready
+            pendingAttachment != null -> R.string.phase2_chat_attachment_live
+            else -> R.string.phase2_chat_offline
+        })
         b.btnChatVoice.isVisible = !showConnect
         b.btnChatConnect.isVisible = showConnect
-        b.btnSendMessage.isEnabled = hasContent && readyToSend
+        b.btnChatVoice.isEnabled = !sendingText
+        b.btnChatNew.isEnabled = !sendingText
+        b.btnChatMenu.isEnabled = !sendingText
+        b.btnAttach.isEnabled = !sendingText
+        b.btnSendMessage.isEnabled = hasContent && !sendingText && (readyToSend || standaloneAvailable)
         b.btnSendMessage.alpha = if (b.btnSendMessage.isEnabled) 1f else 0.50f
+    }
+
+    override fun onResume() {
+        super.onResume()
+        val preferences = JarvisApp.instance.preferences
+        textProviderConfigured = preferences.apiKey.isNotBlank() ||
+            preferences.getApiKeyPool("gemini").any { it.key.isNotBlank() }
+        refreshComposer()
     }
 
     private fun openVoiceMode() {
@@ -198,13 +221,14 @@ class ChatFragment : Fragment() {
         val b = _binding ?: return
         val text = b.etMessageInput.text?.toString()?.trim().orEmpty()
         val attachment = pendingAttachment
-        if (text.isBlank() && attachment == null) return
+        if (sendingText || (text.isBlank() && attachment == null)) return
         // Opening Chat or composing text must never start the microphone.
         if (!JarvisConversationService.isServiceRunning() ||
             JarvisConversationService.connectionStatus.value != "LIVE"
         ) {
             readyToSend = false
-            refreshComposer()
+            if (attachment == null && textProviderConfigured) sendStandaloneText(text)
+            else refreshComposer()
             return
         }
         val payload = attachment?.let { "[FILE: ${it.fileName}]\n${it.summary}\n\n$text".trim() } ?: text
@@ -216,6 +240,46 @@ class ChatFragment : Fragment() {
         pendingAttachment = null
         b.etMessageInput.text?.clear()
         renderAttachment()
+    }
+
+    private fun sendStandaloneText(text: String) {
+        if (text.length > StandaloneTextChatProtocol.MAX_INPUT_CHARS) {
+            Toast.makeText(requireContext(), R.string.phase2_chat_text_too_long, Toast.LENGTH_SHORT).show()
+            return
+        }
+        val b = _binding ?: return
+        val app = JarvisApp.instance
+        // Leave the current draft in place until both the network reply and local history write succeed.
+        val draft = composerState.draft
+        sendingText = true
+        refreshComposer()
+        viewLifecycleOwner.lifecycleScope.launch {
+            try {
+                val saved = withContext(Dispatchers.IO) {
+                    val repository = app.conversationRepository
+                    val sessionId = repository.prepareTextChatSession()
+                    val reply = StandaloneTextChatClient(app.preferences).reply(text)
+                    repository.appendTextChatTurn(sessionId, text, reply)
+                }
+                if (_binding !== b) return@launch
+                if (saved) {
+                    if (composerState.draft == draft) b.etMessageInput.text?.clear()
+                } else {
+                    Toast.makeText(requireContext(), R.string.phase2_chat_text_session_changed, Toast.LENGTH_LONG).show()
+                }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                if (_binding === b) {
+                    Toast.makeText(requireContext(), R.string.phase2_chat_text_failed, Toast.LENGTH_LONG).show()
+                }
+            } finally {
+                if (_binding === b) {
+                    sendingText = false
+                    refreshComposer()
+                }
+            }
+        }
     }
 
     private fun renderJump() {
@@ -250,6 +314,7 @@ class ChatFragment : Fragment() {
     override fun onDestroyView() {
         _binding?.rvChatMessages?.adapter = null
         _binding = null
+        sendingText = false
         super.onDestroyView()
     }
 }

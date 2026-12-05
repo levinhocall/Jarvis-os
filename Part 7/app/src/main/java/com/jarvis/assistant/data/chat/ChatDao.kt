@@ -85,6 +85,18 @@ interface ChatDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertMessages(messages: List<ChatMessageEntity>)
 
+    /** A response belongs only to the session that was active when it was requested. */
+    @Transaction
+    suspend fun insertTextChatTurn(sessionId: String, messages: List<ChatMessageEntity>, title: String): Boolean {
+        val session = getSessionById(sessionId) ?: return false
+        if (session.isArchived) return false
+        insertMessages(messages)
+        val timestamp = messages.last().timestamp
+        if (session.title == "New Chat" || session.title.isBlank()) renameSession(sessionId, title, timestamp)
+        else updateSessionTimestamp(sessionId, timestamp)
+        return true
+    }
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertLegacyMessages(messages: List<ChatMessageEntity>)
 

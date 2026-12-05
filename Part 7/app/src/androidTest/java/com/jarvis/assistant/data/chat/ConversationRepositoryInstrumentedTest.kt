@@ -61,6 +61,30 @@ class ConversationRepositoryInstrumentedTest {
     }
 
     @Test
+    fun standaloneTextTurnKeepsActualQuestionAndReplyTogether() = runBlocking {
+        val repository = ConversationRepository(database.chatDao())
+        val session = repository.prepareTextChatSession()
+        assertTrue(repository.appendTextChatTurn(session, "Who is Tony Stark?", "Iron Man's civilian identity."))
+        val messages = repository.getMessages(session)
+        assertEquals(listOf("USER", "ASSISTANT"), messages.map { it.role })
+        assertEquals(listOf("Who is Tony Stark?", "Iron Man's civilian identity."), messages.map { it.content })
+        assertEquals("Who is Tony Stark?", repository.getSession(session)?.title)
+    }
+
+    @Test
+    fun standaloneReplyCannotLandInReplacementOrClearedChat() = runBlocking {
+        val repository = ConversationRepository(database.chatDao())
+        val original = repository.prepareTextChatSession()
+        val replacement = repository.startNewSession().id
+        assertFalse(repository.appendTextChatTurn(original, "Old question", "Late reply"))
+        assertTrue(repository.getMessages(original).isEmpty())
+        assertTrue(repository.getMessages(replacement).isEmpty())
+        repository.clearAllConversationData()
+        assertFalse(repository.appendTextChatTurn(replacement, "Old replacement", "Late reply"))
+        assertTrue(repository.getActiveSessionsFlow().first().isEmpty())
+    }
+
+    @Test
     fun historicalTurnImportIsIdempotentAcrossRetries() = runBlocking {
         val repository = ConversationRepository(database.chatDao())
         val session = repository.createNewSession("Imported history")

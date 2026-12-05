@@ -5,7 +5,13 @@
     <string name="phase2_chat_greeting">How can I help you today?</string>
     <string name="phase2_chat_input">Message JARVIS</string>
     <string name="phase2_chat_latest">Jump to latest message</string>
-    <string name="phase2_chat_offline">Start a Voice session to send this message. Your draft stays here.</string>
+    <string name="phase2_chat_offline">Set up Gemini in Settings for text chat, or open Voice. Your draft stays here.</string>
+    <string name="phase2_chat_text_ready">Text-only with Gemini. No microphone or chat history is sent.</string>
+    <string name="phase2_chat_text_sending">Waiting for a text reply from Gemini…</string>
+    <string name="phase2_chat_attachment_live">Start a Voice session to send the attachment. Your draft stays here.</string>
+    <string name="phase2_chat_text_failed">Text reply unavailable. Check your connection and Gemini setup. Your draft is still here.</string>
+    <string name="phase2_chat_text_too_long">Text chat accepts up to 8,000 characters. Your draft is still here.</string>
+    <string name="phase2_chat_text_session_changed">The chat changed before the reply could be saved. Your draft is still here.</string>
     <string name="phase2_chat_confirm_new">Start a new chat? Previous messages stay in history.</string>
     <string name="phase2_chat_new_error">Could not start a new chat. Your history is still saved.</string>
     <string name="phase2_chat_remove_attachment">Remove attachment</string>
