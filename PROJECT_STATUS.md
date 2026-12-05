@@ -1,3 +1,12 @@
+# Current status: Maya parity track
+
+**Source baseline:** Part 7 at `2c43aa8`. **Target:** December 25, 2026, not a guaranteed release. See [Maya → JARVIS parity baseline](MAYA_JARVIS_PARITY_MATRIX.md) for statuses and test gates distinct from the historical phases below.
+
+- **Completed evidence:** source-linked [UI evidence](https://github.com/levinhocall/Jarvis-os/actions/runs/47561181530) and [lint/JVM](https://github.com/levinhocall/Jarvis-os/actions/runs/47561181515) passed at the baseline. Actual emulator screenshots were reviewed; Chat's provider setup path and wide Home spacing remain follow-ups. The prior [Android runtime](https://github.com/levinhocall/Jarvis-os/actions/runs/47531213144) at `fd1db30` verified the debug APK signature and mic-free Send with a test reply (72 passed, 5 skipped in the primary suite).
+- **Current implementation:** typed wake mic revocation fails closed instead of entering the retry loop; recoverable interruptions retain the three-attempt budget. Three focused host Kotlin/JUnit policy tests passed. Service-level Android CI and real-device wake behavior are not yet verified for this candidate.
+- **Active next:** finish the dispatcher inventory; make Gemini setup discoverable directly from Chat without starting the mic; verify Android wake/Chat and capture updated UI evidence.
+- **Pending/blocked:** no live Gemini result or real-phone voice benchmark; no verified production host or release signing. No final APK. No claimed full parity.
+
 # Phase 1 status
 
 The active review extends PR #17 from commit `38000d3f`. Part 7 is the release target. The seven tutorial directories remain independently buildable projects.

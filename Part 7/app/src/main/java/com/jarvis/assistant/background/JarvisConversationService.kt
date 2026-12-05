@@ -33,9 +33,11 @@ import org.json.JSONObject
 import org.vosk.Recognizer
 import org.vosk.android.RecognitionListener as VoskRecognitionListener
 import org.vosk.android.SpeechService
+import com.jarvis.assistant.audio.AudioCaptureFailure
 import com.jarvis.assistant.audio.AudioPlayer
 import com.jarvis.assistant.audio.AudioRecorder
 import com.jarvis.assistant.audio.VoiceFlightRecorder
+import com.jarvis.assistant.audio.wake.WakeCaptureRecovery
 import com.jarvis.assistant.data.model.*
 import com.jarvis.assistant.network.GeminiLiveWebSocket
 import com.jarvis.assistant.ui.home.MainActivity
@@ -4016,7 +4018,7 @@ class JarvisConversationService : Service() {
 
     private fun enterStandby(announce: Boolean = false) {
         if (_isStandby.value) return
-        wakeFailures = 0
+        wakeCaptureRecovery.reset()
         wakeOwnershipWaitUsed = false
         if (!microphoneForegroundReady) {
             _liveError.value = JarvisLiveError(
@@ -4056,7 +4058,7 @@ class JarvisConversationService : Service() {
         set(value) { field = value; com.jarvis.assistant.audio.wake.WakeDiagnostics.testChanged(value) }
     private var wakeRecoveryJob: Job? = null
     private var wakeLockRenewalJob: Job? = null
-    private var wakeFailures = 0
+    private val wakeCaptureRecovery = WakeCaptureRecovery()
     private var wakeModelJob: Job? = null
     private var wakeOwnershipWaitJob: Job? = null
     private var wakeOwnershipWaitUsed = false
@@ -4183,7 +4185,7 @@ class JarvisConversationService : Service() {
         }
     }
 
-    private fun recoverWakeListener(error: Exception?) {
+    private fun recoverWakeListener(error: Exception?, captureFailure: AudioCaptureFailure? = null) {
         if (!_isStandby.value || wakeRecoveryJob?.isActive == true) return
         wakeRecoveryJob = serviceScope.launch(Dispatchers.Main) {
             if (!closeWakeCapture()) {
@@ -4191,13 +4193,26 @@ class JarvisConversationService : Service() {
                 return@launch
             }
             com.jarvis.assistant.audio.wake.WakeDiagnostics.captureChanged(false)
-            if (!PermissionHelper.hasRecordAudioPermission(this@JarvisConversationService) || error is SecurityException || ++wakeFailures > 3) {
-                fullStop()
-                com.jarvis.assistant.audio.wake.WakeDiagnostics.update("Microphone unavailable. Check permission/privacy switch and restart from Wake Word.")
-                return@launch
+            when (val decision = wakeCaptureRecovery.afterFailure(
+                hasPermission = PermissionHelper.hasRecordAudioPermission(this@JarvisConversationService),
+                failure = captureFailure,
+                securityError = error is SecurityException
+            )) {
+                WakeCaptureRecovery.Decision.PermissionBlocked -> {
+                    fullStop()
+                    com.jarvis.assistant.audio.wake.WakeDiagnostics.update("Wake microphone access was blocked. Restore microphone permission or the privacy switch, then restart listening.")
+                    return@launch
+                }
+                WakeCaptureRecovery.Decision.Exhausted -> {
+                    fullStop()
+                    com.jarvis.assistant.audio.wake.WakeDiagnostics.update("Microphone unavailable after retries. Restart listening from Wake Word to try again.")
+                    return@launch
+                }
+                is WakeCaptureRecovery.Decision.Retry -> {
+                    com.jarvis.assistant.audio.wake.WakeDiagnostics.update("Microphone interrupted; retry ${decision.attempt} of 3")
+                    delay(decision.delayMs)
+                }
             }
-            com.jarvis.assistant.audio.wake.WakeDiagnostics.update("Microphone interrupted; retry $wakeFailures of 3")
-            delay(1000L shl (wakeFailures - 1))
             wakeRecoveryJob = null
             if (_isStandby.value) startWakeListening()
         }
@@ -4241,9 +4256,11 @@ class JarvisConversationService : Service() {
                         }
                     }
                 }
-                recorder.onCaptureFailure = { serviceScope.launch(Dispatchers.Main) {
-                    if (generation == neuralWakeGeneration) recoverWakeListener(null)
-                } }
+                recorder.onCaptureFailure = { failure ->
+                    serviceScope.launch(Dispatchers.Main) {
+                        if (generation == neuralWakeGeneration) recoverWakeListener(null, failure)
+                    }
+                }
                 withContext(Dispatchers.Main) {
                     if (generation == neuralWakeGeneration && _isStandby.value && !wakeStopping) {
                         neuralWakePipeline = loaded; neuralWakeRecorder = recorder; adopted = true
