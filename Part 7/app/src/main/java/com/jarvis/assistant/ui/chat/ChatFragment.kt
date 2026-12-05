@@ -42,6 +42,9 @@ import kotlinx.coroutines.withContext
 /** In-memory draft survives configuration changes without persisting private text to disk. */
 class ChatComposerState : ViewModel() {
     var draft: String = ""
+
+    // In-process override for disposable UI fixtures; normal app launches use the real provider.
+    internal var standaloneTextReplyOverride: (suspend (String) -> String)? = null
 }
 
 class ChatFragment : Fragment() {
@@ -51,6 +54,8 @@ class ChatFragment : Fragment() {
     private var attachmentJob: Job? = null
     private var readyToSend = false
     private var textProviderConfigured = false
+    private fun canSendStandaloneText() =
+        textProviderConfigured || composerState.standaloneTextReplyOverride != null
     private var sendingText = false
     private val composerState by lazy { ViewModelProvider(requireActivity())[ChatComposerState::class.java] }
 
@@ -185,7 +190,7 @@ class ChatFragment : Fragment() {
     private fun refreshComposer() {
         val b = _binding ?: return
         val hasContent = !b.etMessageInput.text.isNullOrBlank() || pendingAttachment != null
-        val standaloneAvailable = textProviderConfigured && pendingAttachment == null
+        val standaloneAvailable = canSendStandaloneText() && pendingAttachment == null
         val showConnect = hasContent && !readyToSend && !standaloneAvailable && !sendingText
         b.tvChatSubtitle.isVisible = !readyToSend || sendingText
         b.tvChatSubtitle.setText(when {
@@ -227,7 +232,7 @@ class ChatFragment : Fragment() {
             JarvisConversationService.connectionStatus.value != "LIVE"
         ) {
             readyToSend = false
-            if (attachment == null && textProviderConfigured) sendStandaloneText(text)
+            if (attachment == null && canSendStandaloneText()) sendStandaloneText(text)
             else refreshComposer()
             return
         }
@@ -251,6 +256,7 @@ class ChatFragment : Fragment() {
         val app = JarvisApp.instance
         // Leave the current draft in place until both the network reply and local history write succeed.
         val draft = composerState.draft
+        val fixtureReply = composerState.standaloneTextReplyOverride
         sendingText = true
         refreshComposer()
         viewLifecycleOwner.lifecycleScope.launch {
@@ -258,7 +264,8 @@ class ChatFragment : Fragment() {
                 val saved = withContext(Dispatchers.IO) {
                     val repository = app.conversationRepository
                     val sessionId = repository.prepareTextChatSession()
-                    val reply = StandaloneTextChatClient(app.preferences).reply(text)
+                    val reply = if (fixtureReply == null) StandaloneTextChatClient(app.preferences).reply(text)
+                    else fixtureReply(text)
                     repository.appendTextChatTurn(sessionId, text, reply)
                 }
                 if (_binding !== b) return@launch

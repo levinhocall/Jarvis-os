@@ -313,9 +313,20 @@ class PhaseTwoEvidenceInstrumentedTest {
             }
         }
 
+        fun captureIdleVoice(themeSuffix: String) {
+            val voice = Intent(context, VoiceModeActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+            val suffix = if (themeSuffix.isBlank()) "" else "-$themeSuffix"
+            // The evidence run has no provider key and never taps Start.
+            ActivityScenario.launch<VoiceModeActivity>(voice).use {
+                collectWindowFrames(appLaunchFrameRows, "voice-idle$suffix", it) { frame("voice$suffix") }
+            }
+        }
+
         val previousTheme = prefs.appTheme
         val previousNightMode = AppCompatDelegate.getDefaultNightMode()
         captureHomeAndChat("", default = true)
+        captureIdleVoice("")
         try {
             for (theme in listOf("light", "amoled")) {
                 instrumentation.runOnMainSync {
@@ -323,6 +334,7 @@ class PhaseTwoEvidenceInstrumentedTest {
                     ThemeManager.applyNightPreference(theme)
                 }
                 captureHomeAndChat(theme)
+                captureIdleVoice(theme)
             }
         } finally {
             instrumentation.runOnMainSync {
@@ -340,12 +352,6 @@ class PhaseTwoEvidenceInstrumentedTest {
         }
         publish("emulator-launch-observations.txt", "text/plain") { it.write(observations.toByteArray(Charsets.UTF_8)) }
 
-        val voice = Intent(context, VoiceModeActivity::class.java)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-        // Capture genuine idle voice. The test does not tap Start or configure a provider.
-        ActivityScenario.launch<VoiceModeActivity>(voice).use {
-            collectWindowFrames(appLaunchFrameRows, "voice-idle", it) { frame("voice") }
-        }
         val memory = Intent(context, MemoryActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
         ActivityScenario.launch<MemoryActivity>(memory).use {
