@@ -22,6 +22,7 @@
     <string name="private_tasks_cancel_not_applied">No cancellation was applied. Server status: %1$s</string>
     <string name="private_tasks_database_readable">Check passed: the server read its memory database.</string>
     <string name="private_tasks_recovery_pending">An earlier request was not confirmed. Enter the token and retry the same server address to reuse its request key.</string>
+    <string name="private_tasks_saved_task_other_origin">This saved task belongs to another server. Use the original HTTPS address or enter a different task ID.</string>
     <string name="private_tasks_recovery_other_origin">An unconfirmed request belongs to another server. Retry on the original server or discard its saved retry key first.</string>
     <string name="private_tasks_ack_write_failed">The server returned a task ID, but this phone could not save it. Keep the displayed ID to check status.</string>
     <string name="private_tasks_discard_key">Discard saved retry key</string>

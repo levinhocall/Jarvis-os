@@ -96,7 +96,7 @@ class PrivateTasksActivity : DirectiveActivity() {
         }
         buttons += action(getString(R.string.private_tasks_check)) {
             execute { client, bearer, host, id ->
-                requireTaskOrigin(host, id)
+                if (!canUseTaskOrigin(host, id)) return@execute
                 val task = client.getTask(bearer, id)
                 remember(host, task)
                 render(task)
@@ -104,7 +104,7 @@ class PrivateTasksActivity : DirectiveActivity() {
         }
         buttons += action(getString(R.string.private_tasks_cancel)) {
             execute { client, bearer, host, id ->
-                requireTaskOrigin(host, id)
+                if (!canUseTaskOrigin(host, id)) return@execute
                 val result = client.cancelTask(bearer, id)
                 remember(host, result.task)
                 status.text = getString(
@@ -185,10 +185,14 @@ class PrivateTasksActivity : DirectiveActivity() {
         }
     }
 
-    private fun requireTaskOrigin(host: String, id: String) {
-        if (id == state.getString("task_id", null)) {
-            require(PrivateTaskClient.sameOrigin(state.getString("origin", null), host))
+    private fun canUseTaskOrigin(host: String, id: String): Boolean {
+        if (id == state.getString("task_id", null) &&
+            !PrivateTaskClient.sameOrigin(state.getString("origin", null), host)
+        ) {
+            status.setText(R.string.private_tasks_saved_task_other_origin)
+            return false
         }
+        return true
     }
 
     private fun remember(host: String, task: PrivateTask) {

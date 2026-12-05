@@ -18,10 +18,14 @@ import com.jarvis.assistant.ui.directives.PrivateTasksActivity
 import java.io.ByteArrayInputStream
 import java.security.KeyStore
 import java.security.cert.CertificateFactory
+import java.util.concurrent.atomic.AtomicInteger
 import javax.net.ssl.SSLContext
 import javax.net.ssl.TrustManagerFactory
 import javax.net.ssl.X509TrustManager
+import okhttp3.Call
 import okhttp3.OkHttpClient
+import okhttp3.Request
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -37,6 +41,13 @@ class PrivateTaskFlowInstrumentedTest {
         val token = checkNotNull(args.getString("jarvisPrivateToken"))
         val certificate = Base64.decode(checkNotNull(args.getString("jarvisPrivateCertificate")), Base64.DEFAULT)
         val transport = fixtureTransport(certificate)
+        val calls = AtomicInteger()
+        val countedTransport = object : Call.Factory {
+            override fun newCall(request: Request): Call {
+                calls.incrementAndGet()
+                return transport.newCall(request)
+            }
+        }
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val preferenceName = "private_task_diagnostic_instrumentation"
         val preferences = context.getSharedPreferences(preferenceName, Context.MODE_PRIVATE)
@@ -45,7 +56,7 @@ class PrivateTaskFlowInstrumentedTest {
             ActivityScenario.launch(PrivateTasksActivity::class.java).use { scenario ->
                 scenario.onActivity { screen ->
                     screen.fixtureState = preferences
-                    screen.clientFactory = { origin -> PrivateTaskClient(origin, transport) }
+                    screen.clientFactory = { origin -> PrivateTaskClient(origin, countedTransport) }
                     val root = screen.window.decorView
                     edit(root, screen.getString(R.string.private_tasks_origin)).setText(host)
                     edit(root, screen.getString(R.string.private_tasks_token)).setText("_$token")
@@ -80,6 +91,19 @@ class PrivateTaskFlowInstrumentedTest {
                     preferences.getString("task_id", null)?.matches(Regex("[0-9a-f]{32}")) == true)
                 assertTrue("The acknowledged request left a recovery key", !preferences.contains("pending_key"))
                 assertTrue("The owner token was saved", preferences.all.values.none { it == token || it == "_$token" })
+                val savedState = preferences.all
+                val beforeWrongOrigin = calls.get()
+                scenario.onActivity { screen ->
+                    val root = screen.window.decorView
+                    val otherPort = if (host.endsWith(":1")) 2 else 1
+                    edit(root, screen.getString(R.string.private_tasks_origin)).setText("https://127.0.0.1:$otherPort")
+                    for (action in listOf(R.string.private_tasks_check, R.string.private_tasks_cancel)) {
+                        click(root, screen.getString(action))
+                        assertTrue(contains(root, screen.getString(R.string.private_tasks_saved_task_other_origin)))
+                    }
+                }
+                assertEquals("A saved task request crossed to another origin", beforeWrongOrigin, calls.get())
+                assertEquals("Blocked requests changed the saved task", savedState, preferences.all)
             }
         } finally {
             context.deleteSharedPreferences(preferenceName)
