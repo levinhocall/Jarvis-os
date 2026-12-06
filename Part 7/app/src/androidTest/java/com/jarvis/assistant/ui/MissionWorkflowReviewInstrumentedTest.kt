@@ -14,12 +14,16 @@ import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
 import com.jarvis.assistant.JarvisApp
 import com.jarvis.assistant.R
+import com.jarvis.assistant.automation.accessibility.JarvisAccessibilityService
 import com.jarvis.assistant.automation.macro.MacroCompiler
 import com.jarvis.assistant.automation.mission.MissionEngine
+import com.jarvis.assistant.automation.mission.MissionOverallStatus
+import com.jarvis.assistant.automation.mission.MissionStepStatus
 import com.jarvis.assistant.ui.directives.MissionDeskActivity
 import java.util.UUID
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -90,6 +94,57 @@ class MissionWorkflowReviewInstrumentedTest {
         }
     }
 
+    @Test fun explicitlyStartingSavedWorkflowVerifiesBothFixtureLaunches() {
+        assumeTrue("Only run with the isolated CI fixture apps",
+            InstrumentationRegistry.getArguments().getString("jarvisReplayFixture") == "true")
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val library = (context.applicationContext as JarvisApp).preferences.savedWorkflows
+        val first = "com.example.jarvis.replay.alpha"
+        val second = "com.example.jarvis.replay.beta"
+        val expected = listOf(first, second)
+        val name = "Replay fixture ${UUID.randomUUID()}"
+        val json = """
+            {"name":"$name","steps":[
+                {"tool":"open_app","arguments":{"app_name":"$first","package_name":"$first"}},
+                {"tool":"open_app","arguments":{"app_name":"$second","package_name":"$second"}}
+            ]}
+        """.trimIndent()
+
+        waitFor("accessibility service in disposable emulator") { JarvisAccessibilityService.instance != null }
+        expected.forEach { target ->
+            assertTrue("Missing fixture launch activity: $target",
+                context.packageManager.getLaunchIntentForPackage(target) != null)
+        }
+        try {
+            library.save(json)
+            val saved = checkNotNull(library.findByName(name))
+            ActivityScenario.launch<MissionDeskActivity>(MissionDeskActivity.reviewIntent(context, saved.id)).use { scenario ->
+                inDialog(scenario, "saved workflow Start button") { dialog ->
+                    val preview = dialog.findViewById<TextView>(android.R.id.message)?.text?.toString()
+                        ?: return@inDialog false
+                    if (!expected.all { preview.contains(it) }) return@inDialog false
+                    click(dialog, android.R.id.button1, context.getString(R.string.workflow_start))
+                }
+                waitFor("terminal result for fixture workflow", timeoutMs = 20_000) {
+                    val mission = MissionEngine.activeMission.value
+                    mission?.goal == name && mission.status in setOf(
+                        MissionOverallStatus.COMPLETED, MissionOverallStatus.PARTIALLY_COMPLETED,
+                        MissionOverallStatus.FAILED, MissionOverallStatus.CANCELLED,
+                        MissionOverallStatus.UNVERIFIED, MissionOverallStatus.PAUSED,
+                        MissionOverallStatus.WAITING_FOR_APPROVAL, MissionOverallStatus.CLARIFICATION_REQUIRED,
+                    )
+                }
+                val mission = checkNotNull(MissionEngine.activeMission.value)
+                assertEquals(mission.outcomeSummary, MissionOverallStatus.COMPLETED, mission.status)
+                assertEquals(List(2) { MissionStepStatus.COMPLETED }, mission.steps.map { it.status })
+                assertTrue(mission.steps.all { it.verificationEvidence?.isVerified == true })
+                assertEquals(expected, mission.steps.map { it.verificationEvidence?.observedAppPackage })
+            }
+        } finally {
+            library.findByName(name)?.let { library.delete(it) }
+        }
+    }
+
     private fun inDialog(
         scenario: ActivityScenario<MissionDeskActivity>,
         description: String,
@@ -119,8 +174,8 @@ class MissionWorkflowReviewInstrumentedTest {
         }
     }
 
-    private fun waitFor(description: String, predicate: () -> Boolean) {
-        val deadline = SystemClock.elapsedRealtime() + 8_000
+    private fun waitFor(description: String, timeoutMs: Long = 8_000, predicate: () -> Boolean) {
+        val deadline = SystemClock.elapsedRealtime() + timeoutMs
         do {
             if (predicate()) return
             SystemClock.sleep(75)

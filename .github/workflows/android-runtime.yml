@@ -74,6 +74,9 @@ jobs:
           ./gradlew :app:connectedDebugAndroidTest --no-daemon \
             -Pandroid.testInstrumentationRunnerArguments.class=com.jarvis.assistant.vision.ScreenCaptureRevocationTest \
             -Pandroid.testInstrumentationRunnerArguments.jarvisSyntheticProjection=true
+      - name: Verify explicitly started workflow across two disposable apps
+        working-directory: 'Part 7'
+        run: bash scripts/verify-mission-workflow-replay.sh
       - name: Verify private HTTPS task from the Android screen
         working-directory: 'Part 7'
         run: bash scripts/verify-private-task-ui.sh
