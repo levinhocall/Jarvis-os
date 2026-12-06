@@ -41,6 +41,9 @@ class MissionWorkflowReviewInstrumentedTest {
             ]}
         """.trimIndent()
 
+        val expectedPackages = listOf(first, second)
+        assertEquals(expectedPackages, MacroCompiler.compile(json).steps.map { it.parameters["package_name"] })
+
         try {
             var missionIdBeforeSave: String? = null
             ActivityScenario.launch<MissionDeskActivity>(Intent(context, MissionDeskActivity::class.java)).use { scenario ->
@@ -51,31 +54,34 @@ class MissionWorkflowReviewInstrumentedTest {
                         .filterIsInstance<Button>().first { it.text.toString() == newLabel }
                     assertTrue(entry.performClick())
                 }
-                inDialog(scenario) { dialog ->
+                inDialog(scenario, "workflow editor") { dialog ->
                     val editor = descendants(dialog).filterIsInstance<EditText>().firstOrNull()
                         ?: return@inDialog false
                     editor.setText(json)
-                    click(dialog, context.getString(R.string.workflow_review))
+                    click(dialog, android.R.id.button1, context.getString(R.string.workflow_review))
                 }
-                inDialog(scenario) { dialog -> click(dialog, context.getString(R.string.workflow_save)) }
+                inDialog(scenario, "review Save button") { dialog ->
+                    click(dialog, android.R.id.button3, context.getString(R.string.workflow_save))
+                }
                 waitFor("saved workflow") { library.findByName(name) != null }
                 assertEquals(missionIdBeforeSave, MissionEngine.activeMission.value?.missionId)
             }
 
             val saved = checkNotNull(library.findByName(name))
-            assertEquals(listOf(first, second), MacroCompiler.compile(saved.json).steps.map {
+            assertEquals(expectedPackages, MacroCompiler.compile(saved.json).steps.map {
                 it.parameters["package_name"]
             })
             ActivityScenario.launch<MissionDeskActivity>(MissionDeskActivity.reviewIntent(context, saved.id)).use { scenario ->
-                inDialog(scenario) { dialog ->
-                    val message = dialog.findViewById<TextView>(android.R.id.message)?.text?.toString().orEmpty()
+                inDialog(scenario, "saved-workflow review") { dialog ->
+                    val message = dialog.findViewById<TextView>(android.R.id.message)?.text?.toString()
+                        ?: return@inDialog false
+                    if (!message.contains(first)) return@inDialog false
                     assertTrue("Both pinned destinations must be shown in order",
                         message.indexOf(first) >= 0 && message.indexOf(second) > message.indexOf(first))
                     assertTrue("Reopening should offer a separate, explicit Start action",
-                        descendants(dialog).filterIsInstance<Button>().any {
-                            it.text.toString() == context.getString(R.string.workflow_start)
-                        })
-                    click(dialog, context.getString(android.R.string.cancel))
+                        dialog.findViewById<Button>(android.R.id.button1)?.text?.toString()
+                            .equals(context.getString(R.string.workflow_start), ignoreCase = true))
+                    click(dialog, android.R.id.button2, context.getString(android.R.string.cancel))
                 }
                 assertEquals(missionIdBeforeSave, MissionEngine.activeMission.value?.missionId)
             }
@@ -84,21 +90,27 @@ class MissionWorkflowReviewInstrumentedTest {
         }
     }
 
-    private fun inDialog(scenario: ActivityScenario<MissionDeskActivity>, operate: (View) -> Boolean) {
-        waitFor("workflow dialog") {
+    private fun inDialog(
+        scenario: ActivityScenario<MissionDeskActivity>,
+        description: String,
+        operate: (View) -> Boolean,
+    ) {
+        waitFor(description) {
             var operated = false
             scenario.onActivity { activity ->
-                val top = WindowInspector.getGlobalWindowViews().asReversed()
-                    .firstOrNull { it !== activity.window.decorView && it.isShown && it.hasWindowFocus() }
-                operated = top?.let(operate) == true
+                // The IME can hold window focus even when a dialog and its actions are visible.
+                operated = WindowInspector.getGlobalWindowViews().asReversed().any { window ->
+                    window !== activity.window.decorView && window.isShown && operate(window)
+                }
             }
             operated
         }
     }
 
-    private fun click(root: View, text: String): Boolean = descendants(root).filterIsInstance<Button>()
-        .firstOrNull { it.isShown && it.text.toString().equals(text, ignoreCase = true) }
-        ?.performClick() == true
+    private fun click(root: View, id: Int, label: String): Boolean =
+        root.findViewById<Button>(id)
+            ?.takeIf { it.isShown && it.isEnabled && it.text.toString().equals(label, ignoreCase = true) }
+            ?.performClick() == true
 
     private fun descendants(view: View): Sequence<View> = sequence {
         yield(view)
