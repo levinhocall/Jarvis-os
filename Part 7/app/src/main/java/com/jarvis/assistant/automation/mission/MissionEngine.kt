@@ -1841,7 +1841,11 @@ object MissionEngine {
                 val command = step.parameters["command"] as? String ?: ""
                 val reflex = com.jarvis.assistant.automation.reflex.OfflineReflexExecutor.tryExecuteReflex(command, context, null)
                 if (reflex.handled && reflex.succeeded) {
-                    Pair(true, MissionVerificationEvidence(EvidenceType.DEVICE_SETTING_VERIFIED, true, reflex.spokenResponse))
+                    val isNavigationRequest = reflex.actionName == "open_app"
+                    Pair(true, MissionVerificationEvidence(
+                        if (isNavigationRequest) EvidenceType.UNVERIFIED else EvidenceType.DEVICE_SETTING_VERIFIED,
+                        !isNavigationRequest, reflex.spokenResponse
+                    ))
                 } else {
                     Pair(false, MissionVerificationEvidence(EvidenceType.UNVERIFIED, false, "Device setting command could not be matched or verified."))
                 }
@@ -1855,12 +1859,12 @@ object MissionEngine {
                     is AppLauncher.OpenAppResult.Success -> {
                         delay(500)
                         val activePackage = JarvisAccessibilityService.instance?.getActiveRootNode()?.packageName?.toString()
-                        val verified = activePackage == result.app.packageName
-                        Pair(verified, MissionVerificationEvidence(
-                            EvidenceType.UI_STATE_CHANGE, verified,
-                            if (verified) "Foreground package verified: ${result.app.packageName}."
-                            else "Launch was requested for ${result.app.packageName}, but foreground state could not be verified."
-                        ))
+                        foregroundLaunchEvidence(
+                            dispatched = true, expectedPackage = result.app.packageName, observedPackage = activePackage,
+                            verifiedMessage = "Foreground package verified: ${result.app.packageName}.",
+                            unverifiedMessage = "Launch was requested for ${result.app.packageName}, but foreground state could not be verified.",
+                            rejectedMessage = "Android did not dispatch the requested app."
+                        )
                     }
                     is AppLauncher.OpenAppResult.MultipleFound -> Pair(false, MissionVerificationEvidence(
                         EvidenceType.UNVERIFIED, false,
@@ -1916,12 +1920,12 @@ object MissionEngine {
                 val launched = runCatching { context.startActivity(intent); true }.getOrDefault(false)
                 delay(600)
                 val activePackage = JarvisAccessibilityService.instance?.getActiveRootNode()?.packageName?.toString()
-                val verified = launched && expectedHomePackage != null && activePackage == expectedHomePackage
-                Pair(verified, MissionVerificationEvidence(
-                    EvidenceType.UI_STATE_CHANGE, verified,
-                    if (verified) "Android home launcher foreground state verified."
-                    else "Home intent was dispatched, but launcher foreground state was not verified."
-                ))
+                foregroundLaunchEvidence(
+                    dispatched = launched, expectedPackage = expectedHomePackage, observedPackage = activePackage,
+                    verifiedMessage = "Android home launcher foreground state verified.",
+                    unverifiedMessage = "Home intent was dispatched, but launcher foreground state was not verified.",
+                    rejectedMessage = "Android did not dispatch the Home intent."
+                )
             }
 
             "youtube_play" -> {
@@ -2196,4 +2200,21 @@ object MissionEngine {
             ))
         }
     }
+}
+
+/** A dispatched launch may have changed state even before a foreground observation catches up. */
+internal fun foregroundLaunchEvidence(
+    dispatched: Boolean, expectedPackage: String?, observedPackage: String?,
+    verifiedMessage: String, unverifiedMessage: String, rejectedMessage: String,
+): Pair<Boolean, MissionVerificationEvidence> {
+    val verified = dispatched && !expectedPackage.isNullOrBlank() && expectedPackage == observedPackage
+    return dispatched to MissionVerificationEvidence(
+        if (verified) EvidenceType.UI_STATE_CHANGE else EvidenceType.UNVERIFIED,
+        verified,
+        when {
+            verified -> verifiedMessage
+            dispatched -> unverifiedMessage
+            else -> rejectedMessage
+        },
+    )
 }

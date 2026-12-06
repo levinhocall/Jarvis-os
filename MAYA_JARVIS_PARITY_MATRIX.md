@@ -33,6 +33,10 @@ JARVIS source baseline: [`2c43aa8`](https://github.com/levinhocall/Jarvis-os/com
 | 23 · Performance | Screen frame backpressure and adaptive orb; no physical benchmarks from static audit | Partial. Measure and improve before claiming advantage. | Repeatable CPU/GPU/RAM/latency/power/thermal/endurance results. |
 | 24 · Production | Prior debug APK, emulator tests and signature verification | Pending. No final production-signed APK, platform upgrade proof or live service release. | Authorized signing, in-place upgrade, final test matrix and direct verified APK. |
 
+## Phase A update: Android action scope
+
+First batch: native Wi-Fi/Bluetooth settings navigation; accepted app or Home launch is distinguished from verified foreground state; model-facing screen labels are bounded and treated as untrusted. These are scoped improvements, not broad Maya cross-app parity. See [Phase A implementation and remaining gates](A_AUTOMATION_COMPLETION_REPORT.md).
+
 ## Dispatcher inventory
 
 [All 308 catalog rows](Part%207/docs/parity/MAYA_TOOL_INVENTORY.md) mapped in a first source pass. Exact-source observations and bounded analogues are not runtime parity; unverified rows are not claims of absence.

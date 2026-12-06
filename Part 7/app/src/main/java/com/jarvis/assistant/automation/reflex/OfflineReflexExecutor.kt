@@ -9,6 +9,7 @@ import android.os.BatteryManager
 import android.os.Build
 import android.util.Log
 import com.jarvis.assistant.automation.phone.PhoneControlManager
+import com.jarvis.assistant.automation.phone.SystemSettingsDestination
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -144,6 +145,11 @@ object OfflineReflexExecutor {
             }
         }
 
+        SystemSettingsDestination.commandTarget(clean)?.let { target ->
+            val phone = phoneControlManager ?: PhoneControlManager(context)
+            return actionResult(phone.openApp(target), "open_app")
+        }
+
         // 7. Offline App Launcher Reflex
         val openAppPrefixes = listOf("open ", "kholo ", "launch ")
         val openAppSuffixes = listOf(" kholo", " open karo", " launch karo")
@@ -163,7 +169,7 @@ object OfflineReflexExecutor {
                 if (appName.isNotBlank() && !isCloudSearchQuery(appName)) {
                     val pm = phoneControlManager ?: PhoneControlManager(context)
                     val res = pm.openApp(appName)
-                    return OfflineReflexResult(true, res, "open_app")
+                    return actionResult(res, "open_app")
                 }
             }
         }

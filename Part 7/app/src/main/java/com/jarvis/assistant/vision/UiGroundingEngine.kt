@@ -144,7 +144,7 @@ class UiGroundingEngine {
             }
 
             // Filter out 0-sized or offscreen invisible elements
-            val isVisible = bounds.width() > 5 && bounds.height() > 5
+            val isVisible = node.isVisibleToUser && bounds.width() > 5 && bounds.height() > 5
 
             val isInteractiveOrMeaningful = isVisible && (
                 isClickable || isCheckable || isEditable || isScrollable ||
@@ -500,7 +500,7 @@ class UiGroundingEngine {
     fun extractScreenContext(root: AccessibilityNodeInfo?, elements: List<UiElementInfo>): Pair<String, String> {
         val pkg = root?.packageName?.toString() ?: ""
         val titleCandidate = elements
-            .filter { it.text.isNotBlank() && it.bounds.top in 60..380 && it.bounds.height() in 20..220 && it.text.length in 3..60 }
+            .filter { !it.isEditable && !it.isPassword && it.text.isNotBlank() && it.bounds.top in 60..380 && it.bounds.height() in 20..220 && it.text.length in 3..60 }
             .minByOrNull { it.bounds.top }
             ?.text ?: ""
         return Pair(pkg, titleCandidate)
@@ -515,7 +515,7 @@ class UiGroundingEngine {
         val text = linkedSetOf<String>()
         traverseBoundedTree(node, maxNodes = 32, maxDepth = 4 - depth, maxMillis = 10, depthFirst = true,
             childCount = { it.childCount }, child = { n, i -> n.getChild(i) }, release = ::recycleChild) { child ->
-            if (child !== node && !child.isPassword && text.size < 16) {
+            if (child !== node && child.isVisibleToUser && !child.isPassword && !child.isEditable && text.size < 16) {
                 val label = (child.text ?: child.contentDescription)?.take(160)?.toString()?.trim().orEmpty()
                 if (label.isNotBlank()) text += label
             }
@@ -548,8 +548,9 @@ class UiGroundingEngine {
     fun formatElementsSummary(elements: List<UiElementInfo>, root: AccessibilityNodeInfo? = null): String {
         val sb = StringBuilder()
         val (pkg, title) = extractScreenContext(root, elements)
-        if (pkg.isNotBlank()) sb.append("App: $pkg | ")
-        if (title.isNotBlank()) sb.append("Screen Title: \"$title\"\n") else if (pkg.isNotBlank()) sb.append("\n")
+        sb.appendLine(ScreenObservationText.NOTICE)
+        if (pkg.isNotBlank()) sb.append("App: ${ScreenObservationText.quoted(pkg)} | ")
+        if (title.isNotBlank()) sb.append("Screen Title: ${ScreenObservationText.quoted(title)}\n") else if (pkg.isNotBlank()) sb.append("\n")
 
         sb.append("Visible Elements:\n")
         val meaningful = elements.filter {
@@ -573,22 +574,27 @@ class UiGroundingEngine {
             sb.append("RULE: Do NOT type your generation/creative prompt into the Google search bar! Look at the clickable website result links below and click the matching result to enter the website.\n")
         }
 
-        for (el in meaningful.take(75)) {
-            val label = if (el.isImageOrThumbnail && (el.primaryLabel.isBlank() || el.primaryLabel.contains("ImageView", ignoreCase = true))) {
-                "Image Thumbnail"
-            } else {
-                el.primaryLabel
+        for (el in meaningful.filterNot { it.isPassword }.take(75)) {
+            // Render editable controls as targets without serializing their current field text.
+            val label = when {
+                el.isEditable -> el.contentDescription.ifBlank {
+                    el.viewId.substringAfterLast('/').ifBlank { "Text field" }
+                }
+                el.isImageOrThumbnail && (el.primaryLabel.isBlank() || el.primaryLabel.contains("ImageView", ignoreCase = true)) ->
+                    "Image Thumbnail"
+                else -> el.primaryLabel
             }
+            val quotedLabel = ScreenObservationText.quoted(label)
 
             if (isWebSearchPage && el.isEditable) {
                 sb.append("[#${el.id}] Search / URL Bar (InputField - DO NOT TYPE CREATIVE PROMPTS HERE)\n")
                 continue
             } else if (isWebSearchPage && el.isClickable && !el.isEditable && el.bounds.top > 250 && el.text.isNotBlank()) {
-                sb.append("[#${el.id}] Search Result Link: \"$label\" (Clickable - Tap to open site)\n")
+                sb.append("[#${el.id}] Search Result Link: $quotedLabel (Clickable - Tap to open site)\n")
                 continue
             }
 
-            sb.append("[#${el.id}] $label")
+            sb.append("[#${el.id}] $quotedLabel")
             if (el.isSwitchOrToggle()) {
                 sb.append(" (Switch: ${if (el.isChecked) "ON" else "OFF"})")
             } else if (el.isEditable) {

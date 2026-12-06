@@ -601,8 +601,29 @@ class PhoneControlManager(
     // App Launching (Smart resolution with 100+ aliases)
     // -------------------------------------------------------------
 
+    private fun requestSystemSettings(page: SystemSettingsDestination): String {
+        val failure = "Unable to open Android ${page.displayName} settings on this device."
+        val intent = Intent(page.action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        return try {
+            val handler = context.packageManager
+                .queryIntentActivities(intent, PackageManager.MATCH_SYSTEM_ONLY or PackageManager.MATCH_DEFAULT_ONLY)
+                .map { it.activityInfo }
+                .filter { it.exported }
+                .distinctBy { it.packageName to it.name }
+                .singleOrNull() ?: return failure
+            intent.setClassName(handler.packageName, handler.name)
+            context.startActivity(intent)
+            "Requested Android ${page.displayName} settings. No setting was changed."
+        } catch (_: android.content.ActivityNotFoundException) {
+            failure
+        } catch (_: SecurityException) {
+            failure
+        }
+    }
+
     fun openApp(appNameOrPackage: String): String {
         val clean = appNameOrPackage.trim().lowercase(Locale.ROOT)
+        SystemSettingsDestination.fromTarget(clean)?.let { return requestSystemSettings(it) }
         Log.i(TAG, "openApp called with: '$clean'")
 
         // Check if query is actually a URL or domain: e.g. "open github.com"

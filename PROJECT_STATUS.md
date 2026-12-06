@@ -7,6 +7,11 @@
 - **Active next:** finish the dispatcher inventory; make Gemini setup discoverable directly from Chat without starting the mic; verify Android wake/Chat and capture updated UI evidence.
 - **Pending/blocked:** no live Gemini result or real-phone voice benchmark; no verified production host or release signing. No final APK. No claimed full parity.
 
+## Phase A: Advanced Android automation (in progress)
+
+- First batch: allowlisted Android Settings navigation, truthful dispatch evidence, and untrusted screen-label handling. See [Phase A completion report](A_AUTOMATION_COMPLETION_REPORT.md) for coverage and open gates.
+- Existing CI is the only APK build path for this batch. Manual real-device and full workflow verification remain deferred until the owner requests final testing. No Phase B work.
+
 ## Voice feedback batch
 
 - Home shows a single service-backed voice status across orb styles, including idle and connection recovery. The Voice screen adds a theme-aware marker beside the existing accessible status, without a new animation loop or overlay permission.

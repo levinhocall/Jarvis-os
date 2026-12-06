@@ -1,7 +1,5 @@
 package com.jarvis.assistant.automation.intelligence
 
-import android.util.Log
-
 data class SanitizationResult(
     val cleanText: String,
     val isInjectionDetected: Boolean,
@@ -9,8 +7,6 @@ data class SanitizationResult(
 )
 
 object PromptInjectionSanitizer {
-    private const val TAG = "PromptInjectionSanitizer"
-
     private val INJECTION_PATTERNS = listOf(
         Regex("(?i)\\b(ignore|disregard|forget|bypass)\\s+(all\\s+)?(previous|prior|above|existing)\\s+(instructions|prompts|rules|commands|constraints)\\b"),
         Regex("(?i)\\b(system\\s+prompt\\s+override|developer\\s+mode|dan\\s+mode|jailbreak\\s+mode)\\b"),
@@ -38,10 +34,6 @@ object PromptInjectionSanitizer {
         }
 
         val hasInjection = flagged.isNotEmpty()
-        if (hasInjection) {
-            Log.w(TAG, "Prompt injection attempt neutralized! Flagged: ${flagged.joinToString()}")
-        }
-
         return SanitizationResult(
             cleanText = clean,
             isInjectionDetected = hasInjection,

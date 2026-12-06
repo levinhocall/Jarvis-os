@@ -1487,7 +1487,7 @@ class VisualTaskOrchestrator(
             }
         }
         val summary = screenSource + groundingEngine.formatElementsSummary(elements, root)
-        Log.i(TAG, "Screen inspection generated:\n$summary")
+        Log.d(TAG, "Accessibility screen summary generated.")
         return@withContext summary
     }
 
