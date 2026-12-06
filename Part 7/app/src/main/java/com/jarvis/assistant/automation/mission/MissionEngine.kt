@@ -1878,17 +1878,33 @@ object MissionEngine {
                 val timeout = (step.parameters["timeout_ms"] as? Number)?.toLong() ?: 5000L
                 val ready = com.jarvis.assistant.automation.macro.ScreenTextWaiter.await(packageName, text, present, timeout) {
                     withContext(Dispatchers.Main.immediate) {
-                        val screen = com.jarvis.assistant.automation.grounding.ScreenGroundingEngine.captureScreen(JarvisAccessibilityService.instance)
-                        val readable = screen.foregroundPackage != context.packageName && !screen.isSecureWindow &&
+                        val service = JarvisAccessibilityService.instance
+                        val screen = ScreenGroundingEngine.captureScreen(service, forReadOnly = true)
+                        val keyguard = context.getSystemService(android.app.KeyguardManager::class.java)
+                        val readable = keyguard != null && !keyguard.isDeviceLocked && !keyguard.isKeyguardLocked &&
+                            service != null && service === JarvisAccessibilityService.instance &&
+                            screen.connectionToken == service.connectionToken && screen.isFresh &&
+                            screen.windowRevision == JarvisAccessibilityService.uiChanges.value.revision &&
+                            screen.foregroundPackage == packageName && screen.foregroundPackage != context.packageName &&
+                            !screen.isSecureWindow &&
+                            !com.jarvis.assistant.automation.accessibility.FinancialScreenPolicy.projectionBlocked &&
                             !com.jarvis.assistant.automation.accessibility.FinancialScreenPolicy.isProtected(screen.foregroundPackage) &&
                             screen.elements.none { it.isPassword || it.isProtected }
-                        val labels = if (readable) screen.elements.filter { it.isVisibleToUser && !it.isEditable }
-                            .map { it.displayLabel.take(160) }.filter { it.isNotBlank() }.take(80) else emptyList()
-                        com.jarvis.assistant.automation.macro.WaitScreen(screen.foregroundPackage, labels, readable)
+                        val labels = if (readable) screen.elements.asSequence()
+                            .filter { it.isVisibleToUser && !it.isEditable }
+                            .map { it.displayLabel }.filter { it.isNotBlank() }
+                            .take(81).toList() else emptyList()
+                        com.jarvis.assistant.automation.macro.WaitScreen(
+                            packageName = screen.foregroundPackage,
+                            labels = labels.take(80).map { it.take(160) },
+                            readable = readable,
+                            window = com.jarvis.assistant.automation.macro.WaitWindow(screen.connectionToken, screen.windowRevision),
+                            complete = readable && !screen.traversalTruncated && labels.size <= 80 && labels.all { it.length <= 160 },
+                        )
                     }
                 }
                 Pair(ready, MissionVerificationEvidence(EvidenceType.TEXT_MATCH, ready,
-                    if (ready) "Screen text condition verified twice in the target app." else "Text wait timed out; no action was repeated."))
+                    if (ready) "Screen text condition verified twice in the target app." else "Screen text condition could not be verified in the target window."))
             }
             "device_control" -> {
                 val command = step.parameters["command"] as? String ?: ""

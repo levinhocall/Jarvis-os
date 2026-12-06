@@ -24,13 +24,13 @@ class MacroCompilerTest {
             WaitScreen("com.example.app", emptyList(), false)
         })
         assertFalse(ScreenTextWaiter.await("com.example.app", "Ready", true, 600) {
-            WaitScreen("com.other.app", listOf("Ready"), true)
+            WaitScreen("com.other.app", listOf("Ready"), true, WaitWindow(1, 1), true)
         })
     }
     @Test fun requiresTwoReadableObservationsAndCanCancel() = runTest {
         var reads = 0
         assertTrue(ScreenTextWaiter.await("com.example.app", "Ready", true, 1000) {
-            reads++; WaitScreen("com.example.app", listOf("Ready"), true)
+            reads++; WaitScreen("com.example.app", listOf("Ready"), true, WaitWindow(1, 1))
         })
         assertEquals(2,reads)
         val wait = async { ScreenTextWaiter.await("com.example.app", "Ready", true, 10000) {
