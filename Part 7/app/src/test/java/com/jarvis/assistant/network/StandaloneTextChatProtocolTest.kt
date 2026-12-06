@@ -32,6 +32,18 @@ class StandaloneTextChatProtocolTest {
         assertFalse(reply.contains("Do not show"))
     }
 
+    @Test fun malformedProviderRepliesReturnTheSameSafeError() {
+        val malformed = listOf(
+            "{", "null", "[]", """{"candidates":{}}""", """{"candidates":[null]}""",
+            """{"candidates":[{"content":"unexpected"}]}""",
+            """{"candidates":[{"content":{"parts":{}}}]}"""
+        )
+        malformed.forEach { body ->
+            val failure = assertThrows(IOException::class.java) { StandaloneTextChatProtocol.reply(body) }
+            assertEquals("No text reply was returned.", failure.message)
+        }
+    }
+
     @Test fun rejectsBlankOversizedOrEmptyProviderText() {
         assertThrows(IllegalArgumentException::class.java) { StandaloneTextChatProtocol.request(" ") }
         assertThrows(IllegalArgumentException::class.java) {

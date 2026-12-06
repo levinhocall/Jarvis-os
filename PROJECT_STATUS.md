@@ -7,6 +7,12 @@
 - **Active next:** finish the dispatcher inventory; make Gemini setup discoverable directly from Chat without starting the mic; verify Android wake/Chat and capture updated UI evidence.
 - **Pending/blocked:** no live Gemini result or real-phone voice benchmark; no verified production host or release signing. No final APK. No claimed full parity.
 
+## Current delivery batch
+
+- [Wide Home, Voice and adaptive UI](https://github.com/levinhocall/Jarvis-os/actions/runs/47608875317), [Android runtime](https://github.com/levinhocall/Jarvis-os/actions/runs/47608875376), and [lint/JVM](https://github.com/levinhocall/Jarvis-os/actions/runs/47608875340) passed at `a5c095b`. Before/after Home renders reviewed; no physical-device claim.
+- The Chat parser maps malformed provider responses onto a stable error without surfacing provider content. The local speech scorer adds Unicode character error rate alongside word error rate. The synthetic scorer passed; Kotlin, Android and APK verification for this batch are tracked in exact-commit CI. Real Hinglish accuracy and live Gemini remain unmeasured.
+- Batch related changes and test one exact commit rather than handing out an APK for every small fix. Final production verification and authorized release signing are separate.
+
 # Phase 1 status
 
 The active review extends PR #17 from commit `38000d3f`. Part 7 is the release target. The seven tutorial directories remain independently buildable projects.

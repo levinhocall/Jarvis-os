@@ -35,6 +35,8 @@ jobs:
           git sparse-checkout set --cone "Part 7" ".github"
           git checkout --detach FETCH_HEAD
           test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+      - name: Verify synthetic multilingual speech metrics
+        run: python3 scripts/score-asr.py --self-test
       - name: Verify APK integrity and upgrade preflight fixtures
         env:
           PYTHONDONTWRITEBYTECODE: '1'

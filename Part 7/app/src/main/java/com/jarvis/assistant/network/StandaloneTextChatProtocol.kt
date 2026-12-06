@@ -1,8 +1,10 @@
 package com.jarvis.assistant.network
 
 import com.google.gson.JsonArray
+import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
+import com.google.gson.JsonParseException
 import java.io.IOException
 
 internal object StandaloneTextChatProtocol {
@@ -22,9 +24,15 @@ internal object StandaloneTextChatProtocol {
     }
 
     fun reply(body: String): String {
-        val parts = JsonParser.parseString(body).asJsonObject.getAsJsonArray("candidates")
-            ?.firstOrNull()?.asJsonObject?.getAsJsonObject("content")?.getAsJsonArray("parts")
-            ?: throw IOException("No text reply was returned.")
+        val document = try {
+            JsonParser.parseString(body)
+        } catch (_: JsonParseException) {
+            // Do not attach provider content or parser diagnostics to the user-visible failure.
+            throw noTextReply()
+        }
+        val parts = document.objectOrNull()?.get("candidates").arrayOrNull()
+            ?.firstOrNull().objectOrNull()?.get("content").objectOrNull()?.get("parts").arrayOrNull()
+            ?: throw noTextReply()
         return parts.mapNotNull { part ->
             part.takeIf { it.isJsonObject }?.asJsonObject?.let { obj ->
                 if (obj.get("thought")?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isBoolean }
@@ -32,6 +40,9 @@ internal object StandaloneTextChatProtocol {
                 else obj.get("text")?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isString }?.asString
             }
         }.joinToString("").trim().take(12000).takeIf { it.isNotBlank() }
-            ?: throw IOException("No text reply was returned.")
+            ?: throw noTextReply()
     }
+    private fun JsonElement?.objectOrNull(): JsonObject? = this?.takeIf { it.isJsonObject }?.asJsonObject
+    private fun JsonElement?.arrayOrNull(): JsonArray? = this?.takeIf { it.isJsonArray }?.asJsonArray
+    private fun noTextReply() = IOException("No text reply was returned.")
 }

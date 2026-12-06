@@ -57,7 +57,11 @@ def tally(row):
         if not isinstance(ref, str) or not isinstance(hyp, str):
             raise ValueError("supply both reference and hypothesis strings; empty means silence")
         ref, hyp = words(ref), words(hyp)
-        stats.update(asr_trials=1, reference_words=len(ref), word_errors=edit_distance(ref, hyp))
+        # CER uses normalized Unicode code points, excluding inter-word whitespace.
+        # Indic combining marks are retained; no grapheme-cluster approximation.
+        ref_chars, hyp_chars = "".join(ref), "".join(hyp)
+        stats.update(asr_trials=1, reference_words=len(ref), word_errors=edit_distance(ref, hyp),
+                     reference_characters=len(ref_chars), character_errors=edit_distance(ref_chars, hyp_chars))
     expected, detected = row.get("wake_expected"), row.get("wake_detected")
     if any(v is not None and str(v).strip() for v in (expected, detected)):
         labels = {(True, True): "tp", (True, False): "fn", (False, True): "fp", (False, False): "tn"}
@@ -82,6 +86,9 @@ def metrics(c):
         "word_errors": c["word_errors"],
         "reference_words": c["reference_words"],
         "wer": ratio(c["word_errors"], c["reference_words"]),
+        "character_errors": c["character_errors"],
+        "reference_characters": c["reference_characters"],
+        "cer": ratio(c["character_errors"], c["reference_characters"]),
         "wake": {**{name: c[name] for name in ("tp", "fn", "fp", "tn")},
                  "detection_rate": ratio(c["tp"], c["tp"] + c["fn"]),
                  "false_accept_rate_per_trial": ratio(c["fp"], c["fp"] + c["tn"]),
@@ -103,7 +110,8 @@ def score(rows, dataset):
         total.update(stats)
     if not total:
         raise ValueError("no trials")
-    return {"dataset": dataset, "rates_are_fractions": True, "overall": metrics(total),
+    return {"dataset": dataset, "rates_are_fractions": True,
+            "cer_unit": "normalized_unicode_code_points_excluding_whitespace", "overall": metrics(total),
             "by_language": {key: metrics(value) for key, value in sorted(groups.items())}}
 
 
@@ -139,7 +147,15 @@ def self_test():
     assert out["intent_classification"]["accuracy"] == 0.5
     assert result["by_language"]["en"]["wer"] is None and result["by_language"]["hi"]["wer"] == 0
     assert words("नमस्ते, दु\u200dनिया! Ａ") == ["नमस्ते", "दुनिया", "a"]
-    print("Synthetic scorer self-test passed; no speech recognition accuracy measured.")
+    assert result["by_language"]["hi"]["cer"] == 0
+    assert result["by_language"]["hinglish"]["cer"] == 0
+    assert result["by_language"]["en"]["cer"] is None
+    assert result["by_language"]["en-IN"]["cer"] == 4 / 8
+    _, hindi = tally(dict(language="hi", reference="कि", hypothesis="की"))
+    assert (hindi["reference_characters"], hindi["character_errors"]) == (2, 1)
+    _, silence = tally(dict(language="hi-en", reference="", hypothesis="अ"))
+    assert silence["character_errors"] == 1 and metrics(silence)["cer"] is None
+    print("Synthetic WER/CER scorer self-test passed; no speech recognition accuracy measured.")
 
 
 def main():
