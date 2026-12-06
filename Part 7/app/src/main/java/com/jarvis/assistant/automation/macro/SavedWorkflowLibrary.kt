@@ -28,14 +28,14 @@ internal class SavedWorkflowLibrary(
 
     @Synchronized
     fun save(json: String, previous: SavedWorkflow? = null) {
-        val plan = MacroCompiler.compile(json)
+        val (plan, reviewedJson) = MacroCompiler.compileForStorage(json)
         val entries = list()
         if (previous != null) check(entries.any { it == previous }) { "This workflow changed. Reopen it before saving." }
         require(entries.none { it.id != previous?.id && it.name.equals(plan.name, ignoreCase = true) }) {
             "A saved workflow already has this name."
         }
         require(previous != null || entries.size < MAX_WORKFLOWS) { "The library holds up to $MAX_WORKFLOWS workflows." }
-        val workflow = SavedWorkflow(previous?.id ?: UUID.randomUUID().toString(), plan.name, json)
+        val workflow = SavedWorkflow(previous?.id ?: UUID.randomUUID().toString(), plan.name, reviewedJson)
         persist(listOf(workflow) + entries.filterNot { it.id == workflow.id })
     }
 

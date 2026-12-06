@@ -624,7 +624,7 @@ object MissionEngine {
     ): MissionDefinition {
         val cleanGoal = goal.trim()
         val lower = cleanGoal.lowercase(Locale.ROOT)
-        val youtubeSearch = if ("youtube" in lower) {
+        val youtubeSearch = if (listOf("youtube", "यूट्यूब", "यू ट्यूब").any { it in lower }) {
             com.jarvis.assistant.automation.command.CommandParser.parse(cleanGoal).command as? JarvisCommand.SearchYouTube
         } else null
         val steps = mutableListOf<MissionStep>()
@@ -1186,14 +1186,14 @@ object MissionEngine {
      * Main sequential execution loop.
      */
     private suspend fun executeMission(context: Context?, missionId: String) {
-        var mission = _activeMission.value ?: return
-        if (mission.missionId != missionId) return
-
-        mission = mission.copy(
-            status = MissionOverallStatus.EXECUTING,
-            updatedAt = System.currentTimeMillis()
-        )
-        _activeMission.value = mission
+        var mission = mutex.withLock {
+            val current = _activeMission.value ?: return
+            if (current.missionId != missionId ||
+                current.status !in setOf(MissionOverallStatus.PLANNING, MissionOverallStatus.EXECUTING)
+            ) return
+            current.copy(status = MissionOverallStatus.EXECUTING, updatedAt = System.currentTimeMillis())
+                .also { _activeMission.value = it }
+        }
         persistMission(mission)
 
         val unverifiedNotes = mutableListOf<String>()
@@ -1321,6 +1321,7 @@ object MissionEngine {
                 ToolValidationResult.Valid -> Unit
             }
 
+            var dispatchReservation: Pair<String, Long>? = null
             // 3. Deduplication Check for High Consequential Actions (60s Safety Window)
             if (currentStep.riskLevel == MissionRisk.HIGH_CONSEQUENTIAL) {
                 val actionKey = try {
@@ -1350,6 +1351,7 @@ object MissionEngine {
                     continue
                 }
                 recentConsequentialActions[actionKey] = now
+                dispatchReservation = actionKey to now
             }
 
             // 4. Mark step as running
@@ -1361,6 +1363,7 @@ object MissionEngine {
             mission = mission.copy(steps = updatedSteps.toList(), currentStepIndex = index)
             _activeMission.value = mission
             if (!persistMission(mission, index)) {
+                dispatchReservation?.let { (key, time) -> recentConsequentialActions.remove(key, time) }
                 currentStep = currentStep.copy(
                     status = MissionStepStatus.BLOCKED,
                     failureReason = "The in-flight checkpoint could not be saved. This action was not attempted."
@@ -1408,15 +1411,18 @@ object MissionEngine {
                 steps = listOf(selfHealingStep)
             )
             var lastActionEvidence = evidence
-            actionAttempted = true
             val selfHealingOutcome = withTimeoutOrNull(budget.overallTimeoutMs) {
                 SelfHealingAgentLoop.executeStepWithSelfHealing(
                     step = selfHealingStep,
                     mission = selfHealingMission,
-                    isCancelled = { cancelRequestedMissions.contains(missionId) },
+                    isCancelled = {
+                        cancelRequestedMissions.contains(missionId) ||
+                            (!actionAttempted && pauseRequestedMissions.contains(missionId))
+                    },
                     userApproved = mission.approvalState == MissionApprovalState.APPROVED,
                     executeAction = {
                         val actionResult = withTimeoutOrNull(budget.attemptTimeoutMs) {
+                            actionAttempted = true
                             executeSingleStep(currentStep, context, mission.approvalState == MissionApprovalState.APPROVED)
                         }
                         if (actionResult == null) {
@@ -1449,13 +1455,22 @@ object MissionEngine {
                 )
             }
 
+            if (!actionAttempted) {
+                dispatchReservation?.let { (key, time) -> recentConsequentialActions.remove(key, time) }
+            }
+
             when (selfHealingOutcome) {
                 null -> {
-                    stepSuccess = false
+                    // A timeout after the tool started cannot prove that there was no side effect.
+                    stepSuccess = actionAttempted
                     evidence = MissionVerificationEvidence(
                         evidenceType = EvidenceType.UNVERIFIED,
                         isVerified = false,
-                        details = "Self-healing execution exceeded the bounded mission timeout."
+                        details = if (actionAttempted) {
+                            "The mission timed out after a tool started. Its effect is unknown; no automatic replay."
+                        } else {
+                            "The mission timed out before starting the tool."
+                        }
                     )
                 }
                 SelfHealingAgentLoop.StepOutcome.SUCCESS -> {
@@ -1534,6 +1549,28 @@ object MissionEngine {
                 )
                 _activeMission.value = cancelled
                 persistMission(cancelled, index)
+                return
+            }
+
+            if (!actionAttempted && pauseRequestedMissions.remove(missionId)) {
+                // Restore the step to pending only when its execution callback was never entered.
+                updatedSteps[index] = currentStep.copy(status = MissionStepStatus.PENDING, startedAt = null)
+                val paused = (_activeMission.value ?: mission).copy(
+                    steps = updatedSteps.toList(),
+                    status = MissionOverallStatus.PAUSED,
+                    outcomeSummary = "Mission paused before the next action started.",
+                    updatedAt = System.currentTimeMillis()
+                )
+                if (persistMission(paused, index)) {
+                    _activeMission.value = paused
+                } else {
+                    val unresolved = paused.copy(
+                        status = MissionOverallStatus.UNVERIFIED,
+                        outcomeSummary = "The pause checkpoint could not be saved. No action was attempted; manual review is required."
+                    )
+                    _activeMission.value = unresolved
+                    persistMission(unresolved, index)
+                }
                 return
             }
 

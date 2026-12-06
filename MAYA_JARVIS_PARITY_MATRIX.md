@@ -50,3 +50,5 @@ First batch: native Wi-Fi/Bluetooth settings navigation; accepted app or Home la
 ### Phase A follow-up: public YouTube search
 
 JARVIS has a results-only navigation route for supported English/Hinglish requests, separated from autoplay in local commands, Live and missions. Rendered results, browser fallback and Maya workflow parity are not verified on a device.
+
+Phase A follow-up: bounded stop at dispatch checkpoints, input-language routing, passive screen freshness checks, and reviewed-only workflow variables are implemented. Full phone automation parity, generalized workflow learning and real-device verification remain open.

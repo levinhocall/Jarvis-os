@@ -2,6 +2,7 @@ package com.jarvis.assistant.vision
 
 import android.content.Context
 import android.app.KeyguardManager
+import com.jarvis.assistant.automation.accessibility.FinancialScreenPolicy
 import com.jarvis.assistant.automation.accessibility.JarvisAccessibilityService
 import com.jarvis.assistant.automation.grounding.ScreenGroundingEngine
 import kotlinx.coroutines.Dispatchers
@@ -26,6 +27,16 @@ object TacticalScannerManager {
         val a11y = JarvisAccessibilityService.instance
             ?: return@withContext TacticalScanResult(false, "Accessibility is off. Enable it in Android settings to read a supported screen.")
         val screen = ScreenGroundingEngine.captureScreen(a11y, forReadOnly = true)
+        fun canReleaseRead(): Boolean = PassiveScreenRead.isCurrent(
+            screen = screen,
+            activeConnectionToken = JarvisAccessibilityService.instance?.takeIf { it === a11y }?.connectionToken,
+            activeWindowRevision = JarvisAccessibilityService.uiChanges.value.revision,
+            deviceLocked = keyguard.isDeviceLocked || keyguard.isKeyguardLocked,
+            protectedWindowObserved = FinancialScreenPolicy.projectionBlocked
+        )
+        val unavailable = TacticalScanResult(false, "The active screen changed or is protected. Open the target app and try again.")
+        if (!canReleaseRead()) return@withContext unavailable
+
         val verdict = PassiveScreenRead.fromScreen(screen, context.packageName)
         val allTexts = when (verdict) {
             is PassiveScreenRead.Readable -> verdict.labels
@@ -77,6 +88,7 @@ object TacticalScannerManager {
             "Visible on $platform: ${allTexts.take(4).joinToString(", ")}."
         }
         val suffix = if (screen.traversalTruncated) " Only part of the screen was read." else ""
+        if (!canReleaseRead()) return@withContext unavailable
         TacticalScanResult(
             success = true, summary = facts + suffix, detectedProduct = detectedProduct,
             detectedPrice = detectedPrice, detectedRating = detectedRating, platform = platform

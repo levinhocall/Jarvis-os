@@ -42,6 +42,39 @@ class LlmPlannerTest {
     }
 
     @Test
+    fun testCancellationDuringCheckpointPreventsDispatch() = runBlocking {
+        val provider = FakeScriptedProvider { _, _ ->
+            LlmStepDecision.InvokeTool("search_web", mapOf("query" to "stop boundary"))
+        }
+        val planner = LlmPlanner(provider)
+        var dispatched = false
+        val result = planner.planAndExecute(
+            goal = "Search subject",
+            onStepStarted = { _, _ -> planner.cancel() }
+        ) { _, _ ->
+            dispatched = true
+            true to "Unexpected dispatch"
+        }
+        assertFalse(dispatched)
+        assertEquals("CANCELLED", result.abortReason)
+    }
+
+    @Test
+    fun testUnverifiedSearchDispatchDoesNotReplan() = runBlocking {
+        val calls = AtomicInteger()
+        val provider = FakeScriptedProvider { _, _ ->
+            LlmStepDecision.InvokeTool("search_youtube", mapOf("query" to "guitar lessons"))
+        }
+        val result = LlmPlanner(provider, maxSteps = 4).planAndExecute("Search YouTube") { _, _ ->
+            calls.incrementAndGet()
+            false to "Dispatch requested, results were not independently observed."
+        }
+        assertFalse(result.isSuccess)
+        assertEquals(1, calls.get())
+        assertEquals("NON_REPLAYABLE_UNVERIFIED", result.abortReason)
+    }
+
+    @Test
     fun testToolExecutionInCorrectOrder() = runBlocking {
         val executedTools = mutableListOf<String>()
 

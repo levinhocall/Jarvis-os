@@ -39,6 +39,47 @@ class SavedWorkflowLibraryTest {
         assertEquals(latest, stored)
     }
 
+    @Test fun variablesOutsideReviewedStepsAreNotPersisted() {
+        val library = library()
+        val input = """
+            {"name":"Morning","variables":{"app":"Maps",
+              "unreviewed":"unused-private-value","literal":"also-unused"},
+             "steps":[{"tool":"open_app","arguments":{"app_name":"${'$'}{app}"}}]}
+        """.trimIndent()
+        library.save(input)
+
+        val saved = library.list().single()
+        assertEquals("Maps", MacroCompiler.compile(saved.json).steps.single().parameters["app_name"])
+        assertFalse(stored.orEmpty().contains("unreviewed"))
+        assertFalse(stored.orEmpty().contains("unused-private-value"))
+        assertFalse(stored.orEmpty().contains("also-unused"))
+    }
+
+    @Test fun shadowedFieldsThatArentShownInReviewAreNotPersisted() {
+        val library = library()
+        library.save("""
+            {"name":"Morning","steps":[{"tool":"open_app",
+             "arguments":{"app_name":"unreviewed-private-value","app_name":"Maps"}}]}
+        """.trimIndent())
+
+        val saved = library.list().single()
+        assertEquals("Maps", MacroCompiler.compile(saved.json).steps.single().parameters["app_name"])
+        assertFalse(stored.orEmpty().contains("unreviewed-private-value"))
+    }
+
+    @Test fun variableValuesArentRecursivelyExpandedWhenStored() {
+        val library = library()
+        val input = """
+            {"name":"Literal","variables":{"app":"${'$'}{unused}","unused":"not-reviewed"},
+             "steps":[{"tool":"open_app","arguments":{"app_name":"${'$'}{app}"}}]}
+        """.trimIndent()
+        library.save(input)
+
+        val saved = library.list().single()
+        assertEquals("${'$'}{unused}", MacroCompiler.compile(saved.json).steps.single().parameters["app_name"])
+        assertFalse(stored.orEmpty().contains("not-reviewed"))
+    }
+
     @Test fun nameLookupResolvesOnlyAnExactSavedName() {
         val library = library()
         library.save(workflow("Morning commute"))

@@ -11,6 +11,7 @@
 
 - First batch: allowlisted Android Settings navigation, truthful dispatch evidence, and untrusted screen-label handling. See [Phase A completion report](A_AUTOMATION_COMPLETION_REPORT.md) for coverage and open gates.
 - Second batch: separate YouTube search from playback across local commands, Live and mission routing. Android results rendering remains unverified.
+- Third batch: dispatch-boundary stop and replay safeguards, stale/private screen checks, multilingual search coverage, and reviewed-only values in the workflow library. Exact integrated CI and device verification remain separate.
 - Existing CI is the only APK build path for this batch. Manual real-device and full workflow verification remain deferred until the owner requests final testing. No Phase B work.
 
 ## Voice feedback batch

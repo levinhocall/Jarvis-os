@@ -14,6 +14,19 @@ data class ParsedCommandResult(
 object CommandParser {
 
     private const val CONFIDENCE_THRESHOLD = 0.90f
+    private const val COMMAND_PREFIX = "^(?:please\\s+|can you\\s+|could you\\s+|just\\s+|ek\\s+kaam\\s+karo\\s+)?"
+
+    private val YOUTUBE_SEARCH_PATTERNS = listOf(
+        "$COMMAND_PREFIX(?:open\\s+youtube\\s+(?:and\\s+|&\\s*)?search(?:\\s+for)?|" +
+            "search\\s+(?:on|in)\\s+youtube|search\\s+youtube\\s+for|" +
+            "youtube\\s+(?:pe|par|mein)\\s+search\\s+(?:karo|kar\\s+do))\\s+(.+)$",
+        "$COMMAND_PREFIX(?:search\\s+for|search)\\s+(.+?)\\s+(?:on|in)\\s+youtube$",
+        "$COMMAND_PREFIX" + "youtube\\s+(?:pe|par|mein)\\s+(.+?)\\s+" +
+            "(?:search\\s+(?:karo|kar\\s+do)|dhundo|dhoondo|khojo)$",
+        "$COMMAND_PREFIX(.+?)\\s+youtube(?:\\s+(?:pe|par|mein))?\\s+search\\s+karo$",
+        "^(?:कृपया\\s+)?(?:यूट्यूब|यू\\s+ट्यूब|youtube)\\s+(?:पर|पे|में)\\s+" +
+            "(.+?)\\s+(?:खोजो|ढूँढो|ढूंढो|सर्च\\s+(?:करो|कर\\s+दो))$",
+    ).map(::Regex)
 
     // Only exact Devanagari utterances for local device controls. Route to the existing
     // handlers so permission checks and adjustment amounts are identical to English.
@@ -140,7 +153,20 @@ object CommandParser {
             return ParsedCommandResult(JarvisCommand.StopOrPause, 1.0f, "STOP_OR_PAUSE")
         }
 
-        val prefix = "^(?:please\\s+|can you\\s+|could you\\s+|just\\s+|ek\\s+kaam\\s+karo\\s+)?"
+        val prefix = COMMAND_PREFIX
+
+        // An explicit search must win over playback cues inside the topic.
+        val youtubeSearchText = clean.trimEnd('।', '॥').trimEnd()
+            .replaceFirst(HINDI_ASSISTANT_PREFIX, "")
+        val youtubeQuery = YOUTUBE_SEARCH_PATTERNS.firstNotNullOfOrNull { pattern ->
+            pattern.matchEntire(youtubeSearchText)?.groupValues?.get(1)?.trim()
+        }
+        if (youtubeQuery != null) {
+            if (isAwaitingConfirmation || youtubeQuery.isBlank() || youtubeQuery == "for") {
+                return ParsedCommandResult(null, 0.0f)
+            }
+            return ParsedCommandResult(JarvisCommand.SearchYouTube(youtubeQuery), 0.96f, "YOUTUBE_SEARCH")
+        }
 
         // 2c. Safe Screen Scroll Gestures (Hinglish natural phrasing)
         // Note: Users say "screen upar lo" / "upar karo" to move content up to reveal lower items (= Scroll Down)
@@ -525,18 +551,6 @@ object CommandParser {
         }
 
         // 9. YouTube Video Play & Search (Strict Intent Anchoring)
-        // Search must never fall through to the autoplay branch.
-        val compoundSearch = Regex(
-            "$prefix" + "open\\s+youtube\\s+(?:and\\s+|&\\s*)?search(?:\\s+for)?\\s+(.+)$"
-        ).matchEntire(clean)?.groupValues?.get(1)?.takeUnless { it == "for" }
-            ?: Regex(
-                "$prefix" + "youtube\\s+(?:pe|par|mein)\\s+(.+?)\\s+" +
-                    "(?:search\\s+(?:karo|kar\\s+do)|dhundo|dhoondo|khojo)$"
-            ).matchEntire(clean)?.groupValues?.get(1)
-        if (!compoundSearch.isNullOrBlank()) {
-            return ParsedCommandResult(JarvisCommand.SearchYouTube(compoundSearch), 0.96f, "YOUTUBE_SEARCH")
-        }
-
         val openAndPlayMatch = Regex(
             "$prefix(?:open\\s+youtube\\s+(?:and|&)?\\s*play\\s+)(.+)$",
             RegexOption.IGNORE_CASE
@@ -598,20 +612,6 @@ object CommandParser {
                 .trim()
             if (rawQuery.isNotBlank() && rawQuery.length > 1 && rawQuery != "youtube" && rawQuery != "song" && rawQuery != "music") {
                 return ParsedCommandResult(JarvisCommand.PlayYouTube(rawQuery), 0.95f, "YOUTUBE_PLAY")
-            }
-        }
-
-        // YouTube Search: "search on youtube [query]" or "search [query] on youtube" or "search [query] video"
-        val ytSearchPattern1 = Regex("$prefix(?:search\\s+on\\s+youtube|search\\s+in\\s+youtube|search\\s+youtube\\s+for|youtube\\s+pe\\s+search\\s+karo)\\s+(.+)$", RegexOption.IGNORE_CASE).find(clean)
-        val ytSearchPattern2 = Regex("$prefix(?:search\\s+for|search)\\s+(.+?)\\s+(?:on|in)\\s+youtube$", RegexOption.IGNORE_CASE).find(clean)
-        val ytSearchPattern3 = Regex("^(.+?)\\s+(?:youtube\\s+pe\\s+search\\s+karo|youtube\\s+search\\s+karo)$", RegexOption.IGNORE_CASE).find(clean)
-        val ytSearchMatch = ytSearchPattern1 ?: ytSearchPattern2 ?: ytSearchPattern3
-        if (ytSearchMatch != null) {
-            val query = ytSearchMatch.groupValues[1].trim()
-                .replace(Regex("(?i)\\s+(on\\s+youtube|in\\s+youtube|pe|par|search\\s+karo)$"), "")
-                .trim()
-            if (query.isNotBlank()) {
-                return ParsedCommandResult(JarvisCommand.SearchYouTube(query), 0.96f, "YOUTUBE_SEARCH")
             }
         }
 

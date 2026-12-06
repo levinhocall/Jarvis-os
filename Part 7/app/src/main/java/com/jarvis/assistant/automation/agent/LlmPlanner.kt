@@ -700,8 +700,18 @@ class LlmPlanner(
                     // Persist the in-flight action before invoking a real-world tool.
                     try {
                         onStepStarted(resolvedName, decision.arguments)
+                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                        throw cancelled
                     } catch (checkpointError: Exception) {
                         return LlmMissionExecutionResult(false, "Could not persist the tool checkpoint; the action was not executed.", history.size, history, "CHECKPOINT_FAILED_BEFORE_EXECUTION")
+                    }
+
+                    // The durable checkpoint can suspend; a stop received during that wait must still win.
+                    if (isCancelled.get()) {
+                        return LlmMissionExecutionResult(false, "Mission cancelled before tool dispatch.", history.size, history, "CANCELLED")
+                    }
+                    if (pauseRequested.compareAndSet(true, false)) {
+                        return LlmMissionExecutionResult(false, "Mission paused before tool dispatch.", history.size, history, "PAUSED")
                     }
 
                     // 6. Execute step with bounded timeout
@@ -709,8 +719,10 @@ class LlmPlanner(
                     val executionOutcome = withTimeoutOrNull(perStepTimeoutMs) {
                         try {
                             executor(resolvedName, decision.arguments)
+                        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                            throw cancelled
                         } catch (e: Exception) {
-                            Pair(false, "Execution exception: ${e.message}")
+                            Pair(false, "Execution exception: ${e.javaClass.simpleName}")
                         }
                     }
 
@@ -745,15 +757,22 @@ class LlmPlanner(
                         )
                     }
 
-                    // 7. Consequential failure guard: Never blindly retry consequential failures
-                    if (!verified && toolDef.riskLevel == MissionRisk.HIGH_CONSEQUENTIAL) {
-                        Log.w(TAG, "Consequential action '$resolvedName' failed verification. Halting automatic retries.")
+                    // Don't replan around an unknown side effect, even if the provider asks to.
+                    if (executionOutcome == null || (!verified && (
+                            toolDef.riskLevel == MissionRisk.HIGH_CONSEQUENTIAL || !toolDef.isIdempotent
+                        ))
+                    ) {
+                        val reason = when {
+                            executionOutcome == null -> "TOOL_TIMEOUT_UNVERIFIED"
+                            toolDef.riskLevel == MissionRisk.HIGH_CONSEQUENTIAL -> "CONSEQUENTIAL_UNVERIFIED"
+                            else -> "NON_REPLAYABLE_UNVERIFIED"
+                        }
                         return LlmMissionExecutionResult(
                             isSuccess = false,
-                            summary = "Consequential action '$resolvedName' failed verification: $observation",
+                            summary = "Tool '$resolvedName' returned without verified evidence. Execution stopped without automatic replay.",
                             stepsExecuted = history.size,
                             history = history,
-                            abortReason = "CONSEQUENTIAL_UNVERIFIED"
+                            abortReason = reason
                         )
                     }
                 }

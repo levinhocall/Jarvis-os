@@ -2,6 +2,7 @@ package com.jarvis.assistant.automation.command
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class YouTubeSearchCommandParserTest {
@@ -23,6 +24,32 @@ class YouTubeSearchCommandParserTest {
             JarvisCommand.SearchYouTube("arijit singh ke gaane"),
             CommandParser.parse("YouTube pe Arijit Singh ke gaane search karo.").command,
         )
+    }
+
+    @Test
+    fun searchTopicEndingInPlaybackWordsRemainsSearch() {
+        assertEquals(
+            JarvisCommand.SearchYouTube("gana chalao"),
+            CommandParser.parse("YouTube pe search karo gana chalao.").command,
+        )
+        assertEquals(
+            JarvisCommand.SearchYouTube("bajao"),
+            CommandParser.parse("Search for bajao on YouTube.").command,
+        )
+    }
+
+    @Test
+    fun devanagariSearchAndWakePunctuationAreRecognized() {
+        assertEquals(
+            JarvisCommand.SearchYouTube("अरिजीत सिंह के गाने"),
+            CommandParser.parse("हे जार्विस, यूट्यूब पर अरिजीत सिंह के गाने खोजो।").command,
+        )
+        assertFalse(CommandParser.parse("यूट्यूब पर खोजो।").command is JarvisCommand.SearchYouTube)
+    }
+
+    @Test
+    fun searchDoesNotInterruptPendingConfirmation() {
+        assertNull(CommandParser.parse("Search YouTube for Believer", isAwaitingConfirmation = true).command)
     }
 
     @Test

@@ -7,8 +7,10 @@ import org.junit.Test
 
 class MissionEngineTest {
     private val storedMissions = mutableMapOf<String, com.jarvis.assistant.data.mission.MissionEntity>()
+    private var onCheckpoint: suspend (com.jarvis.assistant.data.mission.MissionEntity) -> Unit = {}
     private val testMissionDao = object : com.jarvis.assistant.data.mission.MissionDao {
         override suspend fun insertOrUpdate(mission: com.jarvis.assistant.data.mission.MissionEntity) {
+            onCheckpoint(mission)
             storedMissions[mission.id] = mission
         }
         override suspend fun getMissionById(id: String) = storedMissions[id]
@@ -23,6 +25,7 @@ class MissionEngineTest {
 
     @Before
     fun setUp() {
+        onCheckpoint = {}
         storedMissions.clear()
         MissionEngine.missionDao = testMissionDao
         runBlocking {
@@ -220,6 +223,41 @@ class MissionEngineTest {
         assertEquals(MissionOverallStatus.PARTIALLY_COMPLETED, resumed.status)
         assertEquals(1, resumed.steps.count { it.status == MissionStepStatus.COMPLETED })
         assertEquals(MissionStepStatus.BLOCKED, resumed.steps.single { it.toolName == "whatsapp_send" }.status)
+    }
+
+    @Test
+    fun testStopDuringRunningCheckpointDoesNotDispatchOrLockForReview() = runBlocking {
+        val checkpointEntered = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val persistMayFinish = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val interceptFirst = java.util.concurrent.atomic.AtomicBoolean(true)
+        onCheckpoint = { checkpoint ->
+            if ("\"status\":\"RUNNING\"" in checkpoint.planJson && interceptFirst.compareAndSet(true, false)) {
+                checkpointEntered.complete(Unit)
+                persistMayFinish.await()
+            }
+        }
+        val calls = java.util.concurrent.atomic.AtomicInteger()
+        MissionEngine.toolExecutor = { _, _ ->
+            calls.incrementAndGet()
+            true to MissionVerificationEvidence(EvidenceType.TOOL_RESULT_VERIFIED, true, "Test action returned")
+        }
+        try {
+            val mission = MissionEngine.startMission(null, "Turn flashlight on")
+            kotlinx.coroutines.withTimeout(3_000L) { checkpointEntered.await() }
+            MissionEngine.cancelMission(mission.missionId)
+            persistMayFinish.complete(Unit)
+            kotlinx.coroutines.withTimeout(3_000L) {
+                while (MissionEngine.activeMission.value?.status != MissionOverallStatus.CANCELLED) {
+                    kotlinx.coroutines.delay(20L)
+                }
+            }
+            assertEquals(0, calls.get())
+            assertEquals(MissionStepStatus.CANCELLED, MissionEngine.activeMission.value!!.steps.single().status)
+        } finally {
+            persistMayFinish.complete(Unit)
+            onCheckpoint = {}
+            MissionEngine.toolExecutor = null
+        }
     }
 
     @Test
