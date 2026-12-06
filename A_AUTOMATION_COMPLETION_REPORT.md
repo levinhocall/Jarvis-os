@@ -9,6 +9,11 @@ Active application: Part 7. Implementation baseline: main `97152c1`. Only Phase 
 - **Implemented but unverified on device:** screen summaries now label third-party texts as untrusted, quote bounded single-line observations, filter recognized instruction patterns and avoid copying current editable text into the model-facing label. Invisible and password nodes are excluded from this summary; full inspections and sanitizer hits no longer log their raw contents. These changes reduce risk, not a universal prompt-injection guarantee.
 - Added focused tests for exact destinations, launch evidence and multilingual screen-label rendering. Manual APK generation and end-to-end/device testing are deferred per owner direction. CI remains enabled.
 
+## Second implementation batch: YouTube search
+
+- **Implemented but unverified on device:** explicit English compound and Hinglish search commands use the results-only route rather than autoplay. Local commands, Live, and mission tools request an encoded public YouTube results URL through Android; a missing app handler can fall back to an HTTPS handler. This route uses no accessibility action, privileged launch fallback, API key, or playback.
+- Dispatch is not proof that results rendered. The mission records unverified evidence and does not mark the search action safe to replay automatically. Parser regression fixtures cover search versus explicit play; real YouTube foreground/results and browser fallback remain final-device test cases.
+
 ## Remaining work and acceptance gates
 
 - **Partially implemented:** existing consent-based screen reading/OCR, supported app opening, bounded scroll, mission checkpoints and typed tool registry. Verify behavior on a disposable emulator and authorized devices. Different layouts, timeouts, stale windows and cancellation require evidence.

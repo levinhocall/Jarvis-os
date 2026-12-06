@@ -29,7 +29,6 @@ object ToolRegistry {
         "send_whatsapp" to "whatsapp_send",
         "make_phone_call" to "call_contact",
         "search_and_play_youtube" to "youtube_play",
-        "search_youtube" to "youtube_play",
         "set_flashlight" to "device_control",
         "click_element" to "click_ui_element",
         "scroll" to "scroll_screen"
@@ -139,6 +138,18 @@ object ToolRegistry {
                 ),
                 riskLevel = MissionRisk.LOW,
                 isIdempotent = true
+            )
+        )
+
+        register(
+            ToolDefinition(
+                name = "search_youtube",
+                description = "Requests public YouTube search results only, without playing a video",
+                parameters = listOf(
+                    ToolParameter("query", "String", "Search terms the user asked to send to YouTube", required = true)
+                ),
+                riskLevel = MissionRisk.LOW,
+                isIdempotent = false
             )
         )
 

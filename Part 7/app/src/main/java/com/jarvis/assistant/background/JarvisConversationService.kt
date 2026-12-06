@@ -2840,31 +2840,11 @@ class JarvisConversationService : Service() {
 
                     "search_youtube" -> {
                         val query = args.optString("query", "").trim()
-                        val lower = query.lowercase()
-                        val isPlayIntent = lower.startsWith("play ") ||
-                                lower == "play" || lower == "video" || lower == "play video" ||
-                                lower == "a video" || lower == "song" || lower == "play song" ||
-                                lower == "a song" || lower == "music" ||
-                                lower.contains(" chalao") || lower.contains(" bajao")
-                        if (isPlayIntent) {
-                            Log.i("JarvisService", "Rerouted YouTube play intent to the safe search-and-play handler")
-                            audioPlayer?.flush()
-                            val apiKey = app.youTubePreferences.youtubeApiKey
-                            val effectiveQuery = if (query.isBlank() || query.equals("video", ignoreCase = true) || query.equals("play video", ignoreCase = true) || query.equals("song", ignoreCase = true) || query.equals("play song", ignoreCase = true) || query.equals("a song", ignoreCase = true) || query.equals("songs", ignoreCase = true)) {
-                                "my favorite song"
-                            } else {
-                                query.replace(Regex("(?i)^play\\s+"), "")
-                            }
-                            val resolvedSong = app.memoryManager.resolveSongQuery(effectiveQuery)
-                            app.memoryManager.trackSongPlay(resolvedSong)
-                            val playResult = com.jarvis.assistant.automation.youtube.YouTubeController.searchAndPlay(this@JarvisConversationService, resolvedSong, apiKey)
-                            result.put("success", playResult.success)
-                            result.put("message", playResult.message ?: if (playResult.success) "Playing $resolvedSong on YouTube." else "Could not play on YouTube.")
-                        } else {
-                            val searchResult = com.jarvis.assistant.automation.youtube.YouTubeController.searchYouTube(this@JarvisConversationService, query)
-                            result.put("success", searchResult.success)
-                            result.put("message", searchResult.message ?: "Opened YouTube search results.")
-                        }
+                        val searchResult = com.jarvis.assistant.automation.youtube.YouTubeController
+                            .searchYouTube(this@JarvisConversationService, query)
+                        result.put("success", searchResult.success)
+                        result.put("verified", false)
+                        result.put("message", searchResult.message ?: "YouTube search results were not verified.")
                     }
 
                     "youtube_accessibility_action" -> {

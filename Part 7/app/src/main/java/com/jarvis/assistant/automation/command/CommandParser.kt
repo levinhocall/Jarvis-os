@@ -525,8 +525,22 @@ object CommandParser {
         }
 
         // 9. YouTube Video Play & Search (Strict Intent Anchoring)
-        // Compound command: "open youtube and play [song]" / "open youtube and search [query]"
-        val openAndPlayMatch = Regex("$prefix(?:open\\s+youtube\\s+(?:and|&)?\\s*(?:play|search)\\s+)(.+)$", RegexOption.IGNORE_CASE).find(clean)
+        // Search must never fall through to the autoplay branch.
+        val compoundSearch = Regex(
+            "$prefix" + "open\\s+youtube\\s+(?:and\\s+|&\\s*)?search(?:\\s+for)?\\s+(.+)$"
+        ).matchEntire(clean)?.groupValues?.get(1)?.takeUnless { it == "for" }
+            ?: Regex(
+                "$prefix" + "youtube\\s+(?:pe|par|mein)\\s+(.+?)\\s+" +
+                    "(?:search\\s+(?:karo|kar\\s+do)|dhundo|dhoondo|khojo)$"
+            ).matchEntire(clean)?.groupValues?.get(1)
+        if (!compoundSearch.isNullOrBlank()) {
+            return ParsedCommandResult(JarvisCommand.SearchYouTube(compoundSearch), 0.96f, "YOUTUBE_SEARCH")
+        }
+
+        val openAndPlayMatch = Regex(
+            "$prefix(?:open\\s+youtube\\s+(?:and|&)?\\s*play\\s+)(.+)$",
+            RegexOption.IGNORE_CASE
+        ).find(clean)
         if (openAndPlayMatch != null) {
             val query = openAndPlayMatch.groupValues[1].trim()
             if (query.isNotBlank()) {

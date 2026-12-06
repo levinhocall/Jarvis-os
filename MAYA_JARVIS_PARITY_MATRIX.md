@@ -46,3 +46,7 @@ First batch: native Wi-Fi/Bluetooth settings navigation; accepted app or Home la
 - [Android 16 run on `fd1db30`](https://github.com/levinhocall/Jarvis-os/actions/runs/47531213144): 72 passed, 5 skipped in the primary suite. Mic-free Send retry was tested with a controlled response, exact history and the microphone staying off. Not a live Gemini test. CI verified the debug APK and signature.
 - [Android UI evidence on `2c43aa8`](https://github.com/levinhocall/Jarvis-os/actions/runs/47561181530) and [lint/JVM](https://github.com/levinhocall/Jarvis-os/actions/runs/47561181515) passed. Separate screenshot review does not establish real-device behavior.
 - The supplied Maya report is static evidence. Its tool counts and source observations do not establish every handler is deployed or available, nor measured voice accuracy, latency, battery life, graphics performance or server behavior.
+
+### Phase A follow-up: public YouTube search
+
+JARVIS has a results-only navigation route for supported English/Hinglish requests, separated from autoplay in local commands, Live and missions. Rendered results, browser fallback and Maya workflow parity are not verified on a device.

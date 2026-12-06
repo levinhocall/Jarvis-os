@@ -32,7 +32,7 @@ class YouTubeAutomationManager(
 
     suspend fun searchYouTube(query: String): String = withContext(Dispatchers.IO) {
         val searchResult = YouTubeController.searchYouTube(context, query)
-        searchResult.message ?: "Opening YouTube search."
+        searchResult.message ?: "YouTube search results were not verified."
     }
 
     fun scrapeFirstVideoId(query: String): String? {

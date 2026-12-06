@@ -15,6 +15,6 @@ object MissionRoutePolicy {
     fun allowedTools(constraints: List<String>): Set<String>? = when (route(constraints)) {
         MissionExecutionRoute.AUTO -> null
         MissionExecutionRoute.UI_AGENT -> uiTools
-        MissionExecutionRoute.CORE_LLM -> ToolRegistry.getAllTools().filter { !it.requiresAccessibility && ToolRegistry.resolveToolName(it.name) !in (uiTools + setOf("whatsapp_call", "whatsapp_send", "whatsapp_prepare", "delete_whatsapp_message", "youtube_play")) }.map { it.name }.toSet() + "task_completed"
+        MissionExecutionRoute.CORE_LLM -> ToolRegistry.getAllTools().filter { !it.requiresAccessibility && ToolRegistry.resolveToolName(it.name) !in (uiTools + setOf("whatsapp_call", "whatsapp_send", "whatsapp_prepare", "delete_whatsapp_message", "youtube_play", "search_youtube")) }.map { it.name }.toSet() + "task_completed"
     }
 }

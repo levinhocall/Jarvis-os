@@ -1,5 +1,6 @@
 package com.jarvis.assistant.automation.youtube
 
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.media.AudioManager
@@ -112,34 +113,35 @@ object YouTubeController {
     }
 
     /**
-     * Searches YouTube for [query] and presents the search results screen ONLY.
-     * Does NOT auto-click or play the top result.
+     * Requests a results page. Dispatch alone never confirms rendered results.
+     * No accessibility actions, privileged launcher fallback, API key or playback.
      */
     fun searchYouTube(context: Context, query: String): PlayResult {
-        val cleanQ = cleanQuery(query)
+        val term = query.trim()
+        if (term.isBlank() || term.length > 300 || term.any { it.isISOControl() }) {
+            return PlayResult(false, null, "Please give a single YouTube search phrase up to 300 characters.")
+        }
+        val uri = Uri.Builder()
+            .scheme("https")
+            .authority("www.youtube.com")
+            .appendPath("results")
+            .appendQueryParameter("search_query", term)
+            .build()
+        val intent = Intent(Intent.ACTION_VIEW, uri)
+            .addCategory(Intent.CATEGORY_BROWSABLE)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         return try {
-            val encoded = Uri.encode(cleanQ)
-            val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/results?search_query=$encoded&gl=IN&hl=en")).apply {
-                setPackage("com.google.android.youtube")
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            try {
+                context.startActivity(Intent(intent).setPackage("com.google.android.youtube"))
+            } catch (_: ActivityNotFoundException) {
+                // Try the default HTTPS handler only when the app cannot handle the intent.
+                context.startActivity(intent)
             }
-            val ok = ActivityLauncherHelper.startActivitySafely(context, intent)
-            if (ok) {
-                PlayResult(true, null, "Showing YouTube search results for \"$cleanQ\".")
-            } else {
-                val webIntent = Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/results?search_query=$encoded&gl=IN&hl=en")).apply {
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                }
-                val webLaunched = ActivityLauncherHelper.startActivitySafely(context, webIntent)
-                if (webLaunched) {
-                    PlayResult(true, null, "Opened YouTube search results for \"$cleanQ\".")
-                } else {
-                    PlayResult(false, null, "Could not open YouTube search results.")
-                }
-            }
-        } catch (e: Exception) {
-            android.util.Log.e("YouTubeController", "YouTube search intent failed", e)
-            PlayResult(false, null, "Couldn't open YouTube.")
+            PlayResult(true, null, "Requested YouTube search. Results aren't verified yet.")
+        } catch (_: ActivityNotFoundException) {
+            PlayResult(false, null, "No app is available to open the YouTube search.")
+        } catch (_: SecurityException) {
+            PlayResult(false, null, "Android blocked the request. Open JARVIS and try again.")
         }
     }
 

@@ -624,6 +624,9 @@ object MissionEngine {
     ): MissionDefinition {
         val cleanGoal = goal.trim()
         val lower = cleanGoal.lowercase(Locale.ROOT)
+        val youtubeSearch = if ("youtube" in lower) {
+            com.jarvis.assistant.automation.command.CommandParser.parse(cleanGoal).command as? JarvisCommand.SearchYouTube
+        } else null
         val steps = mutableListOf<MissionStep>()
         var requiresApproval = false
         var approvalPrompt: String? = null
@@ -758,6 +761,19 @@ object MissionEngine {
                 )
             }
         }
+        else if (youtubeSearch != null) {
+            steps.add(
+                MissionStep(
+                    title = "Search on YouTube",
+                    description = "Request the public search results page without playback",
+                    toolName = "search_youtube",
+                    parameters = mapOf("query" to youtubeSearch.query),
+                    riskLevel = MissionRisk.LOW,
+                    isIdempotent = false,
+                    expectedEvidence = "Search results visible on screen"
+                )
+            )
+        }
         // 3. Web Search & Research Intent
         else if (lower.startsWith("search") || lower.contains("find out") || lower.contains("google")) {
             val query = cleanGoal.replace(Regex("(?i)^(search(\\s+(information|details|results))?|find out|look up|google)\\s*(for|about)?\\s*"), "").trim()
@@ -781,7 +797,7 @@ object MissionEngine {
             }
         }
         // 4. YouTube Media Play/Search
-        else if (lower.contains("play") || lower.contains("youtube")) {
+        else if (lower.startsWith("play ") || lower.startsWith("youtube play ")) {
             val query = cleanGoal.replace(Regex("(?i)^(play|search youtube for|youtube)\\s*"), "").trim()
             if (query.isBlank()) {
                 clarification = ClarificationRequest(
@@ -1926,6 +1942,15 @@ object MissionEngine {
                     unverifiedMessage = "Home intent was dispatched, but launcher foreground state was not verified.",
                     rejectedMessage = "Android did not dispatch the Home intent."
                 )
+            }
+
+            "search_youtube" -> {
+                val query = step.parameters["query"] as? String ?: ""
+                val search = com.jarvis.assistant.automation.youtube.YouTubeController.searchYouTube(context, query)
+                Pair(search.success, MissionVerificationEvidence(
+                    EvidenceType.UNVERIFIED, false,
+                    search.message ?: "YouTube search results were not verified."
+                ))
             }
 
             "youtube_play" -> {
