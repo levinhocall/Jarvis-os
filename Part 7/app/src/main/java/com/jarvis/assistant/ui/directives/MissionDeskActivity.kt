@@ -13,6 +13,7 @@ import com.jarvis.assistant.JarvisApp
 import com.jarvis.assistant.R
 import com.jarvis.assistant.automation.macro.CompiledMacro
 import com.jarvis.assistant.automation.macro.MacroCompiler
+import com.jarvis.assistant.automation.macro.VerifiedNavigationDraft
 import com.jarvis.assistant.automation.macro.SavedWorkflow
 import com.jarvis.assistant.automation.mission.*
 import kotlinx.coroutines.CancellationException
@@ -66,7 +67,7 @@ class MissionDeskActivity : DirectiveActivity() {
             .show()
     }
 
-    private fun reviewWorkflow(json: String, saved: SavedWorkflow?) = lifecycleScope.launch(failures) {
+    private fun reviewWorkflow(json: String, saved: SavedWorkflow?, saveOnly: Boolean = false) = lifecycleScope.launch(failures) {
         val plan = withContext(Dispatchers.Default) { runCatching { MacroCompiler.compile(json) }.getOrNull() }
         if (plan == null) {
             notice(getString(R.string.workflow_invalid))
@@ -78,9 +79,38 @@ class MissionDeskActivity : DirectiveActivity() {
         val review = MaterialAlertDialogBuilder(this@MissionDeskActivity).setTitle(plan.name)
             .setMessage(getString(R.string.workflow_review_steps, preview))
             .setNegativeButton(android.R.string.cancel, null)
-            .setPositiveButton(R.string.workflow_start) { _, _ -> startWorkflow(plan) }
-        if (saved?.json != json) review.setNeutralButton(R.string.workflow_save) { _, _ -> saveWorkflow(json, saved) }
+        if (saveOnly) {
+            review.setPositiveButton(R.string.workflow_save) { _, _ -> saveWorkflow(json, saved) }
+        } else {
+            review.setPositiveButton(R.string.workflow_start) { _, _ -> startWorkflow(plan) }
+            if (saved?.json != json) review.setNeutralButton(R.string.workflow_save) { _, _ -> saveWorkflow(json, saved) }
+        }
         review.show()
+    }
+
+    private fun reviewVerifiedNavigation() {
+        val mission = MissionEngine.activeMission.value
+        val packages = mission?.let { VerifiedNavigationDraft.packages(it, packageName) }
+        if (packages == null) {
+            notice(getString(R.string.workflow_capture_unavailable))
+            return
+        }
+        val name = EditText(this).apply {
+            isSaveEnabled = false
+            isSingleLine = true
+            hint = getString(R.string.workflow_name)
+            filters = arrayOf(android.text.InputFilter.LengthFilter(160))
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.workflow_capture)
+            .setMessage(R.string.workflow_capture_explanation)
+            .setView(name)
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(R.string.workflow_review) { _, _ ->
+                val title = name.text.toString().trim()
+                if (title.isBlank()) notice(getString(R.string.workflow_name_and_steps))
+                else reviewWorkflow(VerifiedNavigationDraft.json(title, packages), null, saveOnly = true)
+            }.show()
     }
 
     private fun startWorkflow(plan: CompiledMacro) = lifecycleScope.launch(failures) {
@@ -171,6 +201,7 @@ class MissionDeskActivity : DirectiveActivity() {
         action(getString(R.string.workflow_build)) { showWorkflowBuilder { reviewWorkflow(it, null) } }
         action(getString(R.string.workflow_new)) { showWorkflowEditor() }
         action(getString(R.string.workflow_library)) { showSavedWorkflows() }
+        action(getString(R.string.workflow_capture)) { reviewVerifiedNavigation() }
         state = label("No active mission.")
         action("Approve pending action") {
             val mission = MissionEngine.activeMission.value

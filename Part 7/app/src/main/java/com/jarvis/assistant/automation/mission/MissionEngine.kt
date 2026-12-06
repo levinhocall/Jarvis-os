@@ -1924,7 +1924,9 @@ object MissionEngine {
                 val packageName = step.parameters["package_name"] as? String
                 val appName = packageName?.takeIf { it.isNotBlank() }
                     ?: (step.parameters["app_name"] as? String).orEmpty()
-                when (val result = AppLauncher.openAppResult(context, appName)) {
+                val launchResult = if (packageName.isNullOrBlank()) AppLauncher.openAppResult(context, appName)
+                    else AppLauncher.openExactPackageResult(context, packageName)
+                when (val result = launchResult) {
                     is AppLauncher.OpenAppResult.Success -> {
                         delay(500)
                         val activePackage = JarvisAccessibilityService.instance?.getActiveRootNode()?.packageName?.toString()
@@ -2294,5 +2296,6 @@ internal fun foregroundLaunchEvidence(
             dispatched -> unverifiedMessage
             else -> rejectedMessage
         },
+        observedAppPackage = observedPackage.takeIf { verified },
     )
 }

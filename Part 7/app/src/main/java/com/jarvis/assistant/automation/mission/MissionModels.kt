@@ -42,7 +42,8 @@ data class MissionVerificationEvidence(
     val evidenceType: EvidenceType,
     val isVerified: Boolean,
     val details: String,
-    val timestamp: Long = System.currentTimeMillis()
+    val timestamp: Long = System.currentTimeMillis(),
+    val observedAppPackage: String? = null,
 )
 
 data class ClarificationRequest(

@@ -250,6 +250,24 @@ object AppLauncher {
         return OpenAppResult.MultipleFound(spokenName, matches)
     }
 
+    /** Replays a pinned package, never aliases or similarly named applications. */
+    fun openExactPackageResult(context: Context, packageName: String): OpenAppResult {
+        val app = getLaunchableApps(context).filter { it.packageName == packageName }.singleOrNull()
+            ?: return OpenAppResult.NotFound(packageName)
+        if (app.isDualOrWorkProfile) return OpenAppResult.Failure
+        return try {
+            val intent = context.packageManager.getLaunchIntentForPackage(packageName)
+                ?: return OpenAppResult.NotFound(packageName)
+            if (intent.component?.packageName != packageName) return OpenAppResult.Failure
+            context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            OpenAppResult.Success(app)
+        } catch (_: android.content.ActivityNotFoundException) {
+            OpenAppResult.Failure
+        } catch (_: SecurityException) {
+            OpenAppResult.Failure
+        }
+    }
+
     fun openApp(context: Context, spokenName: String): InstalledApp? {
         return when (val res = openAppResult(context, spokenName, null)) {
             is OpenAppResult.Success -> res.app
