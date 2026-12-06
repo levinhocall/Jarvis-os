@@ -8,6 +8,7 @@ import android.view.inspector.WindowInspector
 import android.widget.Button
 import android.widget.EditText
 import android.widget.TextView
+import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
@@ -139,6 +140,27 @@ class MissionWorkflowReviewInstrumentedTest {
                 assertEquals(List(2) { MissionStepStatus.COMPLETED }, mission.steps.map { it.status })
                 assertTrue(mission.steps.all { it.verificationEvidence?.isVerified == true })
                 assertEquals(expected, mission.steps.map { it.verificationEvidence?.observedAppPackage })
+            }
+
+            // Revoke the service on the isolated fixture only, then explicitly Start again.
+            // The second run must fail closed without even opening the first fixture.
+            val service = checkNotNull(JarvisAccessibilityService.instance)
+            InstrumentationRegistry.getInstrumentation().runOnMainSync { service.disableSelf() }
+            waitFor("accessibility revocation") { JarvisAccessibilityService.instance == null }
+            val previousId = MissionEngine.activeMission.value?.missionId
+            ActivityScenario.launch<MissionDeskActivity>(MissionDeskActivity.reviewIntent(context, saved.id)).use { scenario ->
+                inDialog(scenario, "Start saved workflow with accessibility revoked") { dialog ->
+                    click(dialog, android.R.id.button1, context.getString(R.string.workflow_start))
+                }
+                waitFor("revoked workflow result", timeoutMs = 20_000) {
+                    val mission = MissionEngine.activeMission.value
+                    mission != null && mission.missionId != previousId && mission.goal == name &&
+                        mission.status !in setOf(MissionOverallStatus.EXECUTING, MissionOverallStatus.VERIFYING)
+                }
+                val blocked = checkNotNull(MissionEngine.activeMission.value)
+                assertEquals(blocked.outcomeSummary, MissionOverallStatus.FAILED, blocked.status)
+                assertTrue(blocked.steps.all { it.verificationEvidence?.observedAppPackage == null })
+                assertEquals(Lifecycle.State.RESUMED, scenario.state)
             }
         } finally {
             library.findByName(name)?.let { library.delete(it) }

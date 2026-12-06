@@ -1833,9 +1833,13 @@ object MissionEngine {
     }
 
     /** Use only the package identity from the same authorized accessibility connection. */
-    private suspend fun awaitForegroundPackage(context: Context, expected: String?): String? {
+    private suspend fun awaitForegroundPackage(
+        context: Context,
+        expected: String?,
+        requiredService: JarvisAccessibilityService? = null,
+    ): String? {
         if (expected.isNullOrBlank()) return null
-        val service = JarvisAccessibilityService.instance ?: return null
+        val service = requiredService ?: JarvisAccessibilityService.instance ?: return null
         val token = service.connectionToken
         val keyguard = context.getSystemService(android.app.KeyguardManager::class.java) ?: return null
         if (token <= 0L) return null
@@ -1946,11 +1950,25 @@ object MissionEngine {
                 val packageName = step.parameters["package_name"] as? String
                 val appName = packageName?.takeIf { it.isNotBlank() }
                     ?: (step.parameters["app_name"] as? String).orEmpty()
-                val launchResult = if (packageName.isNullOrBlank()) AppLauncher.openAppResult(context, appName)
-                    else AppLauncher.openExactPackageResult(context, packageName)
+                val (launchResult, requiredService) = if (packageName.isNullOrBlank()) {
+                    AppLauncher.openAppResult(context, appName) to null
+                } else {
+                    // A reviewed, pinned launch must still be verifiable at dispatch time.
+                    // Recheck on main, alongside accessibility connection lifecycle callbacks.
+                    withContext(Dispatchers.Main.immediate) {
+                        val service = JarvisAccessibilityService.instance ?: return@withContext null
+                        val keyguard = context.getSystemService(android.app.KeyguardManager::class.java)
+                            ?: return@withContext null
+                        if (keyguard.isDeviceLocked || keyguard.isKeyguardLocked) return@withContext null
+                        AppLauncher.openExactPackageResult(context, packageName) to service
+                    } ?: return Pair(false, MissionVerificationEvidence(
+                        EvidenceType.UNVERIFIED, false,
+                        "Saved navigation needs connected Accessibility and an unlocked screen. No app was launched."
+                    ))
+                }
                 when (val result = launchResult) {
                     is AppLauncher.OpenAppResult.Success -> {
-                        val activePackage = awaitForegroundPackage(context, result.app.packageName)
+                        val activePackage = awaitForegroundPackage(context, result.app.packageName, requiredService)
                         foregroundLaunchEvidence(
                             dispatched = true, expectedPackage = result.app.packageName, observedPackage = activePackage,
                             verifiedMessage = "Foreground package verified: ${result.app.packageName}.",
