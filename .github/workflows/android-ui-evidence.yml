@@ -6,6 +6,7 @@ on:
     paths:
       - '.github/workflows/android-ui-evidence.yml'
       - 'Part 7/app/src/main/res/layout/fragment_home.xml'
+      - 'Part 7/app/src/main/java/com/jarvis/assistant/ui/home/HomeFragment.kt'
       - 'Part 7/app/src/main/res/layout/fragment_chat.xml'
       - 'Part 7/app/src/main/res/layout/activity_voice_mode.xml'
   pull_request:

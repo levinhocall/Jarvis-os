@@ -177,6 +177,15 @@ class PhaseTwoEvidenceInstrumentedTest {
                     it.checkVisible(R.id.btnTopChat, R.id.btnBarKeyboard, R.id.btnBarVoice)
                     it.checkReadingWidth(R.id.orbContainer, R.dimen.jarvis_home_orb_max_width)
                     it.checkReadingWidth(R.id.layoutHomeActionBar, R.dimen.jarvis_reading_column_max_width)
+                    val orb = checkNotNull(it.findViewById<View>(R.id.orbContainer))
+                    val greeting = checkNotNull(it.findViewById<View>(R.id.phase2HomeGreeting))
+                    val dock = checkNotNull(it.findViewById<View>(R.id.layoutHomeActionBar))
+                    val density = it.resources.displayMetrics.density
+                    assertTrue("Wide orb should use the bounded stage",
+                        kotlin.math.abs(orb.height - (320 * density).toInt()) <= 1)
+                    assertTrue("Wide greeting should sit close below the orb",
+                        greeting.top - orb.bottom in 0..(24 * density).toInt())
+                    assertTrue("Wide dock must stay below the greeting", dock.top >= greeting.bottom)
                 }
                 app.onActivity { it.selectTab(MainActivity.TAB_CHAT) }
                 frame("chat-wide")

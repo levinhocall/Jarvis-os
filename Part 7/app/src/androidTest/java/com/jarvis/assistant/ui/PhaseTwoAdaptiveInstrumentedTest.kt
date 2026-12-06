@@ -83,6 +83,25 @@ class PhaseTwoAdaptiveInstrumentedTest {
                 await(scenario, "Voice start control reachable by scrolling in landscape") {
                     isFullyVisible(it.requireControl(R.id.startVoice))
                 }
+                scenario.onActivity {
+                    val transcript = it.requireControl(R.id.toggleTranscript)
+                    transcript.requestRectangleOnScreen(Rect(0, 0, transcript.width, transcript.height), true)
+                }
+                await(scenario, "Voice transcript control fully reachable in large-text landscape") {
+                    isFullyVisible(it.requireControl(R.id.toggleTranscript))
+                }
+                scenario.onActivity { activity ->
+                    val transcript = activity.requireControl(R.id.toggleTranscript)
+                    val insets = checkNotNull(activity.window.decorView.rootWindowInsets)
+                        .getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+                    val safeBottom = activity.windowManager.currentWindowMetrics.bounds.bottom - insets.bottom
+                    val location = IntArray(2)
+                    transcript.getLocationOnScreen(location)
+                    assertTrue("Voice transcript control intersects the bottom system inset",
+                        location[1] + transcript.height <= safeBottom + 1)
+                    assertTrue(transcript.performClick())
+                    assertTrue(activity.requireControl(R.id.transcriptPanel).isShown)
+                }
             }
         }
         checkInactiveVoice()

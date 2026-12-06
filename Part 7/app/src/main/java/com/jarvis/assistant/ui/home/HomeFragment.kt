@@ -14,6 +14,9 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.constraintlayout.widget.ConstraintLayout
+import androidx.constraintlayout.widget.ConstraintSet
+import androidx.core.view.updateLayoutParams
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -63,6 +66,8 @@ class HomeFragment : Fragment() {
         savedInstanceState: Bundle?
     ): View {
         _binding = FragmentHomeBinding.inflate(inflater, container, false)
+        val homeBinding = binding
+        var packedHero = false
         val deck = android.widget.LinearLayout(requireContext()).apply {
             orientation = android.widget.LinearLayout.VERTICAL
             addView(binding.root, android.widget.LinearLayout.LayoutParams(-1, minimumHeroHeight()))
@@ -73,10 +78,16 @@ class HomeFragment : Fragment() {
             setBackgroundColor(homeBackground())
             addView(deck)
             // Home fills exactly one screen; the directive grid sits below the fold instead of peeking under the dock.
-            addOnLayoutChangeListener { v, _, top, _, bottom, _, _, _, _ ->
+            addOnLayoutChangeListener { v, left, top, right, bottom, _, _, _, _ ->
                 val screenHeight = bottom - top
+                val usePackedHero = right - left >= dp(600) &&
+                    screenHeight >= maxOf(dp(640), minimumHeroHeight() + dp(240))
                 v.post {
-                    val b = _binding ?: return@post
+                    val b = _binding?.takeIf { it === homeBinding } ?: return@post
+                    if (packedHero != usePackedHero) {
+                        packedHero = usePackedHero
+                        applyHomeHeroComposition(b, packedHero)
+                    }
                     val lp = b.root.layoutParams
                     val heroHeight = maxOf(screenHeight, minimumHeroHeight())
                     if (lp.height != heroHeight) {
@@ -87,6 +98,21 @@ class HomeFragment : Fragment() {
             }
         }
         return com.jarvis.assistant.ui.wallpaper.InAppWallpaper(requireContext(), scrollingDeck, listOf(scrollingDeck, binding.root))
+    }
+
+    private fun applyHomeHeroComposition(b: FragmentHomeBinding, wide: Boolean) {
+        // Link orb, greeting and status as a packed chain only when there is room.
+        // The action dock keeps its existing bottom constraint at every width.
+        b.orbContainer.updateLayoutParams<ConstraintLayout.LayoutParams> {
+            height = if (wide) dp(320) else 0
+            verticalChainStyle = if (wide) ConstraintSet.CHAIN_PACKED else ConstraintSet.CHAIN_SPREAD
+        }
+        b.phase2HomeGreeting.updateLayoutParams<ConstraintLayout.LayoutParams> {
+            topToBottom = if (wide) R.id.orbContainer else ConstraintSet.UNSET
+        }
+        b.layoutStatusIndicator.updateLayoutParams<ConstraintLayout.LayoutParams> {
+            topToBottom = if (wide) R.id.phase2HomeGreeting else ConstraintSet.UNSET
+        }
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
