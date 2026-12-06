@@ -14,7 +14,7 @@ object MacroCompiler {
     internal fun builderTools(): List<ToolDefinition> = allowed.mapNotNull(ToolRegistry::getTool)
 
     private const val MAX_WORKFLOW_CHARS = 32_768
-    private val variable = Regex("\\$\\{([a-zA-Z][a-zA-Z0-9_]{0,39})}")
+    private val variable = Regex("\\$\\{([a-zA-Z][a-zA-Z0-9_]{0,39})\\}")
     fun compile(json: String): CompiledMacro = validate(json).plan
 
     /** Drop values that aren't part of the reviewed plan before writing encrypted storage. */
