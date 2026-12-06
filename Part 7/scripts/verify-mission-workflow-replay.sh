@@ -87,3 +87,13 @@ cat "$log"
 test "$result" -eq 0
 grep -Fq 'OK (1 test)' "$log"
 ! grep -Eq 'FAILURES|INSTRUMENTATION_FAILED|AssumptionFailure|INSTRUMENTATION_STATUS_CODE: -[234]' "$log"
+
+# Independent instrumentation session: no app launches or accessibility grants.
+# The test injects a synthetic in-flight result into the existing mission runner.
+cancel_log="$work/cancellation.txt"
+timeout 75 "$adb" shell am instrument -w -r \
+  -e class 'com.jarvis.assistant.ui.MissionWorkflowReviewInstrumentedTest#cancelButtonPreservesInFlightResultAndNeverDispatchesNextStep' \
+  -e jarvisReplayFixture true com.jarvis.assistant.test/androidx.test.runner.AndroidJUnitRunner |
+  tee "$cancel_log"
+grep -Fq 'OK (1 test)' "$cancel_log"
+! grep -Eq 'FAILURES|INSTRUMENTATION_FAILED|AssumptionFailure|INSTRUMENTATION_STATUS_CODE: -[234]' "$cancel_log"

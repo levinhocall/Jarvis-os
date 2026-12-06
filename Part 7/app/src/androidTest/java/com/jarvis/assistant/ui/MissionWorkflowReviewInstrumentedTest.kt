@@ -17,11 +17,15 @@ import com.jarvis.assistant.JarvisApp
 import com.jarvis.assistant.R
 import com.jarvis.assistant.automation.accessibility.JarvisAccessibilityService
 import com.jarvis.assistant.automation.macro.MacroCompiler
+import com.jarvis.assistant.automation.mission.EvidenceType
 import com.jarvis.assistant.automation.mission.MissionEngine
 import com.jarvis.assistant.automation.mission.MissionOverallStatus
 import com.jarvis.assistant.automation.mission.MissionStepStatus
+import com.jarvis.assistant.automation.mission.MissionVerificationEvidence
 import com.jarvis.assistant.ui.directives.MissionDeskActivity
 import java.util.UUID
+import java.util.concurrent.ConcurrentLinkedQueue
+import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
@@ -163,6 +167,66 @@ class MissionWorkflowReviewInstrumentedTest {
                 assertEquals(Lifecycle.State.RESUMED, scenario.state)
             }
         } finally {
+            library.findByName(name)?.let { library.delete(it) }
+        }
+    }
+
+    @Test fun cancelButtonPreservesInFlightResultAndNeverDispatchesNextStep() {
+        assumeTrue("Only run in the isolated workflow fixture",
+            InstrumentationRegistry.getArguments().getString("jarvisReplayFixture") == "true")
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val library = (context.applicationContext as JarvisApp).preferences.savedWorkflows
+        val name = "Cancel fixture ${UUID.randomUUID()}"
+        val first = "Offline test alpha"
+        val second = "Offline test beta"
+        val json = """
+            {"name":"$name","steps":[
+                {"tool":"open_app","arguments":{"app_name":"$first"}},
+                {"tool":"open_app","arguments":{"app_name":"$second"}}
+            ]}
+        """.trimIndent()
+
+        val calls = ConcurrentLinkedQueue<String>()
+        val finishFirst = CompletableDeferred<Unit>()
+        val previousExecutor = MissionEngine.toolExecutor
+        MissionEngine.toolExecutor = { step, _ ->
+            val target = step.parameters["app_name"] as String
+            calls.add(target)
+            if (target == first) finishFirst.await()
+            true to MissionVerificationEvidence(EvidenceType.UI_STATE_CHANGE, true, "Synthetic fixture result.")
+        }
+        try {
+            library.save(json)
+            val saved = checkNotNull(library.findByName(name))
+            ActivityScenario.launch<MissionDeskActivity>(MissionDeskActivity.reviewIntent(context, saved.id)).use { scenario ->
+                inDialog(scenario, "Start cancel fixture") { dialog ->
+                    click(dialog, android.R.id.button1, context.getString(R.string.workflow_start))
+                }
+                waitFor("first synthetic action in flight") { calls.peek() == first }
+                scenario.onActivity { activity ->
+                    val cancel = descendants(activity.window.decorView).filterIsInstance<Button>().single {
+                        it.text.toString() == "Cancel mission"
+                    }
+                    assertTrue(cancel.performClick())
+                }
+                waitFor("cancellation request reaches the mission engine") {
+                    MissionEngine.activeMission.value?.outcomeSummary?.startsWith("Cancellation requested") == true
+                }
+                finishFirst.complete(Unit)
+                waitFor("cancelled mission") {
+                    MissionEngine.activeMission.value?.status == MissionOverallStatus.CANCELLED
+                }
+                val mission = checkNotNull(MissionEngine.activeMission.value)
+                assertEquals(name, mission.goal)
+                assertEquals(listOf(first), calls.toList())
+                assertEquals(MissionStepStatus.COMPLETED, mission.steps.first().status)
+                assertTrue(mission.steps.first().verificationEvidence?.isVerified == true)
+                assertTrue(mission.steps.last().status in setOf(MissionStepStatus.PENDING, MissionStepStatus.CANCELLED))
+                assertEquals(null, mission.steps.last().verificationEvidence)
+            }
+        } finally {
+            finishFirst.complete(Unit)
+            MissionEngine.toolExecutor = previousExecutor
             library.findByName(name)?.let { library.delete(it) }
         }
     }
