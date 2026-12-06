@@ -1832,6 +1832,28 @@ object MissionEngine {
         }
     }
 
+    /** Use only the package identity from the same authorized accessibility connection. */
+    private suspend fun awaitForegroundPackage(context: Context, expected: String?): String? {
+        if (expected.isNullOrBlank()) return null
+        val service = JarvisAccessibilityService.instance ?: return null
+        val token = service.connectionToken
+        val keyguard = context.getSystemService(android.app.KeyguardManager::class.java) ?: return null
+        if (token <= 0L) return null
+        return ForegroundPackageWaiter.await(expected) {
+            withContext(Dispatchers.Main.immediate) {
+                if (keyguard.isDeviceLocked || keyguard.isKeyguardLocked ||
+                    JarvisAccessibilityService.instance !== service || service.connectionToken != token
+                ) return@withContext null
+                val root = service.getActiveRootNode()
+                try {
+                    root?.takeIf { it.isVisibleToUser }?.packageName?.toString()
+                } finally {
+                    service.recycleOwnedNode(root)
+                }
+            }
+        }
+    }
+
     /**
      * Executes a single step using registered hook or real platform tool integrations.
      */
@@ -1928,8 +1950,7 @@ object MissionEngine {
                     else AppLauncher.openExactPackageResult(context, packageName)
                 when (val result = launchResult) {
                     is AppLauncher.OpenAppResult.Success -> {
-                        delay(500)
-                        val activePackage = JarvisAccessibilityService.instance?.getActiveRootNode()?.packageName?.toString()
+                        val activePackage = awaitForegroundPackage(context, result.app.packageName)
                         foregroundLaunchEvidence(
                             dispatched = true, expectedPackage = result.app.packageName, observedPackage = activePackage,
                             verifiedMessage = "Foreground package verified: ${result.app.packageName}.",
@@ -1989,8 +2010,7 @@ object MissionEngine {
                 val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 val expectedHomePackage = context.packageManager.resolveActivity(intent, 0)?.activityInfo?.packageName
                 val launched = runCatching { context.startActivity(intent); true }.getOrDefault(false)
-                delay(600)
-                val activePackage = JarvisAccessibilityService.instance?.getActiveRootNode()?.packageName?.toString()
+                val activePackage = if (launched) awaitForegroundPackage(context, expectedHomePackage) else null
                 foregroundLaunchEvidence(
                     dispatched = launched, expectedPackage = expectedHomePackage, observedPackage = activePackage,
                     verifiedMessage = "Android home launcher foreground state verified.",
