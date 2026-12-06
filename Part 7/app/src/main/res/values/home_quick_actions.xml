@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phase2_home_scan">Scan</string>
+    <string name="phase2_home_open_scan">Open scanner</string>
+    <string name="phase2_home_open_memory">Open saved memories</string>
+</resources>

@@ -25,6 +25,7 @@ import com.jarvis.assistant.JarvisApp
 import com.jarvis.assistant.data.model.ConversationState
 import com.jarvis.assistant.databinding.FragmentHomeBinding
 import com.jarvis.assistant.ui.memory.MemoryActivity
+import com.jarvis.assistant.ui.vision.NeuralLensActivity
 import com.jarvis.assistant.util.LocationWeatherHelper
 import com.jarvis.assistant.util.PermissionHelper
 import android.content.res.ColorStateList
@@ -237,6 +238,12 @@ class HomeFragment : Fragment() {
         binding.micRing.setOnLongClickListener {
             (activity as? MainActivity)?.handleHoldMicOrOrb()
             true
+        }
+        binding.btnHomeScan.setOnClickListener {
+            startActivity(Intent(requireContext(), NeuralLensActivity::class.java))
+        }
+        binding.btnHomeMemory.setOnClickListener {
+            startActivity(Intent(requireContext(), MemoryActivity::class.java))
         }
         binding.btnBarKeyboard.setOnClickListener { (activity as? MainActivity)?.openChatComposer() }
         binding.btnBarVoice.setOnClickListener {

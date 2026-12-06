@@ -12,6 +12,8 @@ import com.jarvis.assistant.audio.MicrophoneOwnership
 import com.jarvis.assistant.background.JarvisConversationService
 import com.jarvis.assistant.ui.directives.VoiceModeActivity
 import com.jarvis.assistant.ui.home.MainActivity
+import com.jarvis.assistant.ui.memory.MemoryActivity
+import com.jarvis.assistant.ui.vision.NeuralLensActivity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -37,6 +39,40 @@ class Phase2HomeInstrumentedTest {
                 activity.onBackPressedDispatcher.onBackPressed()
                 assertTrue(composer.isShown)
                 assertNull(MicrophoneOwnership.owner.value)
+            }
+        }
+    }
+
+    @Test fun homeScanAndMemoryOpenTheirExistingScreensWithoutStartingVoice() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        listOf(
+            R.id.btnHomeScan to NeuralLensActivity::class.java,
+            R.id.btnHomeMemory to MemoryActivity::class.java
+        ).forEach { (id, target) ->
+            ActivityScenario.launch<MainActivity>(Intent(context, MainActivity::class.java)).use { scenario ->
+                instrumentation.waitForIdleSync()
+                val monitor = instrumentation.addMonitor(target.name, null, false)
+                var launched: Activity? = null
+                try {
+                    scenario.onActivity { activity ->
+                        val shortcut = checkNotNull(activity.findViewById<View>(id))
+                        val minimum = (48f * activity.resources.displayMetrics.density).toInt()
+                        val bounds = Rect()
+                        assertTrue(shortcut.isShown && shortcut.getGlobalVisibleRect(bounds))
+                        assertTrue(bounds.width() >= minimum && bounds.height() >= minimum)
+                        assertNull(MicrophoneOwnership.owner.value)
+                        assertTrue(shortcut.performClick())
+                    }
+                    launched = instrumentation.waitForMonitorWithTimeout(monitor, 5_000)
+                    assertTrue("Home shortcut must open ${target.simpleName}", target.isInstance(launched))
+                    instrumentation.waitForIdleSync()
+                    assertFalse(JarvisConversationService.isSessionOn.value)
+                    assertNull(MicrophoneOwnership.owner.value)
+                } finally {
+                    instrumentation.removeMonitor(monitor)
+                    launched?.let { opened -> instrumentation.runOnMainSync { opened.finish() } }
+                }
             }
         }
     }
