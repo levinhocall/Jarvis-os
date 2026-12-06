@@ -419,6 +419,17 @@ object ToolRegistry {
             if (missingPerms.isNotEmpty()) return ToolValidationResult.MissingPermissions(missingPerms)
         }
 
+        // A pinned launch cannot proceed without a live verifier. Reject it before allocating
+        // an execution attempt; the dispatcher checks the connection again before launch.
+        val pinnedPackage = parameters["package_name"] as? String
+        if (tool.name == "open_app" && !pinnedPackage.isNullOrBlank() &&
+            JarvisAccessibilityService.instance == null
+        ) {
+            return ToolValidationResult.AccessibilityUnavailable(
+                "Saved navigation needs connected Accessibility. No app was launched."
+            )
+        }
+
         // 3. Validate Accessibility operational state (if tool requires it)
         if (tool.requiresAccessibility) {
             if (context != null) AccessibilityHealthModel.refreshFromSystem(context)
