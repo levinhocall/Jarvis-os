@@ -90,6 +90,17 @@
                         android:layout_height="match_parent" />
                 </FrameLayout>
 
+                <!-- Decorative only; the adjacent status heading announces the real state. -->
+                <View
+                    android:id="@+id/voiceStageAccent"
+                    android:layout_width="28dp"
+                    android:layout_height="3dp"
+                    android:layout_gravity="center_horizontal"
+                    android:layout_marginBottom="4dp"
+                    android:background="@drawable/voice_stage_accent"
+                    android:importantForAccessibility="no"
+                    android:visibility="invisible" />
+
                 <TextView
                     android:id="@+id/voiceStatus"
                     android:layout_width="match_parent"

@@ -2,6 +2,7 @@ package com.jarvis.assistant.ui.directives
 
 import android.Manifest
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -22,6 +23,7 @@ import androidx.core.view.isVisible
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import com.google.android.material.color.MaterialColors
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.jarvis.assistant.JarvisApp
 import com.jarvis.assistant.R
@@ -48,6 +50,7 @@ class VoiceModeActivity : AppCompatActivity() {
     private var localExplanation = 0
     private var starting = false
     private var lastKeepAwake: Boolean? = null
+    private var lastStageAccent: VoiceStageAccent? = null
     private val powerManager by lazy { getSystemService(PowerManager::class.java) }
 
     private val permissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
@@ -246,6 +249,10 @@ class VoiceModeActivity : AppCompatActivity() {
         }
         val orbFacts = if (!starting && (localExplanation != 0 || JarvisConversationService.liveError.value != null))
             facts.copy(errorReason = reason.ifBlank { label }) else facts
+        renderStageAccent(voiceStageAccent(
+            if (orbFacts.errorReason != null) PlasmaVisualState.ERROR else presentation.state,
+            starting
+        ))
         binding.voiceOrb.submit(orbFacts)
         existingOrb?.submit(orbFacts)
         if (binding.voiceStatus.text.toString() != label) binding.voiceStatus.text = label
@@ -265,6 +272,23 @@ class VoiceModeActivity : AppCompatActivity() {
             lastKeepAwake = keepAwake
             if (keepAwake) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+    }
+
+    private fun renderStageAccent(accent: VoiceStageAccent) {
+        if (lastStageAccent == accent) return
+        lastStageAccent = accent
+        val colorAttribute = when (accent) {
+            VoiceStageAccent.OFF -> 0
+            VoiceStageAccent.MICROPHONE -> R.attr.themeAccent
+            VoiceStageAccent.ASSISTANT -> R.attr.themeTextPrimary
+            VoiceStageAccent.WORKING -> R.attr.themeTextSecondary
+            VoiceStageAccent.PROBLEM -> com.google.android.material.R.attr.colorError
+        }
+        val indicator = binding.voiceStageAccent
+        indicator.visibility = if (colorAttribute != 0) View.VISIBLE else View.INVISIBLE
+        if (colorAttribute != 0) {
+            indicator.backgroundTintList = ColorStateList.valueOf(MaterialColors.getColor(indicator, colorAttribute))
         }
     }
 

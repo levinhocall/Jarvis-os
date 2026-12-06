@@ -7,6 +7,12 @@
 - **Active next:** finish the dispatcher inventory; make Gemini setup discoverable directly from Chat without starting the mic; verify Android wake/Chat and capture updated UI evidence.
 - **Pending/blocked:** no live Gemini result or real-phone voice benchmark; no verified production host or release signing. No final APK. No claimed full parity.
 
+## Voice feedback batch
+
+- Home shows a single service-backed voice status across orb styles, including idle and connection recovery. The Voice screen adds a theme-aware marker beside the existing accessible status, without a new animation loop or overlay permission.
+- Home Voice opens existing controls. No Home Stop was wired to emergency or interruption paths because those can cancel unrelated automation. Dedicated session-only Stop and system-wide edge effects remain separate work.
+- Previous Ice Blue Home and Scan/Memory routing passed Android 16, lint/JVM and screenshot CI at `fcf5af9`. This new batch needs its own exact Android check.
+
 ## UI reference batch
 
 - Home uses theme-aware blue-white surfaces in Light and keeps Dark/AMOLED. Scan and Memory open the existing screens; no new background sensor permission or feature is implied. The setup guide groups the same optional routes in raised cards.

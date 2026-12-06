@@ -23,4 +23,8 @@
     <string name="phase2_home_use_configured_orb">Use configured orb on Home</string>
     <string name="phase2_home_use_premium_orb">Use quiet orb on Home</string>
     <string name="phase2_home_close_workspace">Close workspace</string>
+    <string name="phase2_home_voice_off">Voice is off</string>
+    <string name="phase2_home_voice_connecting">Connecting voice…</string>
+    <string name="phase2_home_voice_reconnecting">Reconnecting voice…</string>
+    <string name="phase2_home_manage_voice">Open active voice controls</string>
 </resources>

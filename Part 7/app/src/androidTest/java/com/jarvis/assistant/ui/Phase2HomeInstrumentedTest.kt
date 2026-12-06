@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Intent
 import android.graphics.Rect
 import android.view.View
+import android.widget.TextView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -99,6 +100,9 @@ class Phase2HomeInstrumentedTest {
                     assertTrue(voiceBounds.width() >= minimumTarget && voiceBounds.height() >= minimumTarget)
                     assertFalse("The two visible controls must not overlap", Rect.intersects(composerBounds, voiceBounds))
                     assertEquals(activity.getString(R.string.phase2_home_open_voice), voice.contentDescription)
+                    val status = checkNotNull(activity.findViewById<TextView>(R.id.tvListeningStatus))
+                    assertTrue(status.isShown)
+                    assertEquals(activity.getString(R.string.phase2_home_voice_off), status.text.toString())
                     assertNull(MicrophoneOwnership.owner.value)
                     assertTrue(voice.performClick())
                 }

@@ -23,6 +23,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.jarvis.assistant.JarvisApp
 import com.jarvis.assistant.data.model.ConversationState
+import com.jarvis.assistant.data.model.VoiceConnection
 import com.jarvis.assistant.databinding.FragmentHomeBinding
 import com.jarvis.assistant.ui.memory.MemoryActivity
 import com.jarvis.assistant.ui.vision.NeuralLensActivity
@@ -216,7 +217,7 @@ class HomeFragment : Fragment() {
         orbitalVisibility()
         _binding?.waveLeft?.visibility = if (plasma) View.INVISIBLE else View.VISIBLE
         _binding?.waveRight?.visibility = if (plasma) View.INVISIBLE else View.VISIBLE
-        renderPlasmaStatus()
+        renderHomeVoiceStatus()
     }
 
     private fun setupRealisticAvatar() {
@@ -300,26 +301,40 @@ class HomeFragment : Fragment() {
         _binding?.micRing?.setLevel(amp)
     }
 
-    private fun renderPlasmaStatus() {
+    private fun renderHomeVoiceStatus() {
         val b = _binding ?: return
-        if (orbHost?.isPlasma != true && usesConfiguredOrb()) return
         val facts = com.jarvis.assistant.background.JarvisConversationService.voicePresentation.value
         val state = com.jarvis.assistant.ui.orb.OrbPresentationMapper.map(facts, android.os.SystemClock.elapsedRealtime())
         val standby = !facts.active && com.jarvis.assistant.background.JarvisConversationService.isStandby.value
         val liveError = com.jarvis.assistant.background.JarvisConversationService.liveError.value
         val label = when {
             liveError != null -> getString(R.string.plasma_error)
-            state.reason != null || facts.active ->
+            state.reason != null -> com.jarvis.assistant.ui.orb.OrbPresentationLabels.status(requireContext(), facts)
+            facts.active && facts.connection == VoiceConnection.CONNECTING ->
+                getString(R.string.phase2_home_voice_connecting)
+            facts.active && facts.connection == VoiceConnection.RECONNECTING ->
+                getString(R.string.phase2_home_voice_reconnecting)
+            facts.active ->
                 com.jarvis.assistant.ui.orb.OrbPresentationLabels.status(requireContext(), facts)
             standby -> getString(R.string.phase2_home_voice_standby)
-            else -> ""
+            else -> getString(R.string.phase2_home_voice_off)
         }
         if (b.tvListeningStatus.text.toString() != label) b.tvListeningStatus.text = label
-        b.tvListeningStatus.visibility = if (label.isBlank()) View.GONE else View.VISIBLE
+        b.tvListeningStatus.visibility = View.VISIBLE
+        val voiceButtonLabel = getString(if (facts.active) R.string.phase2_home_manage_voice else R.string.phase2_home_open_voice)
+        if (b.btnBarVoice.contentDescription != voiceButtonLabel) {
+            b.btnBarVoice.contentDescription = voiceButtonLabel
+        }
         val explanation = state.reason ?: getString(if (facts.active) R.string.plasma_home_active_hint else R.string.plasma_home_idle_hint)
         if (b.tvHoldHint.text.toString() != explanation) b.tvHoldHint.text = explanation
         b.tvHoldHint.visibility = if (facts.active || state.reason != null) View.VISIBLE else View.GONE
         b.tvListeningStatus.setTextColor(com.google.android.material.color.MaterialColors.getColor(b.tvListeningStatus, R.attr.themeTextPrimary))
+        val dotColor = com.google.android.material.color.MaterialColors.getColor(
+            b.dotStatusGlow, if (facts.active || standby) R.attr.themeAccent else R.attr.themeTextMuted
+        )
+        if (b.dotStatusGlow.backgroundTintList?.defaultColor != dotColor) {
+            b.dotStatusGlow.backgroundTintList = ColorStateList.valueOf(dotColor)
+        }
         b.micRing.setMode(when {
             !facts.active -> MicRingView.Mode.OFF
             facts.muted -> MicRingView.Mode.MUTED
@@ -475,7 +490,7 @@ class HomeFragment : Fragment() {
                         else binding.phase2HomeOrb.submit(facts)
                         val description = com.jarvis.assistant.ui.orb.OrbPresentationLabels.status(requireContext(), facts)
                         if (binding.orbContainer.contentDescription != description) binding.orbContainer.contentDescription = description
-                        renderPlasmaStatus()
+                        renderHomeVoiceStatus()
                     }
                 }
                 launch {
@@ -519,140 +534,23 @@ class HomeFragment : Fragment() {
                         HomeStatusState(isOn, isMuted, state, isStandby)
                     }.collect { status ->
                         updateMicVisuals(status)
-                        if (!usesConfiguredOrb() || orbHost?.isPlasma == true) { renderPlasmaStatus(); return@collect }
-                        binding.tvListeningStatus.visibility = View.VISIBLE
-                        if (!status.isOn) {
-                            setOrbState("sleeping")
-                            binding.tvListeningStatus.text = "JARVIS OFF • TAP TO START"
-                            binding.tvListeningStatus.setTextColor(ContextCompat.getColor(requireContext(), R.color.text_subtle))
-                            binding.tvHoldHint.text = "Tap the orb to power on"
-                            binding.tvHoldHint.visibility = View.VISIBLE
-                            binding.dotStatusGlow.backgroundTintList = ColorStateList.valueOf(
-                                Color.parseColor("#64748B")
-                            )
-                        } else if (status.isMuted) {
-                            setOrbState("idle")
-                            binding.tvListeningStatus.text = "MIC MUTED (OFF) • TAP TO TALK"
-                            binding.tvListeningStatus.setTextColor(Color.parseColor("#EF4444"))
-                            binding.tvHoldHint.text = "Microphone is muted • Tap the orb to unmute"
-                            binding.tvHoldHint.visibility = View.VISIBLE
-                            binding.dotStatusGlow.backgroundTintList = ColorStateList.valueOf(
-                                Color.parseColor("#EF4444")
-                            )
-                        } else if (status.isStandby) {
-                            setOrbState("idle")
-                            binding.tvListeningStatus.text = "STANDBY • SAY 'HEY JARVIS'"
-                            binding.tvListeningStatus.setTextColor(Color.parseColor("#3B82F6"))
-                            binding.tvHoldHint.text = "Listening for wake word • Hold the orb to power off"
-                            binding.tvHoldHint.visibility = View.VISIBLE
-                            binding.dotStatusGlow.backgroundTintList = ColorStateList.valueOf(
-                                Color.parseColor("#3B82F6")
-                            )
-                        } else {
-                            binding.tvHoldHint.visibility = View.VISIBLE
-                            when (status.state) {
-                                ConversationState.STANDBY -> {
-                                    setOrbState("idle")
-                                    binding.tvListeningStatus.text = "STANDBY • SAY 'HEY JARVIS'"
-                                    binding.tvListeningStatus.setTextColor(Color.parseColor("#3B82F6"))
-                                    binding.tvHoldHint.text = "Listening for wake word • Hold the orb to power off"
-                                    binding.dotStatusGlow.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#3B82F6"))
+                        if (usesConfiguredOrb() && orbHost?.isPlasma != true) {
+                            setOrbState(when {
+                                !status.isOn && !status.isStandby -> "sleeping"
+                                status.isMuted || status.isStandby -> "idle"
+                                else -> when (status.state) {
+                                    ConversationState.CONNECTING -> "waking"
+                                    ConversationState.CONNECTED, ConversationState.LISTENING -> "listening"
+                                    ConversationState.INTERRUPTED -> "interrupted"
+                                    ConversationState.SPEAKING -> "speaking"
+                                    ConversationState.THINKING, ConversationState.RECOVERING -> "thinking"
+                                    ConversationState.EXECUTING -> "executing"
+                                    ConversationState.ERROR -> "error"
+                                    else -> "idle"
                                 }
-                                ConversationState.CONNECTING -> {
-                                    setOrbState("waking")
-                                    binding.tvListeningStatus.text = "CONNECTING TO GEMINI..."
-                                    binding.tvListeningStatus.setTextColor(Color.parseColor("#F59E0B"))
-                                    binding.tvHoldHint.text = "Establishing secure voice session..."
-                                    binding.dotStatusGlow.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#F59E0B"))
-                                }
-                                ConversationState.CONNECTED -> {
-                                    setOrbState("listening")
-                                    binding.tvListeningStatus.text = "CONNECTED • READY"
-                                    binding.tvListeningStatus.setTextColor(Color.parseColor("#10B981"))
-                                    binding.tvHoldHint.text = "Speak now • Tap to mute • Hold to power off"
-                                    binding.dotStatusGlow.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#10B981"))
-                                }
-                                ConversationState.ERROR -> {
-                                    setOrbState("error")
-                                    binding.tvListeningStatus.text = "CONNECTION ERROR"
-                                    binding.tvListeningStatus.setTextColor(Color.parseColor("#EF4444"))
-                                    binding.tvHoldHint.text = "Check connection settings and retry"
-                                    binding.dotStatusGlow.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#EF4444"))
-                                }
-                                ConversationState.LISTENING, ConversationState.INTERRUPTED -> {
-                                    setOrbState(if(status.state == ConversationState.INTERRUPTED) "interrupted" else "listening")
-                                    binding.tvListeningStatus.text = "MIC ON • LISTENING..."
-                                    binding.tvListeningStatus.setTextColor(Color.parseColor("#22D3EE")) // matches orb listening ring (cyan)
-                                    binding.tvHoldHint.text = "Speak now • Tap to mute • Hold to power off"
-                                    binding.dotStatusGlow.backgroundTintList = ColorStateList.valueOf(
-                                        Color.parseColor("#22D3EE")
-                                    )
-                                }
-                                ConversationState.SPEAKING -> {
-                                    setOrbState("speaking")
-                                    binding.tvListeningStatus.text = "JARVIS SPEAKING..."
-                                    binding.tvListeningStatus.setTextColor(Color.parseColor("#FF4FA3")) // matches orb speaking ring (pink)
-                                    binding.tvHoldHint.text = "Tap the orb to interrupt"
-                                    binding.dotStatusGlow.backgroundTintList = ColorStateList.valueOf(
-                                        Color.parseColor("#FF4FA3")
-                                    )
-                                }
-                                ConversationState.THINKING -> {
-                                    setOrbState("thinking")
-                                    binding.tvListeningStatus.text = "THINKING..."
-                                    binding.tvListeningStatus.setTextColor(Color.parseColor("#F59E0B"))
-                                    binding.tvHoldHint.text = "Processing request..."
-                                    binding.dotStatusGlow.backgroundTintList = ColorStateList.valueOf(
-                                        Color.parseColor("#F59E0B")
-                                    )
-                                }
-                                ConversationState.IDLE -> {
-                                    setOrbState("idle")
-                                    binding.tvListeningStatus.text = "MIC ON • READY"
-                                    binding.tvListeningStatus.setTextColor(Color.parseColor("#10B981"))
-                                    binding.tvHoldHint.text = "Tap to mute • Hold to power off"
-                                    binding.dotStatusGlow.backgroundTintList = ColorStateList.valueOf(
-                                        Color.parseColor("#10B981")
-                                    )
-                                }
-                                ConversationState.EXECUTING -> {
-                                    setOrbState("executing")
-                                    binding.tvListeningStatus.text = "EXECUTING MISSION..."
-                                    binding.tvListeningStatus.setTextColor(Color.parseColor("#3B82F6"))
-                                    binding.tvHoldHint.text = "Tap to view progress or cancel"
-                                    binding.dotStatusGlow.backgroundTintList = ColorStateList.valueOf(
-                                        Color.parseColor("#3B82F6")
-                                    )
-                                }
-                                ConversationState.WAITING_FOR_APPROVAL -> {
-                                    setOrbState("idle")
-                                    binding.tvListeningStatus.text = "WAITING FOR APPROVAL"
-                                    binding.tvListeningStatus.setTextColor(Color.parseColor("#F59E0B"))
-                                    binding.tvHoldHint.text = "Confirmation required to proceed"
-                                    binding.dotStatusGlow.backgroundTintList = ColorStateList.valueOf(
-                                        Color.parseColor("#F59E0B")
-                                    )
-                                }
-                                ConversationState.RECOVERING -> {
-                                    setOrbState("thinking")
-                                    binding.tvListeningStatus.text = "SELF-HEALING / RECOVERING..."
-                                    binding.tvListeningStatus.setTextColor(Color.parseColor("#F59E0B"))
-                                    binding.tvHoldHint.text = "Reconnecting service..."
-                                    binding.dotStatusGlow.backgroundTintList = ColorStateList.valueOf(
-                                        Color.parseColor("#F59E0B")
-                                    )
-                                }
-                                ConversationState.FAILED -> {
-                                    setOrbState("idle")
-                                    binding.tvListeningStatus.text = "ACTION FAILED"
-                                    binding.tvListeningStatus.setTextColor(Color.parseColor("#EF4444"))
-                                    binding.tvHoldHint.text = "Tap to inspect details"
-                                    binding.dotStatusGlow.backgroundTintList = ColorStateList.valueOf(
-                                        Color.parseColor("#EF4444")
-                                    )
-                                }
-                            }
+                            })
                         }
+                        renderHomeVoiceStatus()
                     }
                 }
 
@@ -665,6 +563,7 @@ class HomeFragment : Fragment() {
 
                 launch {
                     viewModel.liveError.collect { error ->
+                        renderHomeVoiceStatus()
                         if (error == null) {
                             hideLiveErrorOverlay()
                         } else {
@@ -724,17 +623,7 @@ class HomeFragment : Fragment() {
                     }
                 }
 
-                launch {
-                    viewModel.connectionStatus.collect { status ->
-                        if (status.startsWith("ERROR")) {
-                            binding.tvListeningStatus.visibility = View.VISIBLE
-                            binding.tvListeningStatus.text = status
-                            binding.dotStatusGlow.backgroundTintList = ColorStateList.valueOf(
-                                Color.parseColor("#EF4444")
-                            )
-                        }
-                    }
-                }
+
             }
         }
     }
@@ -877,7 +766,7 @@ class HomeFragment : Fragment() {
             toggleOrb = {
                 homeVisualSettings().edit { putBoolean("configured_orb", !configured) }
                 orbitalVisibility()
-                renderPlasmaStatus()
+                renderHomeVoiceStatus()
             }
         )
     }
