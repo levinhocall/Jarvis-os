@@ -219,8 +219,9 @@ class PhaseTwoEvidenceInstrumentedTest {
                 collectWindowFrames(appLaunchFrameRows, "main-${themeSuffix.ifBlank { "default" }}", app) {
                     frame("home$suffix", settleMillis = 2_500)
                     app.onActivity {
-                        assertFalse("Fresh Home displays an idle session as stopped",
-                            it.findViewById<View>(R.id.tvListeningStatus).isShown)
+                        val status = checkNotNull(it.findViewById<TextView>(R.id.tvListeningStatus))
+                        assertTrue("Fresh Home must explicitly describe inactive voice",
+                            status.isShown && status.text.toString() == it.getString(R.string.phase2_home_voice_off))
                         it.selectTab(MainActivity.TAB_CHAT)
                     }
                     frame("chat$suffix")

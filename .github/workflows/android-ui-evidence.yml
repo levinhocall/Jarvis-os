@@ -9,6 +9,8 @@ on:
       - 'Part 7/app/src/main/java/com/jarvis/assistant/ui/home/HomeFragment.kt'
       - 'Part 7/app/src/main/res/layout/fragment_chat.xml'
       - 'Part 7/app/src/main/res/layout/activity_voice_mode.xml'
+      - 'Part 7/app/src/androidTest/java/com/jarvis/assistant/ui/PhaseTwoEvidenceInstrumentedTest.kt'
+      - 'Part 7/app/src/androidTest/java/com/jarvis/assistant/ui/PhaseTwoAdaptiveInstrumentedTest.kt'
   pull_request:
     types: [opened, synchronize, reopened, labeled]
 concurrency:
