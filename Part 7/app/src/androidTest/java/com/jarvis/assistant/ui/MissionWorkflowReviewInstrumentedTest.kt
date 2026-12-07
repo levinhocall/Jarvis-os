@@ -277,6 +277,50 @@ class MissionWorkflowReviewInstrumentedTest {
         }
     }
 
+    @Test fun unsupportedScrollDoesNotAdvanceWorkflow() {
+        assumeTrue("Only run in the isolated workflow fixture",
+            InstrumentationRegistry.getArguments().getString("jarvisReplayFixture") == "true")
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val library = (context.applicationContext as JarvisApp).preferences.savedWorkflows
+        val first = "com.example.jarvis.replay.alpha"
+        val second = "com.example.jarvis.replay.beta"
+        // The first fixture is a single TextView, with no scrollable region.
+        val name = "Unsupported scroll fixture ${UUID.randomUUID()}"
+        val json = """
+            {"name":"$name","steps":[
+                {"tool":"open_app","arguments":{"app_name":"$first","package_name":"$first"}},
+                {"tool":"scroll_screen","arguments":{"direction":"down"}},
+                {"tool":"open_app","arguments":{"app_name":"$second","package_name":"$second"}}
+            ]}
+        """.trimIndent()
+        waitFor("connected service for scroll fixture") { JarvisAccessibilityService.instance != null }
+        try {
+            library.save(json)
+            val saved = checkNotNull(library.findByName(name))
+            ActivityScenario.launch<MissionDeskActivity>(MissionDeskActivity.reviewIntent(context, saved.id)).use { scenario ->
+                inDialog(scenario, "Start unsupported scroll fixture") { dialog ->
+                    click(dialog, android.R.id.button1, context.getString(R.string.workflow_start))
+                }
+                waitFor("unsupported scroll stops the mission", timeoutMs = 12_000) {
+                    val mission = MissionEngine.activeMission.value
+                    mission?.goal == name && mission.status == MissionOverallStatus.UNVERIFIED
+                }
+                val mission = checkNotNull(MissionEngine.activeMission.value)
+                assertEquals(MissionStepStatus.COMPLETED, mission.steps[0].status)
+                assertEquals(first, mission.steps[0].verificationEvidence?.observedAppPackage)
+                assertEquals(MissionStepStatus.FAILED, mission.steps[1].status)
+                val evidence = checkNotNull(mission.steps[1].verificationEvidence)
+                assertEquals(EvidenceType.UNVERIFIED, evidence.evidenceType)
+                assertTrue(evidence.details, evidence.details.contains("does not expose one supported scroll area"))
+                assertEquals(MissionStepStatus.PENDING, mission.steps[2].status)
+                assertEquals(null, mission.steps[2].verificationEvidence)
+                assertTrue(runBlocking { MissionEngine.acknowledgeUnverifiedMission(mission.missionId) })
+            }
+        } finally {
+            library.findByName(name)?.let { library.delete(it) }
+        }
+    }
+
     @Test fun cancelButtonPreservesInFlightResultAndNeverDispatchesNextStep() {
         assumeTrue("Only run in the isolated workflow fixture",
             InstrumentationRegistry.getArguments().getString("jarvisReplayFixture") == "true")
