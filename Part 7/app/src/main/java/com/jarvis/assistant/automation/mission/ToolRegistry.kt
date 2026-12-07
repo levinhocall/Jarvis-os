@@ -222,10 +222,10 @@ object ToolRegistry {
         register(
             ToolDefinition(
                 name = "scroll_screen",
-                description = "Scrolls the currently active screen",
+                description = "Requests one semantic scroll and verifies movement in the same foreground window",
                 parameters = listOf(
                     ToolParameter("direction", "String", "Direction: 'up' or 'down'", required = true),
-                    ToolParameter("distance", "Int", "Relative scroll units", required = false)
+                    ToolParameter("distance", "Int", "Legacy compatibility only; each step scrolls at most once", required = false)
                 ),
                 requiresAccessibility = true,
                 riskLevel = MissionRisk.LOW,

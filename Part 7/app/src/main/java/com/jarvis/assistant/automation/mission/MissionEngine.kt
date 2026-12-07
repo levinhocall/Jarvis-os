@@ -2037,14 +2037,16 @@ object MissionEngine {
             "scroll_screen" -> {
                 val direction = (step.parameters["direction"] as? String).orEmpty().lowercase(Locale.ROOT)
                 if (direction !in setOf("up", "down")) return Pair(false, MissionVerificationEvidence(EvidenceType.UNVERIFIED, false, "Scroll direction must be up or down."))
-                val distanceValue = (step.parameters["distance"] as? Number)?.toInt() ?: 2
-                val distance = when {
-                    distanceValue <= 1 -> "small"
-                    distanceValue <= 3 -> "medium"
-                    else -> "large"
-                }
-                val result = visual.handleScroll(direction, distance)
-                Pair(result.success && result.verified == true, MissionVerificationEvidence(EvidenceType.UI_STATE_CHANGE, result.verified == true, result.message))
+                // Mission scroll uses the same bounded verifier as direct user commands.
+                // A generic gesture or an unrelated foreground change cannot advance the mission.
+                val result = withContext(Dispatchers.Main.immediate) {
+                    JarvisAccessibilityService.instance?.verifyForegroundScroll(direction)
+                } ?: return Pair(false, MissionVerificationEvidence(EvidenceType.UNVERIFIED, false,
+                    "Accessibility is not connected; no scroll was sent."))
+                Pair(result.verified, MissionVerificationEvidence(
+                    if (result.verified) EvidenceType.UI_STATE_CHANGE else EvidenceType.UNVERIFIED,
+                    result.verified, result.message
+                ))
             }
 
             "navigate_back" -> {

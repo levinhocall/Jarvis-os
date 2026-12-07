@@ -29,6 +29,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.cancel
 import com.jarvis.assistant.vision.SensitiveInputPolicy
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -1895,18 +1896,25 @@ class JarvisAccessibilityService : AccessibilityService() {
         return clickAt(cx, cy)
     }
 
-    /** Direct-user command only. Dispatch acknowledgement is not reported as a completed scroll. */
-    internal suspend fun scrollForegroundOnce(direction: String): String {
-        if (pendingSemanticScroll != null) return "A screen scroll is already in progress."
+    internal data class ForegroundScrollResult(val message: String, val verified: Boolean = false)
+
+    internal suspend fun scrollForegroundOnce(direction: String): String =
+        withContext(Dispatchers.Main.immediate) { verifyForegroundScroll(direction).message }
+
+    /** A single semantic scroll. Dispatch alone is not proof that the same window moved. */
+    internal suspend fun verifyForegroundScroll(direction: String): ForegroundScrollResult {
+        if (pendingSemanticScroll != null) return ForegroundScrollResult("A screen scroll is already in progress.")
         val power = getSystemService(android.os.PowerManager::class.java)
         val keyguard = getSystemService(android.app.KeyguardManager::class.java)
-        fun allowed() = instance === this && power?.isInteractive == true &&
-            keyguard?.isKeyguardLocked == false && !FinancialScreenPolicy.projectionBlocked
-        if (!allowed()) return "The active screen is unavailable or protected."
-        val root = getActiveRootNode() ?: return "I could not get the current screen."
+        val connection = connectionToken
+        fun allowed() = connection > 0 && connection == connectionToken && instance === this &&
+            power?.isInteractive == true && keyguard != null && !keyguard.isKeyguardLocked &&
+            !keyguard.isDeviceLocked && !FinancialScreenPolicy.projectionBlocked
+        if (!allowed()) return ForegroundScrollResult("The active screen is unavailable or protected.")
+        val root = getActiveRootNode() ?: return ForegroundScrollResult("I could not get the current screen.")
         val pkg = root.packageName?.toString().orEmpty()
         val window = root.windowId
-        val restricted = pkg.isBlank() || pkg == packageName || pkg in setOf(
+        val restricted = pkg.isBlank() || pkg == packageName || FinancialScreenPolicy.isProtected(pkg) || pkg in setOf(
             "android", "com.android.systemui", "com.android.settings",
             "com.android.permissioncontroller", "com.google.android.permissioncontroller",
             "com.android.packageinstaller", "com.google.android.packageinstaller",
@@ -1933,14 +1941,14 @@ class JarvisAccessibilityService : AccessibilityService() {
                 recycleOwnedNode(root)
             }
             return when (state) {
-                BoundedSemanticScroll.Dispatch.PROTECTED -> "I will not scroll this protected screen."
-                BoundedSemanticScroll.Dispatch.CHANGED -> "The screen changed or could not be verified. No scroll was sent."
-                BoundedSemanticScroll.Dispatch.UNSUPPORTED -> "This screen does not expose one supported scroll area in that direction."
+                BoundedSemanticScroll.Dispatch.PROTECTED -> ForegroundScrollResult("I will not scroll this protected screen.")
+                BoundedSemanticScroll.Dispatch.CHANGED -> ForegroundScrollResult("The screen changed or could not be verified. No scroll was sent.")
+                BoundedSemanticScroll.Dispatch.UNSUPPORTED -> ForegroundScrollResult("This screen does not expose one supported scroll area in that direction.")
                 BoundedSemanticScroll.Dispatch.SENT -> {
                     com.jarvis.assistant.automation.grounding.ScreenGroundingEngine.invalidate("user_scroll")
                     val verified = withTimeoutOrNull(1_200L) { request.observed.await(); true } == true
-                    if (verified && stillForeground()) "Scrolled ${direction}."
-                    else "I sent one scroll request, but could not verify movement."
+                    if (verified && stillForeground()) ForegroundScrollResult("Scrolled ${direction}.", verified = true)
+                    else ForegroundScrollResult("I sent one scroll request, but could not verify movement in the same window.")
                 }
             }
         } finally {
