@@ -1,6 +1,5 @@
 package com.jarvis.assistant.background
 
-import com.jarvis.assistant.automation.command.MissionVoiceStop
 import android.app.AlarmManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -39,6 +38,8 @@ import com.jarvis.assistant.audio.AudioPlayer
 import com.jarvis.assistant.audio.AudioRecorder
 import com.jarvis.assistant.audio.VoiceFlightRecorder
 import com.jarvis.assistant.audio.wake.WakeCaptureRecovery
+import com.jarvis.assistant.automation.command.MissionVoiceStop
+import com.jarvis.assistant.automation.command.SavedWorkflowVoiceRequest
 import com.jarvis.assistant.data.model.*
 import com.jarvis.assistant.network.GeminiLiveWebSocket
 import com.jarvis.assistant.ui.home.MainActivity
@@ -2296,6 +2297,7 @@ class JarvisConversationService : Service() {
             val transcript = if (missingHindi) "" else transcribeOfflineVoice(pcmAudio, useHindi)
             if (!_isSessionOn.value || voiceToken != presentationSessionId) return@launch
             val app = application as? JarvisApp
+            val workflowReviewName = SavedWorkflowVoiceRequest.nameFromFinalTranscript(transcript)
             val response = when {
                 missingHindi ->
                     "Hindi offline speech needs its model. Open Microphone settings and choose Download Hindi speech model."
@@ -2305,6 +2307,10 @@ class JarvisConversationService : Service() {
                     "I couldn't understand that offline voice request. Please repeat it clearly in English or reconnect for cloud speech recognition."
                 app == null ->
                     "The local assistant runtime is unavailable right now. Please try again."
+                workflowReviewName != null ->
+                    openSavedWorkflowReview(app, workflowReviewName) {
+                        _isSessionOn.value && voiceToken == presentationSessionId
+                    }.message
                 else -> {
                     when (val result = app.unifiedRuntime.processUserRequest(
                         input = transcript,
@@ -2357,6 +2363,38 @@ class JarvisConversationService : Service() {
                         finishOfflineVoiceTurn()
                     }
                 }
+            }
+        }
+    }
+
+    private enum class WorkflowReviewResult(val message: String) {
+        OPENED("Workflow review opened. Tap Start workflow to run it."),
+        NOT_FOUND("No saved workflow has that exact name. Check Saved workflows in Mission Mode."),
+        FOREGROUND_REQUIRED("Bring Jarvis to the foreground to review the saved workflow."),
+        UNAVAILABLE("Workflow review could not open. Open Saved workflows in Mission Mode.")
+    }
+
+    private suspend fun openSavedWorkflowReview(
+        app: JarvisApp,
+        name: String,
+        isCurrentRequest: () -> Boolean = { true }
+    ): WorkflowReviewResult {
+        val workflow = withContext(Dispatchers.IO) { preferences.savedWorkflows.findByName(name) }
+        return withContext(Dispatchers.Main.immediate) {
+            if (!isCurrentRequest()) return@withContext WorkflowReviewResult.UNAVAILABLE
+            val foreground = app.currentResumedActivity
+                ?: return@withContext WorkflowReviewResult.FOREGROUND_REQUIRED
+            if (foreground.isFinishing || foreground.isDestroyed || !foreground.hasWindowFocus()) {
+                return@withContext WorkflowReviewResult.FOREGROUND_REQUIRED
+            }
+            if (workflow == null) return@withContext WorkflowReviewResult.NOT_FOUND
+            try {
+                foreground.startActivity(com.jarvis.assistant.ui.directives.MissionDeskActivity.reviewIntent(foreground, workflow.id))
+                WorkflowReviewResult.OPENED
+            } catch (_: android.content.ActivityNotFoundException) {
+                WorkflowReviewResult.UNAVAILABLE
+            } catch (_: SecurityException) {
+                WorkflowReviewResult.UNAVAILABLE
             }
         }
     }
@@ -2575,20 +2613,10 @@ class JarvisConversationService : Service() {
                     "review_saved_workflow" -> {
                         val workflowName = args.optString("workflow_name").trim()
                         require(workflowName.length in 1..160) { "Enter the exact saved workflow name." }
-                        val workflow = preferences.savedWorkflows.findByName(workflowName)
-                        val opened = workflow != null && withContext(Dispatchers.Main) {
-                            val foreground = app.currentResumedActivity ?: return@withContext false
-                            if (foreground.isFinishing || foreground.isDestroyed) return@withContext false
-                            foreground.startActivity(com.jarvis.assistant.ui.directives.MissionDeskActivity.reviewIntent(foreground, workflow.id))
-                            true
-                        }
-                        result.put("success", opened)
+                        val review = openSavedWorkflowReview(app, workflowName)
+                        result.put("success", review == WorkflowReviewResult.OPENED)
                         result.put("executed", false)
-                        result.put("message", when {
-                            workflow == null -> "No saved workflow has that exact name. Check Saved workflows in Mission Mode."
-                            opened -> "Workflow review opened. Tap Start workflow to run it."
-                            else -> "Bring Jarvis to the foreground to review the saved workflow."
-                        })
+                        result.put("message", review.message)
                     }
                     "delegate_ui_task" -> {
                         check(com.jarvis.assistant.ui.aura.AuraOptions.enabled("backgroundAgent")) { "Enable Background Agent in Aura first" }
