@@ -64,10 +64,18 @@ apk_root="$(git rev-parse --show-toplevel)/Part 7/app/build/outputs/apk"
 "$adb" install -r -t "$apk_root/debug/app-debug.apk"
 "$adb" install -r -t "$apk_root/androidTest/debug/app-debug-androidTest.apk"
 
+# Clear the previous disposable fixture grant so each session creates a fresh
+# settings transition, rather than rewriting a value Android already sees.
+disconnect_fixture_service() {
+  "$adb" shell settings put secure accessibility_enabled 0
+  "$adb" shell settings delete secure enabled_accessibility_services
+}
+
 # Android restarts the target process at instrumentation startup, so reconnect the
 # fixture service only after each test begins. Each run starts in a fresh process.
 run_accessibility_case() {
   local method="$1" log="$work/$1.txt" test_pid result=0
+  disconnect_fixture_service
   timeout 75 "$adb" shell am instrument -w -r \
     -e class "com.jarvis.assistant.ui.MissionWorkflowReviewInstrumentedTest#$method" \
     -e jarvisReplayFixture true com.jarvis.assistant.test/androidx.test.runner.AndroidJUnitRunner \
@@ -75,8 +83,8 @@ run_accessibility_case() {
   test_pid=$!
   for attempt in $(seq 1 140); do
     if grep -Eq '^INSTRUMENTATION_STATUS_CODE: 1[[:space:]]*$' "$log"; then
-      "$adb" shell settings put secure accessibility_enabled 1
       "$adb" shell settings put secure enabled_accessibility_services "$service"
+      "$adb" shell settings put secure accessibility_enabled 1
       break
     fi
     kill -0 "$test_pid" 2>/dev/null || break
@@ -84,8 +92,11 @@ run_accessibility_case() {
   done
   wait "$test_pid" || result=$?
   cat "$log"
-  test "$result" -eq 0
-  grep -Fq 'OK (1 test)' "$log"
+  if [[ "$result" -ne 0 ]] || ! grep -Fq 'OK (1 test)' "$log"; then
+    echo "Accessibility service state after $method:"
+    "$adb" shell dumpsys accessibility | grep -E 'Bound services|Binding services|Crashed services|JarvisAccessibilityService' || true
+    return 1
+  fi
   ! grep -Eq 'FAILURES|INSTRUMENTATION_FAILED|AssumptionFailure|INSTRUMENTATION_STATUS_CODE: -[234]' "$log"
 }
 run_accessibility_case explicitlyStartingSavedWorkflowVerifiesBothFixtureLaunches
@@ -95,6 +106,7 @@ run_accessibility_case unsupportedScrollDoesNotAdvanceWorkflow
 
 # Independent instrumentation session: no app launches or accessibility grants.
 # The test injects a synthetic in-flight result into the existing mission runner.
+disconnect_fixture_service
 cancel_log="$work/cancellation.txt"
 timeout 75 "$adb" shell am instrument -w -r \
   -e class 'com.jarvis.assistant.ui.MissionWorkflowReviewInstrumentedTest#cancelButtonPreservesInFlightResultAndNeverDispatchesNextStep' \
