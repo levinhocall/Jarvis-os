@@ -45,6 +45,24 @@ class ScreenTextWaiterTest {
         assertEquals(200L, currentTime)
     }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun replacementCannotLaterProvideStableConfirmation() = runTest {
+        var samples = 0
+        assertFalse(ScreenTextWaiter.await(pkg, "Ready", true, 10_000) {
+            if (++samples == 1) partial else partial.copy(window = WaitWindow(20, 4))
+        })
+        assertEquals(2, samples)
+        assertEquals(200L, currentTime)
+    }
+
+    @Test
+    fun wrongPackageCannotConfirmLabelPresenceOrAbsence() = runTest {
+        val wrongApp = partial.copy(packageName = "com.example.other", complete = true)
+        assertFalse(ScreenTextWaiter.await(pkg, "Ready", true, 600) { wrongApp })
+        assertFalse(ScreenTextWaiter.await(pkg, "Loading", false, 600) { wrongApp })
+    }
+
     @Test
     fun revokedOrReplacedServiceCannotConfirmAcrossTwoSamples() = runTest {
         var samples = 0

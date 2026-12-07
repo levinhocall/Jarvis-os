@@ -12,6 +12,7 @@ import com.jarvis.assistant.automation.command.JarvisCommand
 import com.jarvis.assistant.automation.accessibility.JarvisAccessibilityService
 import com.jarvis.assistant.automation.agent.SelfHealingAgentLoop
 import com.jarvis.assistant.automation.grounding.ActionOutcomeResult
+import com.jarvis.assistant.automation.grounding.ScreenContext
 import com.jarvis.assistant.automation.grounding.ScreenGroundingEngine
 import com.jarvis.assistant.automation.notification.JarvisNotificationListenerService
 import com.jarvis.assistant.automation.dev.TermuxBridge
@@ -1862,6 +1863,37 @@ object MissionEngine {
     }
 
     /**
+     * A mission may only use a fresh read-only snapshot from the original connection.
+     * A null snapshot ends a screen wait; it must never prove a label is absent.
+     */
+    private fun readableMissionScreen(
+        context: Context,
+        service: JarvisAccessibilityService,
+        connectionToken: Long,
+    ): ScreenContext? {
+        val keyguard = context.getSystemService(android.app.KeyguardManager::class.java) ?: return null
+        fun allowedNow(): Boolean = connectionToken > 0L &&
+            service === JarvisAccessibilityService.instance && service.connectionToken == connectionToken &&
+            !keyguard.isDeviceLocked && !keyguard.isKeyguardLocked &&
+            !com.jarvis.assistant.automation.accessibility.FinancialScreenPolicy.projectionBlocked
+        if (!allowedNow()) return null
+
+        val screen = ScreenGroundingEngine.captureScreen(service, forReadOnly = true)
+        return screen.takeIf {
+            allowedNow() && it.connectionToken == connectionToken && it.isFresh &&
+                it.windowRevision == JarvisAccessibilityService.uiChanges.value.revision &&
+                it.foregroundPackage.isNotBlank() && !it.isSecureWindow &&
+                !com.jarvis.assistant.automation.accessibility.FinancialScreenPolicy.isProtected(it.foregroundPackage) &&
+                it.elements.none { element -> element.isPassword || element.isProtected }
+        }
+    }
+
+    private fun visibleMissionLabels(screen: ScreenContext): Sequence<String> =
+        screen.elements.asSequence()
+            .filter { it.isVisibleToUser && !it.isEditable && it.packageName == screen.foregroundPackage }
+            .map { it.displayLabel }.filter { it.isNotBlank() }
+
+    /**
      * Executes a single step using registered hook or real platform tool integrations.
      */
     private suspend fun executeSingleStepInternal(
@@ -1888,14 +1920,16 @@ object MissionEngine {
 
         return when (step.toolName) {
             "inspect_screen" -> {
-                val screen = com.jarvis.assistant.automation.grounding.ScreenGroundingEngine.captureScreen(JarvisAccessibilityService.instance)
-                if (screen.foregroundPackage.isBlank() || screen.foregroundPackage == context.packageName || screen.isSecureWindow || screen.elements.any { it.isPassword || it.isProtected }) {
+                val screen = withContext(Dispatchers.Main.immediate) {
+                    val service = JarvisAccessibilityService.instance ?: return@withContext null
+                    readableMissionScreen(context, service, service.connectionToken)
+                }
+                if (screen == null || screen.foregroundPackage == context.packageName) {
                     Pair(false, MissionVerificationEvidence(EvidenceType.UNVERIFIED, false, "Private, secure or unavailable screen; no UI content shared."))
                 } else {
-                    val labels = screen.elements.filter { it.isVisibleToUser && !it.isEditable }
-                        .map { it.displayLabel.take(120) }.filter { it.isNotBlank() }
+                    val labels = visibleMissionLabels(screen)
                         .filterNot { com.jarvis.assistant.automation.notification.NotificationPrivacyFilter.sanitize("", it).containsCredential }
-                        .distinct().take(45)
+                        .map { it.take(120) }.distinct().take(45).toList()
                     Pair(labels.isNotEmpty(), MissionVerificationEvidence(EvidenceType.TEXT_MATCH, labels.isNotEmpty(),
                         "Visible controls in ${screen.foregroundPackage}: " + labels.joinToString(" | ")))
                 }
@@ -1911,30 +1945,21 @@ object MissionEngine {
                 val connectionToken = service.connectionToken
                 val ready = com.jarvis.assistant.automation.macro.ScreenTextWaiter.await(packageName, text, present, timeout) {
                     withContext(Dispatchers.Main.immediate) {
-                        if (connectionToken <= 0L || service !== JarvisAccessibilityService.instance ||
-                            service.connectionToken != connectionToken
-                        ) return@withContext null
-                        val screen = ScreenGroundingEngine.captureScreen(service, forReadOnly = true)
-                        val keyguard = context.getSystemService(android.app.KeyguardManager::class.java)
-                        val readable = keyguard != null && !keyguard.isDeviceLocked && !keyguard.isKeyguardLocked &&
-                            service === JarvisAccessibilityService.instance &&
-                            screen.connectionToken == connectionToken && screen.isFresh &&
-                            screen.windowRevision == JarvisAccessibilityService.uiChanges.value.revision &&
-                            screen.foregroundPackage == packageName && screen.foregroundPackage != context.packageName &&
-                            !screen.isSecureWindow &&
-                            !com.jarvis.assistant.automation.accessibility.FinancialScreenPolicy.projectionBlocked &&
-                            !com.jarvis.assistant.automation.accessibility.FinancialScreenPolicy.isProtected(screen.foregroundPackage) &&
-                            screen.elements.none { it.isPassword || it.isProtected }
-                        val labels = if (readable) screen.elements.asSequence()
-                            .filter { it.isVisibleToUser && !it.isEditable }
-                            .map { it.displayLabel }.filter { it.isNotBlank() }
-                            .take(81).toList() else emptyList()
+                        val screen = readableMissionScreen(context, service, connectionToken)
+                            ?: return@withContext null
+                        val readable = screen.foregroundPackage == packageName &&
+                            screen.foregroundPackage != context.packageName
+                        val labels = if (readable) visibleMissionLabels(screen).take(81).toList() else emptyList()
+                        val safeLabels = labels.filterNot {
+                            com.jarvis.assistant.automation.notification.NotificationPrivacyFilter.sanitize("", it).containsCredential
+                        }
                         com.jarvis.assistant.automation.macro.WaitScreen(
                             packageName = screen.foregroundPackage,
-                            labels = labels.take(80).map { it.take(160) },
+                            labels = safeLabels.take(80).map { it.take(160) },
                             readable = readable,
                             window = com.jarvis.assistant.automation.macro.WaitWindow(screen.connectionToken, screen.windowRevision),
-                            complete = readable && !screen.traversalTruncated && labels.size <= 80 && labels.all { it.length <= 160 },
+                            complete = readable && !screen.traversalTruncated && labels.size == safeLabels.size &&
+                                labels.size <= 80 && labels.all { it.length <= 160 },
                         )
                     }
                 }

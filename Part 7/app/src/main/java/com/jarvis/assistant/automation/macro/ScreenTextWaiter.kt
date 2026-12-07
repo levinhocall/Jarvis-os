@@ -21,9 +21,17 @@ object ScreenTextWaiter {
         require(text.isNotBlank() && text.length <= 160 && timeoutMs in 200..10_000)
         return withTimeoutOrNull(timeoutMs) {
             var previousWindow: WaitWindow? = null
+            var originalConnection: Long? = null
             var confirmed = false
             while (!confirmed) {
                 val screen = sample() ?: return@withTimeoutOrNull false
+                val observedConnection = screen.window?.connectionToken?.takeIf { it > 0L }
+                if (observedConnection != null) {
+                    if (originalConnection != null && originalConnection != observedConnection) {
+                        return@withTimeoutOrNull false
+                    }
+                    originalConnection = observedConnection
+                }
                 val found = screen.labels.any { it.contains(text, ignoreCase = true) }
                 val verified = screen.readable && screen.labels.isNotEmpty() &&
                     screen.packageName == packageName && found == present &&
