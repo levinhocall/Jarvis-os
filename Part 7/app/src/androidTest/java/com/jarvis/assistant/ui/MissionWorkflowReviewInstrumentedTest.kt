@@ -26,6 +26,7 @@ import com.jarvis.assistant.ui.directives.MissionDeskActivity
 import java.util.UUID
 import java.util.concurrent.ConcurrentLinkedQueue
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
@@ -165,6 +166,54 @@ class MissionWorkflowReviewInstrumentedTest {
                 assertEquals(blocked.outcomeSummary, MissionOverallStatus.FAILED, blocked.status)
                 assertTrue(blocked.steps.all { it.verificationEvidence?.observedAppPackage == null })
                 assertEquals(Lifecycle.State.RESUMED, scenario.state)
+            }
+        } finally {
+            library.findByName(name)?.let { library.delete(it) }
+        }
+    }
+
+    @Test fun losingAccessibilityDuringScreenWaitPreventsNextLaunch() {
+        assumeTrue("Only run in the isolated workflow fixture",
+            InstrumentationRegistry.getArguments().getString("jarvisReplayFixture") == "true")
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val library = (context.applicationContext as JarvisApp).preferences.savedWorkflows
+        val first = "com.example.jarvis.replay.alpha"
+        val second = "com.example.jarvis.replay.beta"
+        val name = "Revocation fixture ${UUID.randomUUID()}"
+        val json = """
+            {"name":"$name","steps":[
+                {"tool":"open_app","arguments":{"app_name":"$first","package_name":"$first"}},
+                {"tool":"wait_for_screen_text","arguments":{"package_name":"$first","text":"Not shown $name","timeout_ms":10000}},
+                {"tool":"open_app","arguments":{"app_name":"$second","package_name":"$second"}}
+            ]}
+        """.trimIndent()
+        waitFor("connected service for revocation fixture") { JarvisAccessibilityService.instance != null }
+        try {
+            library.save(json)
+            val saved = checkNotNull(library.findByName(name))
+            ActivityScenario.launch<MissionDeskActivity>(MissionDeskActivity.reviewIntent(context, saved.id)).use { scenario ->
+                inDialog(scenario, "Start revocation fixture") { dialog ->
+                    click(dialog, android.R.id.button1, context.getString(R.string.workflow_start))
+                }
+                waitFor("first launch verified and screen wait running") {
+                    val mission = MissionEngine.activeMission.value
+                    mission?.goal == name && mission.steps.first().verificationEvidence?.observedAppPackage == first &&
+                        mission.steps[1].status == MissionStepStatus.RUNNING
+                }
+                val service = checkNotNull(JarvisAccessibilityService.instance)
+                instrumentation.runOnMainSync { service.disableSelf() }
+                waitFor("accessibility disconnected") { JarvisAccessibilityService.instance == null }
+                waitFor("workflow stops without waiting out its full deadline", timeoutMs = 5_000) {
+                    val mission = MissionEngine.activeMission.value
+                    mission?.goal == name && mission.status == MissionOverallStatus.UNVERIFIED
+                }
+                val mission = checkNotNull(MissionEngine.activeMission.value)
+                assertEquals(MissionStepStatus.COMPLETED, mission.steps[0].status)
+                assertEquals(MissionStepStatus.FAILED, mission.steps[1].status)
+                assertEquals(MissionStepStatus.PENDING, mission.steps[2].status)
+                assertEquals(null, mission.steps[2].verificationEvidence)
+                assertTrue(runBlocking { MissionEngine.acknowledgeUnverifiedMission(mission.missionId) })
             }
         } finally {
             library.findByName(name)?.let { library.delete(it) }

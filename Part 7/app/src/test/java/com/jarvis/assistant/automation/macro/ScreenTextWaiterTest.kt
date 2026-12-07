@@ -1,5 +1,7 @@
 package com.jarvis.assistant.automation.macro
 
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -26,6 +28,21 @@ class ScreenTextWaiterTest {
             partial.copy(window = if (samples == 1) window else window.copy(revision = 5))
         })
         assertEquals(3, samples)
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun losingAccessEndsWaitWithoutSamplingAfterReconnect() = runTest {
+        var samples = 0
+        assertFalse(ScreenTextWaiter.await(pkg, "Ready", true, 10_000) {
+            when (++samples) {
+                1 -> partial
+                2 -> null
+                else -> partial
+            }
+        })
+        assertEquals(2, samples)
+        assertEquals(200L, currentTime)
     }
 
     @Test

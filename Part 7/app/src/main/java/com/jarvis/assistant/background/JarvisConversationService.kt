@@ -1,5 +1,6 @@
 package com.jarvis.assistant.background
 
+import com.jarvis.assistant.automation.command.MissionVoiceStop
 import android.app.AlarmManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -1416,10 +1417,6 @@ class JarvisConversationService : Service() {
                             lastResponseTimedOut = false
                             updateNotification()
                             val userText = currentTurnUserText.toString().lowercase(Locale.ROOT)
-                            if (isStopCommand(userText)) {
-                                Log.i("JarvisService", "Explicit stop/cancel intent detected; active tasks are being aborted")
-                                triggerVoiceBargeIn("explicit_stop_command")
-                            }
                             if (isExplicitStandbyCommand(userText)) {
                                 Log.i("JarvisService", "Explicit standby intent detected")
                                 minimizeToHomeScreen()
@@ -1529,7 +1526,8 @@ class JarvisConversationService : Service() {
                             }
 
                             val userUtterance = currentTurnUserText.toString().trim()
-                            if (userUtterance.isNotEmpty()) {
+                            val isMissionStop = MissionVoiceStop.matches(userUtterance)
+                            if (userUtterance.isNotEmpty() && !isMissionStop) {
                                 app.memoryManager.learnPreferencesFromConversation(userUtterance)
                             }
                             val assistantText = currentTurnAssistantText.toString().lowercase(Locale.ROOT)
@@ -1540,8 +1538,14 @@ class JarvisConversationService : Service() {
                                     assistantText.contains("sorry, i can't") ||
                                     assistantText.contains("i'm not sure")
 
-                            // Only run fallback if Gemini Live did NOT call a tool AND did not express confusion
-                            if (!hasExecutedCommandInCurrentTurn && !isConfused) {
+                            if (isMissionStop) {
+                                hasExecutedCommandInCurrentTurn = true
+                                lastHandledCommandText = userUtterance
+                                com.jarvis.assistant.automation.mission.MissionEngine.requestUserCancellation()
+                                cancelAllActiveTools()
+                                announce("Stop requested. Check Mission Mode for the final status.")
+                            // Other fallback commands run only if Gemini did not handle the turn.
+                            } else if (!hasExecutedCommandInCurrentTurn && !isConfused) {
                                 checkAndExecuteCommand(userUtterance)
                                 checkAssistantTextForCommands(currentTurnAssistantText.toString())
                             }
@@ -3435,24 +3439,6 @@ class JarvisConversationService : Service() {
         return false to latestSummary
     }
 
-    private fun isStopCommand(text: String): Boolean {
-        val clean = text.lowercase(Locale.ROOT).trim()
-        val patterns = listOf(
-            "stop", "ruk jao", "ruko", "cancel", "abort", "pause",
-            "bas karo", "bas", "wait", "suno", "thahar", "hold on", "ruk ja", "band karo",
-            "chup", "chup karo", "chup ho jao", "chup raho", "chup kar", "shutup", "shut up",
-            "arrey ruko", "arey ruko", "arre suno", "arey suno", "suno na", "bas bas",
-            "ek minute", "ek second", "rehne do", "ruk", "shant ho jao", "shant raho"
-        )
-        val matched = patterns.firstOrNull { containsPhrase(clean, it) } ?: return false
-        val matchIndex = clean.indexOf(matched)
-        val precedingWords = clean.take(matchIndex).trim().split(Regex("\\s+")).takeLast(3)
-        if (precedingWords.any { it in setOf("not", "dont", "don't", "never", "without", "mat", "nahi") }) {
-            return false
-        }
-        return true
-    }
-
     /**
      * Processes all queued tool calls after speaker verification completes.
      * If [verified] is true, each queued tool call is executed via handleToolCallExecution.
@@ -3477,16 +3463,6 @@ class JarvisConversationService : Service() {
         val cleanSpeech = userSpeech.trim()
         if (cleanSpeech.isBlank()) return
 
-        if (cleanSpeech.lowercase(Locale.ROOT).matches(Regex(".*\\b(stop|cancel task|cancel automation|bas karo|ruk jao)\\b.*"))) {
-            com.jarvis.assistant.automation.agent.AgentTaskEngine.requestCancellation()
-            autonomousLoopJob?.cancel()
-            activeToolJobs.forEach { it.cancel() }
-            activeToolJob?.cancel()
-            isAutonomousTaskRunning = false
-            lastHandledCommandText = cleanSpeech
-            announce("Okay, I stopped the current task.")
-            return
-        }
         if (hasExecutedCommandInCurrentTurn || cleanSpeech == lastHandledCommandText) return
 
         if (preferences.isOwnerVoiceEnabled && preferences.hasOwnerVoiceProfile() && !isCurrentTurnOwnerVoiceVerified) {

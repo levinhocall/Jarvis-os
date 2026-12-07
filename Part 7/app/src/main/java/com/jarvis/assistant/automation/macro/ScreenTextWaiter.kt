@@ -13,17 +13,17 @@ data class WaitScreen(
 
 data class WaitWindow(val connectionToken: Long, val revision: Long)
 
-/** An unreadable/wrong-app screen can never establish that text disappeared. */
+/** An unreadable/wrong-app screen cannot confirm absence; null ends the observation. */
 object ScreenTextWaiter {
     suspend fun await(packageName: String, text: String, present: Boolean, timeoutMs: Long,
-        sample: suspend () -> WaitScreen): Boolean {
+        sample: suspend () -> WaitScreen?): Boolean {
         require(packageName.matches(Regex("[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z0-9_]+)+")))
         require(text.isNotBlank() && text.length <= 160 && timeoutMs in 200..10_000)
         return withTimeoutOrNull(timeoutMs) {
             var previousWindow: WaitWindow? = null
             var confirmed = false
             while (!confirmed) {
-                val screen = sample()
+                val screen = sample() ?: return@withTimeoutOrNull false
                 val found = screen.labels.any { it.contains(text, ignoreCase = true) }
                 val verified = screen.readable && screen.labels.isNotEmpty() &&
                     screen.packageName == packageName && found == present &&

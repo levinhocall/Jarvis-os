@@ -1392,7 +1392,10 @@ object MissionEngine {
             val budget = MissionExecutionBudget.from(
                 requestedTimeoutMs = currentStep.timeoutMs,
                 requestedRetries = currentStep.maxRetries,
-                registryAllowsRetry = registeredTool?.isIdempotent == true,
+                // This step already polls within its deadline. Do not restart it on a new
+                // accessibility connection if permission was lost during the first observation.
+                registryAllowsRetry = registeredTool?.isIdempotent == true &&
+                    ToolRegistry.resolveToolName(currentStep.toolName) != "wait_for_screen_text",
                 stepAllowsRetry = currentStep.isIdempotent,
                 consequential = consequential,
             )
@@ -1902,14 +1905,20 @@ object MissionEngine {
                 val text = step.parameters["text"] as? String ?: ""
                 val present = step.parameters["present"] as? Boolean ?: true
                 val timeout = (step.parameters["timeout_ms"] as? Number)?.toLong() ?: 5000L
+                val service = JarvisAccessibilityService.instance
+                    ?: return Pair(false, MissionVerificationEvidence(EvidenceType.UNVERIFIED, false,
+                        "Accessibility disconnected before the screen wait."))
+                val connectionToken = service.connectionToken
                 val ready = com.jarvis.assistant.automation.macro.ScreenTextWaiter.await(packageName, text, present, timeout) {
                     withContext(Dispatchers.Main.immediate) {
-                        val service = JarvisAccessibilityService.instance
+                        if (connectionToken <= 0L || service !== JarvisAccessibilityService.instance ||
+                            service.connectionToken != connectionToken
+                        ) return@withContext null
                         val screen = ScreenGroundingEngine.captureScreen(service, forReadOnly = true)
                         val keyguard = context.getSystemService(android.app.KeyguardManager::class.java)
                         val readable = keyguard != null && !keyguard.isDeviceLocked && !keyguard.isKeyguardLocked &&
-                            service != null && service === JarvisAccessibilityService.instance &&
-                            screen.connectionToken == service.connectionToken && screen.isFresh &&
+                            service === JarvisAccessibilityService.instance &&
+                            screen.connectionToken == connectionToken && screen.isFresh &&
                             screen.windowRevision == JarvisAccessibilityService.uiChanges.value.revision &&
                             screen.foregroundPackage == packageName && screen.foregroundPackage != context.packageName &&
                             !screen.isSecureWindow &&
