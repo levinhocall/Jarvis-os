@@ -90,6 +90,7 @@ run_accessibility_case() {
 }
 run_accessibility_case explicitlyStartingSavedWorkflowVerifiesBothFixtureLaunches
 run_accessibility_case losingAccessibilityDuringScreenWaitPreventsNextLaunch
+run_accessibility_case identicalLabelInWrongAppDoesNotAdvanceWorkflow
 
 # Independent instrumentation session: no app launches or accessibility grants.
 # The test injects a synthetic in-flight result into the existing mission runner.

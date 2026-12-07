@@ -16,6 +16,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.jarvis.assistant.JarvisApp
 import com.jarvis.assistant.R
 import com.jarvis.assistant.automation.accessibility.JarvisAccessibilityService
+import com.jarvis.assistant.automation.grounding.ScreenGroundingEngine
 import com.jarvis.assistant.automation.macro.MacroCompiler
 import com.jarvis.assistant.automation.mission.EvidenceType
 import com.jarvis.assistant.automation.mission.MissionEngine
@@ -210,6 +211,62 @@ class MissionWorkflowReviewInstrumentedTest {
                 }
                 val mission = checkNotNull(MissionEngine.activeMission.value)
                 assertEquals(MissionStepStatus.COMPLETED, mission.steps[0].status)
+                assertEquals(MissionStepStatus.FAILED, mission.steps[1].status)
+                assertEquals(MissionStepStatus.PENDING, mission.steps[2].status)
+                assertEquals(null, mission.steps[2].verificationEvidence)
+                assertTrue(runBlocking { MissionEngine.acknowledgeUnverifiedMission(mission.missionId) })
+            }
+        } finally {
+            library.findByName(name)?.let { library.delete(it) }
+        }
+    }
+
+    @Test fun identicalLabelInWrongAppDoesNotAdvanceWorkflow() {
+        assumeTrue("Only run in the isolated workflow fixture",
+            InstrumentationRegistry.getArguments().getString("jarvisReplayFixture") == "true")
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val library = (context.applicationContext as JarvisApp).preferences.savedWorkflows
+        val expected = "com.example.jarvis.replay.alpha"
+        val other = "com.example.jarvis.replay.beta"
+        // Each inert fixture actually renders its package name as its visible label.
+        // Beta therefore matches the requested text but not the required app identity.
+        val name = "Wrong app fixture ${UUID.randomUUID()}"
+        val json = """
+            {"name":"$name","steps":[
+                {"tool":"open_app","arguments":{"app_name":"$other","package_name":"$other"}},
+                {"tool":"wait_for_screen_text","arguments":{"package_name":"$expected","text":"$other","timeout_ms":6000}},
+                {"tool":"open_app","arguments":{"app_name":"$expected","package_name":"$expected"}}
+            ]}
+        """.trimIndent()
+        waitFor("connected service for wrong app fixture") { JarvisAccessibilityService.instance != null }
+        try {
+            library.save(json)
+            val saved = checkNotNull(library.findByName(name))
+            ActivityScenario.launch<MissionDeskActivity>(MissionDeskActivity.reviewIntent(context, saved.id)).use { scenario ->
+                inDialog(scenario, "Start wrong app fixture") { dialog ->
+                    click(dialog, android.R.id.button1, context.getString(R.string.workflow_start))
+                }
+                waitFor("matching text visible in Beta while the wait expects Alpha") {
+                    val mission = MissionEngine.activeMission.value
+                    if (mission?.goal != name || mission.steps[1].status != MissionStepStatus.RUNNING) {
+                        return@waitFor false
+                    }
+                    var observed = false
+                    instrumentation.runOnMainSync {
+                        val service = JarvisAccessibilityService.instance ?: return@runOnMainSync
+                        val screen = ScreenGroundingEngine.captureScreen(service, forReadOnly = true)
+                        observed = screen.isFresh && screen.foregroundPackage == other &&
+                            screen.elements.any { it.isVisibleToUser && it.displayLabel == other }
+                    }
+                    observed
+                }
+                waitFor("wrong-app wait rejected", timeoutMs = 10_000) {
+                    val mission = MissionEngine.activeMission.value
+                    mission?.goal == name && mission.status == MissionOverallStatus.UNVERIFIED
+                }
+                val mission = checkNotNull(MissionEngine.activeMission.value)
+                assertEquals(other, mission.steps[0].verificationEvidence?.observedAppPackage)
                 assertEquals(MissionStepStatus.FAILED, mission.steps[1].status)
                 assertEquals(MissionStepStatus.PENDING, mission.steps[2].status)
                 assertEquals(null, mission.steps[2].verificationEvidence)
