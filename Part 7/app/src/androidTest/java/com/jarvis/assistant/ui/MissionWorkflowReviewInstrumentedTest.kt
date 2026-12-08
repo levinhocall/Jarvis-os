@@ -308,10 +308,13 @@ class MissionWorkflowReviewInstrumentedTest {
                 val mission = checkNotNull(MissionEngine.activeMission.value)
                 assertEquals(MissionStepStatus.COMPLETED, mission.steps[0].status)
                 assertEquals(first, mission.steps[0].verificationEvidence?.observedAppPackage)
-                assertEquals(MissionStepStatus.FAILED, mission.steps[1].status)
+                // The mission treats scrolls as non-idempotent: without evidence it
+                // must stop as UNVERIFIED, not retry or mark the action completed.
+                assertEquals(MissionStepStatus.UNVERIFIED, mission.steps[1].status)
                 val evidence = checkNotNull(mission.steps[1].verificationEvidence)
                 assertEquals(EvidenceType.UNVERIFIED, evidence.evidenceType)
-                assertTrue(evidence.details, evidence.details.contains("does not expose one supported scroll area"))
+                assertTrue("Scroll must not be marked verified", !evidence.isVerified)
+                assertTrue(evidence.details, evidence.details.contains("automatic retry suppressed"))
                 assertEquals(MissionStepStatus.PENDING, mission.steps[2].status)
                 assertEquals(null, mission.steps[2].verificationEvidence)
                 assertTrue(runBlocking { MissionEngine.acknowledgeUnverifiedMission(mission.missionId) })
