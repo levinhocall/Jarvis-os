@@ -13,6 +13,22 @@ class AccessibilityTraversalBudgetTest {
         assertTrue(budget.enter());now=50;assertTrue(budget.exhausted());budget.leave()
         assertFalse(budget.enter())
     }
+    @Test fun readbackDoesNotAcceptMissingOrTrimmedText() {
+        val policy = AccessibilityInputTargetPolicy
+        assertTrue(policy.matchesReadback("one\ntwo", "one\r\ntwo"))
+        assertFalse(policy.matchesReadback(" one ", "one"))
+        assertFalse(policy.matchesReadback("one", "one two"))
+        assertFalse(policy.matchesReadback("", null))
+    }
+
+    @Test fun aMissingToggleDoesNotProveItsStateChanged() {
+        val policy = AccessibilityInputTargetPolicy
+        assertFalse(policy.verifiedToggleChange(true, null, true))
+        assertFalse(policy.verifiedToggleChange(true, false, false))
+        assertFalse(policy.verifiedToggleChange(false, false, true))
+        assertTrue(policy.verifiedToggleChange(true, false, true))
+    }
+
     @Test fun changedOrUnknownInputCannotReuseAnOldTarget() {
         val p=AccessibilityInputTargetPolicy
         assertTrue(p.sameTarget("app","app",1,1,"input","input",false))

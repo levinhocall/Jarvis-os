@@ -18,4 +18,10 @@ internal object AccessibilityInputTargetPolicy {
         expectedId: String?, actualId: String?, sameBounds: Boolean): Boolean =
         expectedPackage.isNotBlank() && expectedPackage == actualPackage && expectedWindow == actualWindow &&
             (if (!expectedId.isNullOrBlank()) expectedId == actualId else sameBounds)
+
+    fun matchesReadback(expected: String, observed: String?): Boolean =
+        observed != null && expected.replace("\r\n", "\n") == observed.replace("\r\n", "\n")
+
+    fun verifiedToggleChange(before: Boolean, observed: Boolean?, sameWindow: Boolean): Boolean =
+        sameWindow && observed != null && observed != before
 }

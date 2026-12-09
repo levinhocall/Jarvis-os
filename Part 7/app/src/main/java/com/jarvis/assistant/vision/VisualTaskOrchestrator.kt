@@ -956,6 +956,8 @@ class VisualTaskOrchestrator(
         }
 
         val initialCheckedState = target.isChecked
+        val preClickWindowId = rootBefore?.windowId
+        val preClickConnection = service.connectionToken
         AgentTaskEngine.setState(AgentTaskEngine.State.ACTING)
         val clickOk = mutateUi("click:${target.primaryLabel}") { service.performClickAtRect(target.bounds) }
 
@@ -987,13 +989,20 @@ class VisualTaskOrchestrator(
         val watchedMs = System.currentTimeMillis() - waitStartedAt
 
         // Verify if toggle state changed
-        var toggleVerified = false
-        if (target.isSwitchOrToggle()) {
-            val updatedTarget = elementsAfter.firstOrNull { it.bounds == target.bounds || it.id == target.id }
-            val nowChecked = updatedTarget?.isChecked
-            toggleVerified = (nowChecked != initialCheckedState)
-            Log.i(TAG, "Toggle verified: was=$initialCheckedState, now=$nowChecked, changed=$toggleVerified")
-        }
+        val sameToggleWindow = uiWait.ready && preClickWindowId != null &&
+            rootAfter?.windowId == preClickWindowId && rootPkg.isNotBlank() &&
+            rootAfter?.packageName?.toString() == rootPkg &&
+            preClickConnection > 0 && service.connectionToken == preClickConnection &&
+            JarvisAccessibilityService.instance === service
+        val updatedToggle = if (target.isCheckable && sameToggleWindow) {
+            elementsAfter.singleOrNull {
+                it.isCheckable && it.className == target.className &&
+                    it.viewId == target.viewId && it.bounds == target.bounds
+            }
+        } else null
+        val toggleVerified =
+            com.jarvis.assistant.automation.accessibility.AccessibilityInputTargetPolicy
+                .verifiedToggleChange(initialCheckedState, updatedToggle?.isChecked, sameToggleWindow)
 
         // (Removed the automatic second tap: it undid toggles such as menus/drawers and reported "verified".)
         if (!stateChanged && !target.isSwitchOrToggle()) {

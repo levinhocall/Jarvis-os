@@ -2182,11 +2182,9 @@ class JarvisAccessibilityService : AccessibilityService() {
                 freshRoot.packageName?.toString().orEmpty(), expectedWindow, freshRoot.windowId,
                 expectedId, current.viewIdResourceName, bounds == expectedBounds) }
         }
-        fun textEqualsExpected(node: AccessibilityNodeInfo?): Boolean {
-            val current = node?.text?.toString()?.replace("\r\n", "\n")?.trim().orEmpty()
-            val expected = textToType.replace("\r\n", "\n").trim()
-            return current == expected
-        }
+        fun textEqualsExpected(node: AccessibilityNodeInfo?): Boolean =
+            node != null && !node.isShowingHintText &&
+                AccessibilityInputTargetPolicy.matchesReadback(textToType, node.text?.toString())
         fun setValue(node: AccessibilityNodeInfo, value: String): Boolean {
             if (!node.refresh() || !node.isVisibleToUser || isSensitiveCredentialInput(node) || isUrlBarNode(node)) return false
             val args = Bundle().apply {
@@ -2195,6 +2193,8 @@ class JarvisAccessibilityService : AccessibilityService() {
             return node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
         }
 
+        // Read and write only after rechecking the current foreground target.
+        target = currentTarget() ?: return false
         // Repeated model tool calls become idempotent: matching text is success, never paste it again.
         if (textEqualsExpected(target)) {
             lastTypeVerified = true
